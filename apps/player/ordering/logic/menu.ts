@@ -2,7 +2,23 @@
 // whole (`menu.entry_updated`) or goes (`menu.entry_removed`), a category comes whole (`menu.category_updated`), the
 // event's state (open, paused) comes on its own (`event.updated`, and a snapshot's), and after a snapshot the menu is
 // read again only when it may have missed a change (its `seq` is older than the snapshot's). Pure.
-import type { Category, EventState, Menu, MenuEntry, PublicEvent } from '../../../../packages/comandes/index.ts';
+import type { Category, EventState, Menu, MenuEntry, PublicEvent, PublicStreamEvent } from '../../../../packages/comandes/index.ts';
+
+export type MenuChange = Extract<PublicStreamEvent, { type: `menu.${string}` }>;
+
+/** Apply a live change, or replay it on a menu that was still loading when it arrived. */
+export function withMenuChange(menu: Menu, change: MenuChange): Menu {
+  switch (change.type) {
+    case 'menu.entry_updated':
+      return upsertEntry(menu, change.entry);
+    case 'menu.entry_removed':
+      return removeEntry(menu, change.menuEntryId);
+    case 'menu.category_updated':
+      return withCategory(menu, change.category);
+    default:
+      return change satisfies never;
+  }
+}
 
 /** The menu's display order: the categories' order, then each entry's. */
 function sortEntries(menu: Menu, entries: readonly MenuEntry[]): MenuEntry[] {

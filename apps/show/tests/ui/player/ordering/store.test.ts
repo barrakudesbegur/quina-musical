@@ -4,8 +4,9 @@
 // the public stream, the table link, the streams closing in the background, and paying on Redsys (P6).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
 import { registerSvelteModules } from '../../support/svelte-modules.ts';
-import { CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, awaitingWith, bankTry, cervesa, combinat, fakeClient, menuOf, offline, ok, order, problem } from './fixtures.ts';
+import { AT, CONFIG, EVENT, FakeCookies, MENU, MemoryStore, PROOF, PROOF_2, TABLES, TOKEN, awaitingWith, bankTry, cervesa, combinat, fakeClient, menuOf, offline, ok, order, pizza, problem } from './fixtures.ts';
 import { stickerSrc } from '../../../../../player/ordering/components/sticker.ts';
 import { initialPicks, pageIllustration, productGroups } from '../../../../../player/ordering/logic/product-page.ts';
 import { menuSections } from '../../../../../player/ordering/logic/menu-rows.ts';
@@ -312,6 +313,120 @@ test('paying now under 0,50 €: comandes\'s amountTooLow is the refusal, the ca
   await s.store.placeOrder(pickup);
   const keys = s.fake.named('createOrder').map((c) => c.params['idempotencyKey']);
   assert.notEqual(keys[0], keys[1]);
+});
+
+async function publicStream(answers: Parameters<typeof setup>[0]) {
+  const { store, fake } = setup(answers);
+  store.start();
+  await setImmediate();
+  const stream = fake.streams.find((s) => s.kind === 'public');
+  assert.ok(stream);
+  return { store, send: stream.handlers.onEvent };
+}
+
+const updated = (seq: number, paused: boolean) => ({ type: 'event.updated', seq, at: AT, event: { status: 'open', customerOrdering: { paused } } });
+const snapshot = (seq: number, paused: boolean) => ({ ...updated(seq, paused), type: 'snapshot', readyBoard: { ready: [], preparing: [] }, venueMapVersion: 1 });
+
+test('a phone already at its table can order after a pause ends, even if the pause GET arrives last', async () => {
+  const late = Promise.withResolvers<unknown>();
+  const { store, send } = await publicStream({
+    getEvent: [ok({ ...EVENT, status: 'draft' }), ok({ ...EVENT, seq: 11 }), () => late.promise, ok({ ...EVENT, seq: 13, askCashAmount: 'always' })],
+  });
+  await store.arrive('k7m2q');
+  assert.deepEqual(store.block, { kind: 'eventNotOpen' });
+  send(updated(11, false));
+  await setImmediate();
+  assert.equal(store.block, null);
+  send(updated(12, true));
+  assert.deepEqual(store.block, { kind: 'orderingPaused' });
+  send(updated(13, false));
+  await setImmediate();
+  assert.equal(store.block, null);
+  late.resolve(ok({ ...EVENT, seq: 12, customerOrdering: { paused: true } }));
+  await setImmediate();
+  assert.equal(store.block, null);
+  assert.equal(store.event?.askCashAmount, 'always');
+  assert.equal(store.tableId, 'k7m2q');
+});
+
+test('a late GET can still supply the payment provider without reopening a paused bar when the next GET fails', async () => {
+  for (const seq of [11, undefined]) {
+    const late = Promise.withResolvers<unknown>();
+    const { store, send } = await publicStream({ getEvent: [ok(EVENT), () => late.promise, offline] });
+    send(updated(11, false));
+    send(updated(12, true));
+    await setImmediate();
+    late.resolve(ok({ ...EVENT, seq, redsys: { livemode: true, bizumRequest: true, savedCards: false, cardForm: false } }));
+    await setImmediate();
+    assert.deepEqual(store.block, { kind: 'orderingPaused' });
+    assert.equal(store.event?.redsys?.bizumRequest, true);
+  }
+});
+
+test('a snapshot keeps its pause across a pending event read, including a server without a GET position', async () => {
+  for (const seq of [11, undefined]) {
+    const late = Promise.withResolvers<unknown>();
+    const { store, send } = await publicStream({ getEvent: [ok(EVENT), () => late.promise] });
+    const reading = store.loadEvent();
+    send(snapshot(12, true));
+    late.resolve(ok({ ...EVENT, seq, askCashAmount: 'never' }));
+    await reading;
+    assert.deepEqual(store.block, { kind: 'orderingPaused' });
+    assert.equal(store.event?.askCashAmount, 'never');
+  }
+});
+
+test('a menu read after a gap recovers missed changes and keeps prices, stock, removals and categories streamed meanwhile', async () => {
+  const late = Promise.withResolvers<unknown>();
+  const { store, send } = await publicStream({ getMenu: [ok(MENU), () => late.promise] });
+  assert.ok(store.add(beer, 2).ok);
+  send(snapshot(12, false));
+  send({ type: 'menu.entry_updated', seq: 13, at: AT, entry: { ...cervesa, variants: [{ id: 'var_cervesa', name: 'Cervesa', priceCents: 300 }] } });
+  send({ type: 'menu.entry_updated', seq: 14, at: AT, entry: { ...pizza, availability: { kind: 'soldOut', cause: 'manual' } } });
+  send({ type: 'menu.entry_removed', seq: 15, at: AT, menuEntryId: combinat.id });
+  send({ type: 'menu.category_updated', seq: 16, at: AT, category: { id: 'cat_cerveses', name: 'Cerveses i vins', sortOrder: 1 } });
+  assert.equal(store.cartView.totalCents, 600, 'live while reading');
+  late.resolve(ok({ ...MENU, seq: 12, entries: MENU.entries.filter((entry) => entry.id !== 'ent_cartro_normal') }));
+  await setImmediate();
+  assert.equal(store.cartView.totalCents, 600);
+  assert.ok(store.cartView.priceChanged);
+  assert.equal(store.entryOf(pizza.id)?.availability.kind, 'soldOut');
+  assert.equal(store.entryOf(combinat.id), null);
+  assert.equal(store.menu?.categories.find((category) => category.id === 'cat_cerveses')?.name, 'Cerveses i vins');
+  assert.equal(store.entryOf('ent_cartro_normal'), null, 'missed before the snapshot');
+});
+
+test('a full read ahead of the stream wins over replay and a superseded menu request', async () => {
+  const late = Promise.withResolvers<unknown>();
+  const { store, send } = await publicStream({
+    getEvent: [ok(EVENT), ok({ ...EVENT, seq: 15 }), offline],
+    getMenu: [ok(MENU), () => late.promise, ok({ ...MENU, seq: 15 })],
+  });
+  const old = store.loadMenu();
+  await store.refresh();
+  send(updated(12, true));
+  send({ type: 'menu.entry_removed', seq: 13, at: AT, menuEntryId: cervesa.id });
+  late.resolve(ok({ ...menuOf(pizza), seq: 11 }));
+  await old;
+  assert.equal(store.block, null);
+  assert.ok(store.entryOf(cervesa.id));
+});
+
+test('a snapshot starting a new log accepts its lower positions and leaves pending reads from the old log behind', async () => {
+  const late = Promise.withResolvers<unknown>();
+  const { store, send } = await publicStream({
+    getEvent: [ok(EVENT), () => late.promise, ok({ ...EVENT, seq: 1, customerOrdering: { paused: true } })],
+    getMenu: [ok(MENU), ok({ ...menuOf(pizza), seq: 1 })],
+  });
+  const old = store.loadEvent();
+  send(snapshot(1, true));
+  await setImmediate();
+  late.resolve(ok({ ...EVENT, seq: 12 }));
+  await old;
+  assert.deepEqual(store.block, { kind: 'orderingPaused' });
+  assert.equal(store.entryOf(cervesa.id), null);
+  send({ type: 'menu.entry_updated', seq: 2, at: AT, entry: cervesa });
+  assert.ok(store.entryOf(cervesa.id), 'the new stream is live');
 });
 
 test('the public stream: a fresh connection after reading the menu reads nothing again; a changed entry reprices the cart', async () => {

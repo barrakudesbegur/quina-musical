@@ -26,6 +26,7 @@ import {
   stockUse,
   type ComandesClient,
   type ComandesStream,
+  type EventState,
   type HandoverInput,
   type Menu,
   type MenuEntry,
@@ -86,7 +87,7 @@ import {
 import { barBadge, type BarBadge } from './logic/corner.ts';
 import { NONE, createListeners, withMember, withoutMember } from './logic/listeners.ts';
 import { switchRefused, switchedTo, type HandoverSwitch } from './logic/pay-later.ts';
-import { menuStale, publicResumeSeq, removeEntry, upsertEntry, withCategory, withEventState } from './logic/menu.ts';
+import { menuStale, publicResumeSeq, withEventState, withMenuChange, type MenuChange } from './logic/menu.ts';
 import {
   beingCharged,
   canCancel,
@@ -160,6 +161,7 @@ export interface OrderingStoreOptions {
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type StreamState = StreamStatus['kind'] | 'closed';
+type StreamedState = { readonly seq: number; readonly event: EventState };
 
 /** What the Cistella's choices send (agent G). */
 export interface PlaceInput {
@@ -389,6 +391,12 @@ export class OrderingStore {
   /** Where each stream resumes (its last event's id). */
   private publicSeq: string | null = null;
   private customerSeq: string | null = null;
+  /** Full GET positions in this log. A stream update covers only part of the event or menu. */
+  private readAt = { event: 0, menu: 0, eventRequest: 0 };
+  private eventRead = 0;
+  private streamedState: StreamedState | null = null;
+  /** While a menu is on its way, also keep the changes to replay on top of it. */
+  private menuChanges: MenuChange[] | null = null;
   /** The menu was read just before the public stream's fresh connection: its snapshot needs no new read. */
   private menuForConnection = false;
   private menuRetry: ReturnType<typeof setTimeout> | null = null;
@@ -492,12 +500,25 @@ export class OrderingStore {
   // ---- reading ---------------------------------------------------------------------------------------------------
   async loadEvent(): Promise<void> {
     this.eventStatus = this.event === null ? 'loading' : this.eventStatus;
+    const log = this.readAt;
+    const request = ++this.eventRead;
+    const before = this.streamedState;
     const read = await this.client.getEvent({ eventId: this.eventId });
+    if (log !== this.readAt) return;
     if (read.ok) {
-      this.event = read.value;
+      const { seq } = read.value;
+      // When either GET lacks a log position, fall back to request order among successful reads.
+      if (seq === undefined || log.event === 0 ? request < log.eventRequest : seq < log.event) return;
+      log.eventRequest = Math.max(request, log.eventRequest);
+      log.event = seq ?? 0;
+      // A newer pause or resume wins, but the GET can still tell us who takes payments.
+      const state = this.streamedState;
+      this.event = state !== null && (seq === undefined ? state !== before : state.seq > seq)
+        ? withEventState(read.value, state.event)
+        : read.value;
       this.eventStatus = 'ready';
       void this.loadSavedCard();
-    } else if (this.event === null) {
+    } else if (this.event === null && request === this.eventRead) {
       this.eventStatus = 'error';
     }
   }
@@ -507,9 +528,18 @@ export class OrderingStore {
     if (this.menuRetry !== null) clearTimeout(this.menuRetry);
     this.menuRetry = null;
     if (this.menu === null) this.menuStatus = 'loading';
+    const changes: MenuChange[] = [];
+    this.menuChanges = changes;
     const read = await this.client.getMenu({ eventId: this.eventId });
+    if (changes !== this.menuChanges) return;
+    this.menuChanges = null;
     if (read.ok) {
-      this.menu = read.value;
+      let menu = read.value;
+      this.readAt.menu = menu.seq ?? 0;
+      for (const change of changes) {
+        if (change.seq > this.readAt.menu) menu = withMenuChange(menu, change);
+      }
+      this.menu = menu;
       this.menuStatus = 'ready';
       this.menuAttempt = 0;
       return;
@@ -634,9 +664,16 @@ export class OrderingStore {
   }
 
   // ---- the streams -----------------------------------------------------------------------------------------------
+  private eventChanged({ seq, event }: StreamedState): void {
+    if (seq <= this.readAt.event) return;
+    this.streamedState = { seq, event };
+    if (this.event !== null) this.event = withEventState(this.event, event);
+  }
+
   private openPublic(): void {
     if (!this.started || !this.visible || this.publicConnection !== null) return;
     const resume = this.publicSeq ?? numberText(publicResumeSeq(this.menu, this.event));
+    let lastSeq = Number(resume);
     this.menuForConnection = resume === null && this.menu !== null;
     this.publicConnection = this.client.streamEvent({
       eventId: this.eventId,
@@ -646,10 +683,15 @@ export class OrderingStore {
           this.publicStream = status.kind;
         },
         onEvent: (event) => {
+          const restarted = event.type === 'snapshot' && event.seq < lastSeq;
+          lastSeq = event.seq;
           switch (event.type) {
             case 'snapshot':
-              if (this.event !== null) this.event = withEventState(this.event, event.event);
-              if (menuStale(this.menu, event.seq, this.menuForConnection)) void this.loadMenu();
+              // A snapshot behind the stream's last id starts a new log (packages/comandes/stream.ts).
+              if (restarted) this.readAt = { event: 0, menu: 0, eventRequest: 0 };
+              this.eventChanged(event);
+              if (restarted) void this.loadEvent();
+              if (restarted || menuStale(this.menu, event.seq, this.menuForConnection)) void this.loadMenu();
               this.menuForConnection = false;
               this.venueMapVersion = event.venueMapVersion;
               if (tablesStale(this.tables, event.venueMapVersion)) this.venueMapChanged(event.venueMapVersion);
@@ -658,18 +700,15 @@ export class OrderingStore {
               this.venueMapChanged(event.version);
               return;
             case 'event.updated':
-              if (this.event !== null) this.event = withEventState(this.event, event.event);
+              this.eventChanged(event);
               // A manager's change: what the state doesn't carry (who takes payments, `payFirst`, `askCashAmount`) is read again.
               void this.loadEvent();
               return;
             case 'menu.entry_updated':
-              if (this.menu !== null) this.menu = upsertEntry(this.menu, event.entry);
-              return;
             case 'menu.entry_removed':
-              if (this.menu !== null) this.menu = removeEntry(this.menu, event.menuEntryId);
-              return;
             case 'menu.category_updated':
-              if (this.menu !== null) this.menu = withCategory(this.menu, event.category);
+              this.menuChanges?.push(event);
+              if (this.menu !== null && event.seq > this.readAt.menu) this.menu = withMenuChange(this.menu, event);
               return;
             case 'ready_board.updated':
             case 'unknown':
