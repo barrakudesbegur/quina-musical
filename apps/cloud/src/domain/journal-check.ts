@@ -3,7 +3,7 @@
 // Known fields must have the right type; extra fields are allowed, so an additive protocol change doesn't stall
 // uploads. An unknown `kind` is refused, because the cloud can't replay what it doesn't know.
 // There is one checker per kind, so tsc flags a kind added to the protocol until it gets one here.
-import { CHECK_OUTCOMES, MUSIC_SETS, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
+import { CHECK_OUTCOMES, MUSIC_SETS, PHONE_MOTION_MODES, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
 import { CLOUD } from '../config.ts';
 
 export type EntryCheck = { ok: true; entry: JournalEntry } | { ok: false; error: string };
@@ -82,6 +82,7 @@ const settings: FieldCheck = (value) => {
     volumes: optional(volumes),
     remoteShake: optional(boolean),
     announceWins: optional(boolean),
+    phoneMotion: optional(oneOf(...PHONE_MOTION_MODES)),
     // D366: absent from older journals (default on).
     safetyNet: optional(boolean),
     // «Barreja a cada quina» (25 Dec 2026): absent from older journals (default on).

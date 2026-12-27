@@ -5,6 +5,10 @@
 export const PROTOCOL_VERSION = 1;
 export type ProtocolVersion = typeof PROTOCOL_VERSION;
 
+// The Game's animation policy. 'free' leaves each player in control.
+export const PHONE_MOTION_MODES = ['free', 'auto', 'few', 'none'] as const;
+export type PhoneMotionMode = (typeof PHONE_MOTION_MODES)[number];
+
 /** The Phase: how close the round is to a winner. */
 export const PHASE_NAMES = ['early', 'mid', 'late', 'final'] as const;
 export type PhaseName = (typeof PHASE_NAMES)[number];

@@ -18,7 +18,7 @@
 //
 // Times are epoch ms on the cloud's clock. Every message carries `nowMs` (the cloud's clock when it was sent),
 // so a phone estimates its own offset as `nowMs - Date.now()` on arrival.
-import { PROTOCOL_VERSION, type ProtocolVersion, type RoundKind, type ShowScene, type WinKind } from './vocabulary.ts';
+import { PROTOCOL_VERSION, type ProtocolVersion, type PhoneMotionMode, type RoundKind, type ShowScene, type WinKind } from './vocabulary.ts';
 import type { FakeOutSide } from './drum.ts';
 import type { PublicPlan } from './plan.ts';
 import type { PageBuild } from './site-version.ts';
@@ -235,6 +235,8 @@ export interface PublicState {
   /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (the Game's settings, GameSettings.announceWins).
    * Optional in the type only: a feed state stored before it, or an older cloud, lacks it, and absent means true. */
   announceWins?: boolean;
+  /** Animation policy for this Game. Absent on older feeds, equivalent to 'free'. */
+  phoneMotion?: PhoneMotionMode;
   /** The pulse of the song heard, for the phones' marks; null when no song is heard. Optional in the type only: a feed
    * state stored before it, or an older cloud, lacks it, and absent means no beat. */
   beat?: PublicBeat | null;
@@ -263,6 +265,7 @@ export type PublicChange =
   | { kind: 'notice'; notice: string | null }
   | { kind: 'sounds'; soundsDefault: boolean }
   | { kind: 'announceWins'; announceWins: boolean }
+  | { kind: 'phoneMotion'; phoneMotion: PhoneMotionMode }
   | { kind: 'beat'; beat: PublicBeat | null };
 export type PublicChangeKind = PublicChange['kind'];
 
@@ -313,6 +316,7 @@ export function emptyPublicState(edition: string): PublicState {
     notice: null,
     soundsDefault: true,
     announceWins: true,
+    phoneMotion: 'free',
     beat: null,
   };
 }
@@ -401,6 +405,8 @@ function applyOne(state: PublicState, change: PublicChange): PublicState {
       return { ...state, soundsDefault: change.soundsDefault };
     case 'announceWins':
       return { ...state, announceWins: change.announceWins };
+    case 'phoneMotion':
+      return { ...state, phoneMotion: change.phoneMotion };
     case 'beat':
       return { ...state, beat: change.beat };
     default:

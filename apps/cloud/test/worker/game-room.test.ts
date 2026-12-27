@@ -197,6 +197,25 @@ describe('the laptop and the phones', () => {
     expect(view.state.interval).toEqual({ nextRound: 2, sinceMs: movedSince, guideEndMs: movedEnd });
   });
 
+  it('updates animation limits on connected phones, late joins and restarts, then resets on a new Game', async () => {
+    const b = new JournalBuilder('g-motion').settings();
+    const { client } = await laptop(b.gameId);
+    await upload(client, b.gameId, b.entries);
+    const p = await phone();
+    expect((await p.view()).state.phoneMotion).toBe('free');
+    b.settings({ phoneMotion: 'few' });
+    await upload(client, b.gameId, b.entries.slice(-1));
+    expect((await p.view()).state.phoneMotion).toBe('few');
+    expect((await (await phone()).view()).state.phoneMotion).toBe('few');
+    expect(JSON.stringify(p.seen)).not.toContain('"settings"');
+    await evictDurableObject(roomOf(env), { webSockets: 'close' });
+    const reconnected = await phone();
+    expect((await reconnected.view()).state.phoneMotion).toBe('few');
+    const resumed = await laptop(b.gameId, b.entries.length);
+    await upload(resumed.client, 'g-free', new JournalBuilder('g-free').settings().entries);
+    expect((await reconnected.view()).state.phoneMotion).toBe('free');
+  });
+
   it("the phones' LÍNIA!/QUINA! switch comes from the journal's settings, and is rebuilt with its Game after a switch or a restart", async () => {
     // Switched off, as the engine journals it: every entry with the Game's settings carries it.
     const off = new JournalBuilder('g-quiet').settings().startRound().land(1).entries.map((e) =>

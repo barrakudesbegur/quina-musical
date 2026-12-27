@@ -159,7 +159,7 @@ test('no private value or key ever comes out', () => {
 test('the public state has exactly the contract keys', () => {
   const out = projected();
   assert.deepEqual(Object.keys(out).sort(), [
-    'announceWins', 'beat', 'check', 'edition', 'gameEndMs', 'gameId', 'heat', 'interval', 'intro', 'link', 'notice', 'pause', 'plan', 'rounds', 'scene', 'shuffle', 'soundsDefault', 'spin', 'winners',
+    'announceWins', 'beat', 'check', 'edition', 'gameEndMs', 'gameId', 'heat', 'interval', 'intro', 'link', 'notice', 'pause', 'phoneMotion', 'plan', 'rounds', 'scene', 'shuffle', 'soundsDefault', 'spin', 'winners',
   ].sort());
   for (const r of out.rounds) {
     assert.deepEqual(Object.keys(r).sort(), ['cardType', 'ended', 'kind', 'landings', 'lineConfirmed', 'number', 'side', 'startedAtMs']);
@@ -182,6 +182,14 @@ test("the beat (mark-bob): the engine's three numbers, built one by one; null wh
   assert.equal(withBeat({ bpm: 0, beatsPerBar: 4, downbeatAtMs: NOW }), null);
   assert.equal(withBeat({ bpm: 120, beatsPerBar: 2.5, downbeatAtMs: NOW }), null);
   assert.equal(withBeat({ bpm: 120, beatsPerBar: 4 }), null);
+});
+
+test('the relay projects the room motion limit and defaults to free choice', () => {
+  const projector = new PublicProjector();
+  const s = secretState();
+  assert.equal(projected().phoneMotion, 'free');
+  projector.ingest({ ...s, game: { ...s.game, phoneMotion: 'few' } }, NOW);
+  assert.equal(projector.project(ctx).phoneMotion, 'few');
 });
 
 test('the presenters’ announceWins (D289) reaches the phones; absent in the engine means on', () => {

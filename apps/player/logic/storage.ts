@@ -213,7 +213,7 @@ export const renameCard = (data: PlayerData, id: number, name: string): PlayerDa
 
 export const setSounds = (data: PlayerData, on: boolean): PlayerData => ({ ...data, sounds: on });
 
-export const setMotion = (data: PlayerData, motion: MotionChoice): PlayerData => (data.motion === motion ? data : { ...data, motion });
+export const setMotion = (data: PlayerData, motion: MotionChoice | null): PlayerData => (data.motion === motion ? data : { ...data, motion });
 
 export const setAraView = (data: PlayerData, view: AraView): PlayerData => (data.araView === view ? data : { ...data, araView: view });
 

@@ -3,7 +3,8 @@
 // with the drawer open; and a phone that asks for less motion has no choice to make, only why.
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium, expect, test, webkit, type Page } from '@playwright/test';
+import { emptyPublicState, PROTOCOL_VERSION, type PhoneMotionMode } from '@quina/protocol';
+import { chromium, expect, test, webkit, type Page, type WebSocketRoute } from '@playwright/test';
 import { REPO, startRelay, type Relay } from './support/relay.ts';
 
 const built = fs.existsSync(path.join(REPO, 'apps/show/dist/player/index.html'));
@@ -61,3 +62,55 @@ for (const [name, engine] of [['Chrome', chromium], ['WebKit', webkit]] as const
     await browser.close();
   });
 }
+
+test('Auto responds to sustained slow frames, and a room limit never overwrites a manual choice', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 720 }, serviceWorkers: 'block' });
+  // Simulate a struggling phone's rendering cadence, without slowing its network.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (tick) => window.setTimeout(() => tick(performance.now()), 65);
+    window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+  });
+  const first = Promise.withResolvers<WebSocketRoute>();
+  let seq = 0;
+  let disconnected = false;
+  await page.routeWebSocket(/\/feed(?:\?|$)/, (socket) => {
+    if (disconnected) return;
+    socket.send(JSON.stringify({
+      v: PROTOCOL_VERSION, type: 'public.state', seq, nowMs: Date.now(),
+      state: { ...emptyPublicState('26'), gameId: 'motion', phoneMotion: 'auto', link: { online: true, sinceMs: Date.now() } },
+    }));
+    first.resolve(socket);
+  });
+  await page.goto(relay.url + '/player/?feed=cloud');
+  const socket = await first.promise;
+  const change = (phoneMotion: PhoneMotionMode) => socket.send(JSON.stringify({
+    v: PROTOCOL_VERSION, type: 'public.delta', seq: ++seq, nowMs: Date.now(), changes: [{ kind: 'phoneMotion', phoneMotion }],
+  }));
+  const root = page.locator('.player');
+  const row = setting(page);
+  const option = (name: string) => row.getByRole('radio', { name, exact: true });
+  await expect(root).toHaveAttribute('data-motion', 'full');
+  await expect(root).not.toHaveAttribute('data-atmosphere', 'off');
+  await expect(root).toHaveAttribute('data-atmosphere', 'off', { timeout: 22_000 });
+  await page.getByTestId('open-settings').click();
+  await expect(option('Auto')).toBeChecked();
+  await expect(row).toContainText('Ara en veus poques');
+  expect(await row.locator('.segmented__label').evaluateAll((labels) => labels.every((e) => e.scrollWidth <= e.clientWidth))).toBe(true);
+  await option('Totes').click();
+  await expect(root).not.toHaveAttribute('data-atmosphere', 'off');
+  change('few');
+  await expect(option('Totes')).toBeDisabled();
+  await expect(option('Poques')).toBeChecked();
+  change('free');
+  await expect(option('Totes')).toBeChecked();
+  change('auto');
+  await expect(option('Totes')).toBeChecked();
+  await option('Auto').click();
+  await expect(row).toContainText('Ara tens totes');
+  change('none');
+  await expect(row).toContainText('Els presentadors han desactivat');
+  await expect(row.getByRole('radio')).toHaveCount(0);
+  disconnected = true;
+  await page.reload();
+  await expect(root).toHaveAttribute('data-motion', 'reduced');
+});

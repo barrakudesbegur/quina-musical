@@ -15,6 +15,7 @@ import {
   type HoldReason,
   type PhaseName,
   type PhaseSource,
+  type PhoneMotionMode,
   type ProtocolVersion,
   type RecipeFamily,
   type RecipeId,
@@ -146,6 +147,8 @@ export interface GameSettings {
    * Default true. Optional in the type only: an older journal lacks it, and absent means true.
    */
   announceWins?: boolean;
+  /** Public. Older Games omit it and let each player choose. */
+  phoneMotion?: PhoneMotionMode;
   /**
    * The safety net (D366): on an unasked silence (the show page's watchdog) or when the next song fails to load with
    * nothing playing, the engine puts music back (in a round the last landed song, else that scene's music). Off: no

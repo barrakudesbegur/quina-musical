@@ -1361,6 +1361,19 @@
     grid-template-columns: 1.32fr 1fr;
     gap: 7px;
   }
+  .desk .phone-motion {
+    display: grid;
+    gap: var(--space-1);
+    margin-block: var(--space-2);
+  }
+  .desk .phone-motion .segmented {
+    --segment-pad-inline: 2px;
+  }
+  .desk .phone-motion p {
+    margin: 0;
+    font-size: var(--text-sm);
+    color: var(--sub);
+  }
   .desk .notice-actions {
     display: flex;
     justify-content: flex-end;

@@ -921,6 +921,14 @@ export const S = {
     pauseNote: 'Projector i mòbils: «Tornem de seguida»',
     /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (D289; logic/announce-wins.ts), on by default. */
     announceWins: 'Anunciar Línia i Quina als mòbils',
+    phoneMotionLabel: 'Animacions als mòbils',
+    phoneMotion: { free: 'Lliure', auto: 'Auto', few: 'Poques', none: 'Cap' },
+    phoneMotionHint: {
+      free: 'Cada jugador tria. Per defecte, totes.',
+      auto: 'Els mòbils lents en mostren menys si el jugador no ha triat.',
+      few: 'Com a màxim, poques. Es mantenen el bombo i les bombetes.',
+      none: 'Sense animacions a cap mòbil.',
+    },
     /** D366: music back after an unasked silence, on by default (GameSettings.safetyNet). */
     safetyNet: "Xarxa de seguretat: torna a posar música si s'atura",
     safetyNetNote: "Encesa, si la música s'atura sola o la cançó següent no es pot carregar, torna l'última cançó (o la música del moment). Apagada, el silenci es queda; l'avís surt igualment.",

@@ -311,7 +311,11 @@ export const S = {
   soundsLabel: 'Sons',
   // How much moves (logic/motion.ts). While the phone asks for less, why it can't be picked, in place of the picker.
   motionLabel: 'Animacions',
-  motionChoice: { all: 'Totes', few: 'Poques', none: 'Cap' },
+  motionChoice: { auto: 'Auto', all: 'Totes', few: 'Poques', none: 'Cap' },
+  motionLimited: 'Els presentadors han limitat les animacions.',
+  motionOff: 'Els presentadors han desactivat les animacions.',
+  motionAuto: 'Ara tens totes les animacions. Si el mòbil va lent, en veuràs menys.',
+  motionSlow: 'Ara en veus poques perquè el mòbil anava lent.',
   motionAsked: { reducedMotion: 'El mòbil demana menys moviment', dataSaver: 'El mòbil té l’estalvi de dades activat' },
   // Ajustos › Notificacions (the user, 4 Dec 2026; «Avisos» until 5 Dec: "in settongs dont say "avisos" say notifications"):
   // the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked for: only these switches turn them on.

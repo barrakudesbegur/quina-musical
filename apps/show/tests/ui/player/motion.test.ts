@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import postcss, { list, type Rule } from 'postcss';
+import { slowFrames } from '../../../../player/logic/frame-pace.ts';
 import { motionInUse } from '../../../../player/logic/motion.ts';
 import { emptyData, readData, setMotion } from '../../../../player/logic/storage.ts';
 
@@ -15,6 +16,36 @@ test("all moves until the player picks; the phone's own request always wins, and
   assert.deepEqual(motionInUse({ ...none, picked: 'few' }), { level: 'few', why: 'pick' });
   assert.deepEqual(motionInUse({ ...none, ask: 'reducedMotion', picked: 'all' }), { level: 'none', why: 'phone' });
   assert.deepEqual(motionInUse({ ask: 'dataSaver', picked: 'few' }), { level: 'none', why: 'phone' });
+});
+
+test('room limits cap motion without increasing a lower choice, and Auto only adapts unpicked phones', () => {
+  const input = { ask: null, picked: null, slow: true } as const;
+  assert.equal(motionInUse({ ...input, mode: 'auto', slow: false }).level, 'all');
+  assert.deepEqual(motionInUse({ ...input, mode: 'auto' }), { level: 'few', why: 'slow' });
+  assert.equal(motionInUse({ ...input, mode: 'auto', picked: 'all' }).level, 'all');
+  assert.equal(motionInUse({ ...input, mode: 'free' }).level, 'all');
+  assert.equal(motionInUse({ ...input, mode: 'few', picked: 'all' }).level, 'few');
+  assert.equal(motionInUse({ ...input, mode: 'few', picked: 'none' }).level, 'none');
+  assert.equal(motionInUse({ ...input, mode: 'none', picked: 'all' }).level, 'none');
+  for (const mode of ['free', 'auto', 'few', 'none'] as const) {
+    assert.equal(motionInUse({ ...input, mode, ask: 'reducedMotion' }).why, 'phone');
+    assert.equal(motionInUse({ ...input, mode, ask: 'dataSaver' }).level, 'none');
+  }
+  assert.equal(setMotion(setMotion(emptyData('26'), 'all'), null).motion, null);
+});
+
+test('frame samples distinguish sustained stutters from steady low power mode and interruptions', () => {
+  for (const fps of [120, 90, 60, 30]) {
+    const smooth = Array.from({ length: fps }, () => 1000 / fps);
+    assert.equal(slowFrames(smooth), false);
+    assert.equal(slowFrames([...smooth, 150]), false);
+    const uneven = smooth.map((v, i) => i % 4 === 0 ? 50 : v);
+    assert.equal(slowFrames(uneven), fps !== 30);
+    assert.equal(slowFrames([...uneven, 620]), false);
+  }
+  assert.equal(slowFrames(Array.from({ length: 20 }, () => 60)), true);
+  assert.equal(slowFrames(Array.from({ length: 8 }, () => 200)), true);
+  assert.equal(slowFrames([60, 70]), false);
 });
 
 test('the pick is kept on the phone; older data and junk have none', () => {
