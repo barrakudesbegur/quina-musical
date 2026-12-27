@@ -76,7 +76,7 @@ test('the venue\'s printed QRs: /26/t/<code> does what the map says, looked up b
   // comandes's own links keep working, and anything else still reaches ordering as it came.
   assert.deepEqual(parseRoute(url('/26/t/zaqts'), opts), { kind: 'table', edition: '26', tableId: 'zaqts', code: null }, 'A1 by its id');
   assert.deepEqual(parseRoute(url('/26/t/bar-1'), opts), { kind: 'table', edition: '26', tableId: 'bar-1', code: null }, 'not a code (the bar\'s, never printed, 10 Dec): ordering says it is no table');
-  assert.deepEqual(parseRoute(url('/26/t/f1'), opts), { kind: 'table', edition: '26', tableId: 'f1', code: null });
+  assert.deepEqual(parseRoute(url('/26/t/h1'), opts), { kind: 'table', edition: '26', tableId: 'h1', code: null });
   // A code belongs to its edition: another edition's link is that edition's.
   assert.deepEqual(parseRoute(url('/25/t/a1'), opts), { kind: 'otherEdition', edition: '25', cardId: null, older: true });
   assert.deepEqual(parseRoute(url('/27/t/fora-1'), { ...opts, edition: '27' }), { kind: 'table', edition: '27', tableId: 'fora-1', code: null }, "next year's app doesn't read this year's map");
