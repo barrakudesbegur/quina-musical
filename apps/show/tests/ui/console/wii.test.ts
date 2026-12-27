@@ -9,7 +9,7 @@ import { buttonChanges, parseReport, REPORT } from '../../../../console/wii/repo
 import { ShakeDetector } from '../../../../console/wii/shake.ts';
 import { WiiMapper, type WiiContext, type WiiOutput } from '../../../../console/wii/mapping.ts';
 
-const idle: WiiContext = { holdMode: null, autoAdvance: true, paused: false, check: null, canSuspense: true, canSuspenseInSpin: true, nextIsDefault: true, suspenseOpen: false, shake: true };
+const idle: WiiContext = { holdMode: null, autoAdvance: true, canToggleClaimPad: true, paused: false, check: null, canSuspense: true, canSuspenseInSpin: true, nextIsDefault: true, suspenseOpen: false, shake: true };
 /** A Spin running: Següent is off and a plain Suspens can't start, but one asked for turns the Spin into it (D177). */
 const spinning: WiiContext = { ...idle, canSuspense: false, nextIsDefault: false };
 /** In Aguanta (B held), and with a Suspens open. */
@@ -62,7 +62,7 @@ test('the shake: three strong jolts inside the window, each one counted once', (
   assert.ok(Array.from({ length: 200 }, (_, i) => dance.push(i * 10, 1 + Math.abs(Math.sin(i / 3)) * 1.4)).every((f) => f === 'none'));
 });
 
-test('A is the default action; − and + toggle Parlem; HOME toggles auto with different rumbles; the D-pad plays effects', () => {
+test('A is the default action; − and + toggle Parlem; HOME toggles Comprovar; the D-pad plays effects', () => {
   const m = new WiiMapper(WII);
   // Resolved by the controller at the press (logic/default-action.ts; tests in default-action.test.ts).
   assert.deepEqual(m.press('a', 0, idle), [{ command: { cmd: 'default' }, rumble: 'tap' }]);
@@ -71,9 +71,11 @@ test('A is the default action; − and + toggle Parlem; HOME toggles auto with d
   assert.deepEqual(cmds(m.release('minus', idle)), [{ cmd: 'hold', args: { on: true, duck: true } }]);
   m.press('plus', 0, idle);
   assert.deepEqual(cmds(m.release('plus', { ...idle, holdMode: 'talk' })), [{ cmd: 'hold', args: { on: false } }]);
-  const off = m.press('home', 0, idle);
-  assert.deepEqual(off, [{ command: { cmd: 'setGame', args: { autoAdvance: false } }, rumble: 'autoOff' }]);
-  assert.equal(m.press('home', 0, { ...idle, autoAdvance: false })[0].rumble, 'autoOn');
+  for (const ctx of [idle, manual]) {
+    assert.deepEqual(m.press('home', 0, ctx), [{ command: { cmd: 'toggleClaimPad' }, rumble: 'tap' }]);
+    assert.deepEqual(m.release('home', ctx), []);
+  }
+  assert.deepEqual(m.press('home', 0, { ...idle, canToggleClaimPad: false }), []);
   const remapped = new WiiMapper(WII);
   const dpad = { ...WII.dpad, up: WII.dpad.left };
   assert.deepEqual(cmds(remapped.press('up', 0, { ...idle, dpad })), [{ cmd: 'sfx', args: { name: WII.dpad.left } }]);

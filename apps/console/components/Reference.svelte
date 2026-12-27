@@ -129,7 +129,7 @@
               {@render action(['minus', 'plus'], 'Parlem', 'Toca per abaixar la música. Torna a tocar per reprendre.')}
               {@render action(['minus', 'plus'], 'Pausa', 'Mantén per aturar la partida. Toca per tornar-hi.', true)}
               {@render action(['one', 'two'], 'Enrere', 'Mantén 1,5 s per desfer l’última cançó.', true)}
-              {@render action(['home'], 'Avanç manual', 'Toca per alternar amb l’avanç automàtic.')}
+              {@render action(['home'], 'Comprovar cartró', 'Obre o tanca el teclat durant la quina.')}
             </section>
             <section>
               <h2>Suspens</h2>

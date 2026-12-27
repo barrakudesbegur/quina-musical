@@ -31,13 +31,13 @@ export class Remote {
     });
   }
 
-  static async connect(url: string): Promise<Remote> {
+  static async connect(url: string, role: 'tablet' | 'admin' = 'tablet'): Promise<Remote> {
     const ws = new WebSocket(url);
     await new Promise((resolve, reject) => {
       ws.once('open', resolve);
       ws.once('error', reject);
     });
-    ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role: 'tablet', clientId: 'e2e-tablet' }));
+    ws.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hello', role, clientId: 'e2e-' + role }));
     return new Remote(ws);
   }
 

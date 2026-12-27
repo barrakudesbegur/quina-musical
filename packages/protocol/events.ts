@@ -1289,6 +1289,14 @@ export interface CalibrateTick {
   atMs: number;
 }
 
+// A one-shot request to the presenter's console. Never replay a HOME press from a snapshot on reconnect.
+export interface ClaimPadToggle {
+  v: ProtocolVersion;
+  type: 'claimPad.toggle';
+  owner: string;
+  round: number;
+}
+
 /** Everything the show engine emits. */
 export type ShowEvent =
   | ShowState
@@ -1303,6 +1311,7 @@ export type ShowEvent =
   | JournalEntries
   | Upcoming
   | TestPreview
+  | ClaimPadToggle
   | HeatSample
   | SceneChanged
   | ShuffleScheduled
@@ -1333,6 +1342,7 @@ export const EVENT_TYPES = Object.freeze([
   'journal.entries',
   'upcoming',
   'test.preview',
+  'claimPad.toggle',
   'heat.sample',
   'scene.changed',
   'shuffle.scheduled',
@@ -1368,7 +1378,7 @@ export interface RelayClients {
   v: ProtocolVersion;
   type: 'relay.clients';
   /** `console`: a console through the cloud (`cloud.consoles`), its clientId `cloud:<id>`. */
-  clients: { role: Role | 'unknown' | 'console'; clientId: string }[];
+  clients: { role: Role | 'unknown' | 'console'; clientId: string; presenter?: boolean }[];
 }
 
 /**
@@ -1462,9 +1472,12 @@ export interface CloudConsoles {
   v: ProtocolVersion;
   type: typeof CLOUD_CONSOLES_TYPE;
   ids: string[];
+  tabletIds?: string[];
 }
 
-export const cloudConsolesMessage = (ids: readonly string[]): CloudConsoles => ({ v: PROTOCOL_VERSION, type: CLOUD_CONSOLES_TYPE, ids: [...ids] });
+export const cloudConsolesMessage = (ids: readonly string[], tabletIds?: readonly string[]): CloudConsoles => ({
+  v: PROTOCOL_VERSION, type: CLOUD_CONSOLES_TYPE, ids: [...ids], ...(tabletIds && { tabletIds: [...tabletIds] }),
+});
 
 /** A `cloud.consoles` message's ids (untrusted), or null when anything is off: at most CLOUD_CONSOLES_MAX, each a cloud console's id. */
 export function readCloudConsoles(message: unknown): string[] | null {
@@ -1555,8 +1568,8 @@ export function currentLinkCloud(links: readonly (LinkCloud | null)[]): LinkClou
 }
 
 /** The relay's client list with the cloud's consoles folded in, each as role `console` with its `cloud:` id. */
-export function withCloudConsoles(clients: RelayClients['clients'], cloudIds: readonly string[]): RelayClients['clients'] {
-  return [...clients, ...cloudIds.map((clientId) => ({ role: 'console' as const, clientId }))];
+export function withCloudConsoles(clients: RelayClients['clients'], cloudIds: readonly string[], tabletIds: readonly string[] = []): RelayClients['clients'] {
+  return [...clients, ...cloudIds.map((clientId) => ({ role: 'console' as const, clientId, ...(tabletIds.includes(clientId) && { presenter: true }) }))];
 }
 
 // ---- the projector screens (D348, D349, D355) ------------------------------------------------------------

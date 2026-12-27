@@ -152,6 +152,8 @@ export const COMMANDS = Object.freeze({
    * counts them). Refused `invalid` with no pad open, `notReady` while its big button can't send. Not journaled.
    */
   padPress: {},
+  /** Wii HOME asks one console to open or dismiss Comprovar. No card numbers or automatic submission. */
+  toggleClaimPad: {},
   /**
    * An effect held on the remote's D-pad (D203), or the tablet's plan B: `on: true` starts it (or updates its
    * `intensity`, 0–1, from the shakes while held), `on: false` lets go. The drum roll plays on the music's beat while

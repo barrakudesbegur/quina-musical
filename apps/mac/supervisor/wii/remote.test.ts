@@ -129,6 +129,23 @@ test('A at the doors does nothing (no command, no rumble); A in play sends Segü
   await until('the tap', () => t.buzzes(mark) === 1);
 });
 
+test('HOME toggles Comprovar once per press only where the round has a claim pad', async () => {
+  const t = await setup();
+  const home = buttonsReport(['home']);
+  await t.press(home);
+  await t.press(home);
+  await t.press(RECORDED.rest);
+  t.relay.state('hold', { padOpen: { pad: 'claim', ready: true, clientId: 'Tauleta-1' } });
+  await t.press(home);
+  await t.press(RECORDED.rest);
+  for (const scene of ['before', 'roundStart', 'check', 'celebration', 'interval', 'desgraciat']) {
+    t.relay.state(scene);
+    await t.press(home);
+    await t.press(RECORDED.rest);
+  }
+  assert.deepEqual(t.relay.cmds(), [{ cmd: 'toggleClaimPad' }, { cmd: 'toggleClaimPad' }]);
+});
+
 test("Q34: with a pad open on the tablet, A presses that pad's big button there (`padPress`), with a tap; nothing while it can't send; never Següent (Q33)", async () => {
   const pad = { pad: 'claim', clientId: 'Tauleta-1', label: 'Tauleta-1', ready: false, presses: 0, sinceMs: Date.now() };
   const t = await setup(null);

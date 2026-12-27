@@ -187,8 +187,8 @@
     {/each}
     {#snippet m1()}<MiniButton label="Tranquil" sub="22 s" pressed />{/snippet}
     {@render cell('pressed · gold (a pace picked by hand, Q35)', m1)}
-    {#snippet m2()}<MiniButton icon="cycle" label="Avança sol" pressedColor="green" pressed wii={phone ? null : { keys: ['home'], size: 'sm' }} />{/snippet}
-    {@render cell('pressed · green, a Wii key on its corner', m2)}
+    {#snippet m2()}<MiniButton icon="cycle" label="Avança sol" pressedColor="green" pressed />{/snippet}
+    {@render cell('pressed · green', m2)}
     {#snippet m3()}<span class="ds-buttons__row"><MiniButton {...MINI.paceAuto} /><MiniButton {...MINI.paceAuto} pressed /></span>{/snippet}
     {@render cell('white at rest, navy pressed («Auto», the Pace slider’s lead, 19 Dec)', m3)}
     {#snippet m4()}<span class="ds-buttons__row"><MiniButton icon="chevron-left" aria-label="Més lent" /><MiniButton icon="chevron-right" aria-label="Més ràpid" /></span>{/snippet}

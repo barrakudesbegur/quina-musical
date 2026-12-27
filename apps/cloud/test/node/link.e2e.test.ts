@@ -221,7 +221,7 @@ test("D234: the link hands the relay the cloud's consoles, again after the relay
     await new Promise((resolve) => tablet.addEventListener('open', resolve, { once: true }));
     tablet.send(JSON.stringify({ v, type: 'hello', role: 'tablet', clientId: 'Tauleta-e2e' }));
     await until('the relay to hear the tablet', () => JSON.stringify(lastIds()) === '["cloud:Tauleta-e2e"]');
-    assert.deepEqual(lists().at(-1), { v, type: 'cloud.consoles', ids: ['cloud:Tauleta-e2e'] }, "the protocol's own message");
+    assert.deepEqual(lists().at(-1), { v, type: 'cloud.consoles', ids: ['cloud:Tauleta-e2e'], tabletIds: ['cloud:Tauleta-e2e'] }, "the protocol's own message");
 
     tablet.send(JSON.stringify({ v, type: 'cmd', cmd: 'hold', reqId: 'Tauleta-r-1', on: true, from: 'Mobil-other' }));
     await until('the command on the relay', () => relay.received.some((m) => (m as { reqId?: string }).reqId === 'Tauleta-r-1'));

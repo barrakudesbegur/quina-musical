@@ -421,6 +421,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     clientId: string;
     /** The link's latest `cloud.consoles` (only on the `cloud` socket): they leave with its socket. */
     cloudConsoles: string[];
+    cloudTablets: string[];
     /** The link's latest `link.cloud` (only on the `cloud` socket), null until it says. */
     linkCloud: LinkCloud | null;
   }
@@ -462,7 +463,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
 
   /** A new connection to the hub; `local` when it comes from this laptop. */
   function attach(peer: Peer, local: boolean): { message(text: string): void; close(): void } {
-    const self: Client = { role: 'unknown', clientId: '', cloudConsoles: [], linkCloud: null };
+    const self: Client = { role: 'unknown', clientId: '', cloudConsoles: [], cloudTablets: [], linkCloud: null };
     clients.set(peer, self);
     const message = (data: string): void => {
       let message: Record<string, unknown>;
@@ -522,6 +523,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         const ids = readCloudConsoles(message);
         if (!ids) return;
         self.cloudConsoles = ids;
+        const tablets = readCloudConsoles({ ...message, ids: message.tabletIds }) ?? [];
+        self.cloudTablets = tablets.filter(id => ids.includes(id));
         activity.consoles(peer, ids);
         broadcast(clientList());
         return;
@@ -682,7 +685,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   function clientList(): RelayClients {
     const all = [...clients.values()];
     const own = all.map(({ role, clientId }) => ({ role, clientId }));
-    return { v: PROTOCOL_VERSION, type: 'relay.clients', clients: withCloudConsoles(own, all.flatMap((c) => (c.role === 'cloud' ? c.cloudConsoles : []))) };
+    const links = all.filter(c => c.role === 'cloud');
+    const connected = withCloudConsoles(own, links.flatMap(c => c.cloudConsoles), links.flatMap(c => c.cloudTablets));
+    return { v: PROTOCOL_VERSION, type: 'relay.clients', clients: connected };
   }
 
   /** The Game plan for the screens (protocol RelayPlan): on hello and whenever the laptop's newest copy changes. */

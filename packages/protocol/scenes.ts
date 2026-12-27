@@ -54,7 +54,7 @@ const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack
  * builds out of Pausa, which brings Pausa back, so without this nothing could be sent from the pad during a resumed
  * round's first Spin. In a Check or a Celebration the presenters end Pausa first.
  */
-const PAUSED_PLAY_OK: readonly CommandName[] = ['claim', 'finale'];
+const PAUSED_PLAY_OK: readonly CommandName[] = ['claim', 'finale', 'toggleClaimPad'];
 /** Where Parlem acts (`hold`). */
 const PARLEM: readonly ShowScene[] = ['play', 'check', 'celebration', 'interval', 'before', 'after'];
 const celebratingLine = (c: SceneContext) => c.scene === 'celebration' && c.celebrating === 'line';
@@ -130,6 +130,7 @@ const RULES = {
   // A pad open on a console (Q33) may open, change or close in any scene, Pausa included; its press (Q34) likewise.
   padOpen: 'any',
   padPress: 'any',
+  toggleClaimPad: PLAY,
   // The Desgraciat's finale, in its round (D167); the engine refuses it in another kind of round.
   finale: ['play'],
   finaleCue: ['play'],

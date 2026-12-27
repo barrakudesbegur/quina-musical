@@ -75,7 +75,7 @@ const lastClaimId = (h: Harness) => {
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
   const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'removeCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'winnerAdd', 'winnerArchive', 'revealPrizes', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump', 'testPreview', 'setAnnounce'];
-  const PLAY: CommandName[] = ['next', 'back', 'hold', 'suspense', 'confirmLine'];
+  const PLAY: CommandName[] = ['next', 'back', 'hold', 'suspense', 'confirmLine', 'toggleClaimPad'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
     // No Queue before the night's first Shuffle (R1-Q1): nothing that plays a song; the night starts with its intro (D304).
@@ -110,7 +110,7 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped, and go back a track.
     // In a round in play the pads' claim and finalists go through too: a pad's Aguanta brings Pausa back in a resumed
     // round's first Spin. In a Check or a Celebration the presenters end Pausa first.
-    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet', 'claim', 'finale']],
+    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet', 'claim', 'finale', 'toggleClaimPad']],
     ['paused in a Celebration', { scene: 'celebration', celebrating: 'line', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet']],
     ['paused at a round\'s start', { scene: 'roundStart', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet']],
     ['paused in the Break', { scene: 'interval', paused: true }, ['intervalSkip', 'intervalBack', 'intervalSet']],

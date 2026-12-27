@@ -215,7 +215,7 @@ export const S = {
       [`Auto${on ? ', activat' : ''}`, bend === null ? null : bend.kind === 'own' ? 'aquesta quina va al seu ritme' : `cançons un ${bend.pct}% més ${bend.kind === 'faster' ? 'curtes' : 'llargues'}`]
         .filter(Boolean)
         .join(': '),
-    /** «Avança sol» (auto-advance): the switch on Següent's corner (HOME on the remote), as the ring's badge. */
+    /** «Avança sol» (auto-advance): the switch on Següent's corner, as the ring's badge. */
     advance: 'Avança sol',
     advanceNote: 'Avanç automàtic: la cançó següent arriba sola, al ritme',
     /** The slider's stops by their seconds, slow to fast (snail, turtle, walker, rabbit, rocket). */
@@ -1186,6 +1186,7 @@ export const S = {
     twoLevelHold: 'Parlem o Aguanta',
     padOpen: 'Teclat obert',
     padPress: 'Botó del teclat obert',
+    toggleClaimPad: 'Obre o tanca «Comprovar cartró»',
     testReset: 'Nova partida',
     testJump: 'Anar a la ronda',
     testPreview: 'Prepara les fases',

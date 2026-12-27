@@ -1084,6 +1084,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       type: 'cloud.consoles', count: consoles.length, spotify: true,
       tablets: consoles.filter(c => c.consoleRole === 'tablet').length,
       ids: cloudConsoleIds(consoles.map(c => c.clientId)),
+      tabletIds: cloudConsoleIds(consoles.filter(c => c.consoleRole === 'tablet').map(c => c.clientId)),
     };
   }
 

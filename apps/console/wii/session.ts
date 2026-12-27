@@ -38,6 +38,7 @@ export function wiiContext(state: ShowState | null, settings: { shake: boolean; 
     holdMode: talkMode(state),
     dpad: dpadSounds(state?.game),
     autoAdvance: state?.game.autoAdvance ?? true,
+    canToggleClaimPad: canSend('toggleClaimPad', input) && state?.round.kind !== 'desgraciat' && state?.padOpen?.pad !== 'finale' && !state?.suspense,
     paused,
     check: check ? { back: checkBackCommand(check), auto: canToggleAuto(check) } : null,
     canSuspense: suspense.enabled && !suspense.open,
@@ -317,7 +318,7 @@ export class WiiSession {
         this.sentBy.delete(old);
       }
     }
-    return c.cmd === 'default' ? reqId !== null : true;
+    return c.cmd === 'default' || c.cmd === 'toggleClaimPad' ? reqId !== null : true;
   }
 
   /** Send one remote command as the console's own buttons do; its reqId, or null when nothing went. */
@@ -340,8 +341,8 @@ export class WiiSession {
         return act('suspense', c.args);
       case 'pause':
         return act('pause', c.args);
-      case 'setGame':
-        return act('setGame', c.args);
+      case 'toggleClaimPad':
+        return act('toggleClaimPad');
       case 'sfx':
         return act('sfx', c.args);
     }

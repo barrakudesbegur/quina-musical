@@ -359,6 +359,13 @@ export class ConsoleModel {
     this.show.client.onChange(() => (this.noticeSent = noticeLanded(this.noticeSent, this.show.client.notice)));
 
     this.show.client.on((event) => {
+      if (event.type === 'claimPad.toggle' && isOwnId(event.owner, this.clientId)) {
+        const state = this.show.state;
+        if (state?.scene !== 'play' || state.round.number !== event.round || state.round.kind === 'desgraciat' ||
+            state.suspense || this.dialogOpen || this.finalePad || this.padOpenBy !== null || !this.controls.claim.enabled) return;
+        // The same actions as the tablet, including restoring the previous hold when dismissed.
+        this.show.client.withVia('wii', () => this.pad ? this.closePad() : this.openPad());
+      }
       if (event.type === 'upcoming') {
         const kept = acceptUpcoming(event, this.show.state);
         if (kept) this.upcoming = kept;
