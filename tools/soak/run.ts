@@ -233,7 +233,7 @@ async function main(): Promise<void> {
   ];
   const watch = new Watch({ home, remote, log, pages, browser: chrome });
   watch.start();
-  new Schedule(remote, log).start();
+  new Schedule(remote, log, tonight.schedule).start();
   cleanups.push(['the watcher', () => watch.stop()]);
   const room = new Room({ origin, headers, phones: phonesN, arriveMs: doorsMin * 60_000 * 0.9, log, remote });
   cleanups.push(['the room', () => room.stop()]);

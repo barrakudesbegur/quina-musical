@@ -10,6 +10,8 @@ import type { Remote } from './remote.ts';
 import type { Tablet } from './tablet.ts';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** As in the e2e remote, leave time to hear the answer past the show's late-press guard (D673). */
+const ANSWER_HEARD_MS = 500;
 
 export interface PresenterOptions {
   remote: Remote;
@@ -573,6 +575,12 @@ export class Presenter {
     }
     if (c.auto) return;
     await this.human(2, 5.5);
+    // A heartbeat can finish during that pause. A press that cut it short left a zero-duration step.
+    const over = this.s.check?.revealed.at(-1);
+    if (over?.suspense?.answered || over?.durationMs === 0) {
+      const left = over.atMs + over.durationMs + ANSWER_HEARD_MS - Date.now();
+      if (left > 0) await sleep(left);
+    }
     const now = this.s;
     if (now.scene !== 'check' || now.check?.claimId !== c.claimId || now.check.cue) return;
     const step = now.check.revealed.length;
