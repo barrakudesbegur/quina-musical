@@ -57,6 +57,9 @@ test('cloud.consoles: read only when every id is a cloud console\'s, at most CLO
 test('relay.clients folds the cloud consoles in as role console, after the sockets', () => {
   const own = [{ role: 'show' as const, clientId: 'show-1' }, { role: 'cloud' as const, clientId: LINK }];
   assert.deepEqual(withCloudConsoles(own, ['cloud:a']), [...own, { role: 'console', clientId: 'cloud:a' }]);
+  assert.deepEqual(withCloudConsoles(own, ['cloud:admin', 'cloud:tablet'], ['cloud:tablet']), [
+    ...own, { role: 'console', clientId: 'cloud:admin' }, { role: 'console', clientId: 'cloud:tablet', presenter: true },
+  ], 'only a presenter console can receive HOME, even if Admin connected first');
   assert.deepEqual(withCloudConsoles(own, []), own, 'no cloud consoles (or the link gone): the sockets only');
 });
 

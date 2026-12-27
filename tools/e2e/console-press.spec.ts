@@ -5,6 +5,7 @@
 // Only Chrome's touch did that: it clicks what's under the finger at the end. The mouse and the pen, which it drops by
 // itself, are here to stay that way.
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
+import { Remote } from './support/remote.ts';
 import { hasPreparedRepertoire, startRelay } from './support/relay.ts';
 
 type Input = 'touch' | 'mouse' | 'pen';
@@ -112,6 +113,42 @@ test('the console\'s ordinary controls still answer a finger', async ({ browser 
     await tap(cdp, page.getByRole('button', { name: /^Següent/ }), 'touch');
     await expect.poll(sent).toContain('next');
   } finally {
+    await context.close();
+    await relay.stop();
+  }
+});
+
+test('Wii HOME on the Mac opens and dismisses Comprovar on the tablet without claiming or advancing', async ({ browser }) => {
+  test.skip(!hasPreparedRepertoire(), 'Requires the prepared repertoire');
+  const relay = await startRelay();
+  const context = await browser.newContext({ viewport: { width: 1194, height: 834 }, hasTouch: true, serviceWorkers: 'block' });
+  const remote = await Remote.connect(relay.ws, 'admin');
+  try {
+    if (relay.engine === 'chrome') await (await context.newPage()).goto(relay.url + '/show/show.html?fresh=1&auto=0&mute=1');
+    const page = await context.newPage();
+    await page.goto(relay.url + '/console/');
+    for (const id of ['night-start', 'to-prizes', 'shuffle']) {
+      await expect(page.getByTestId(id)).toBeEnabled();
+      await expect(page.locator('.console')).toHaveAttribute('data-settling', 'false');
+      await page.getByTestId(id).click();
+    }
+    const shuffled = await remote.until('shuffle', s => !!s.shuffle);
+    await remote.waitFor(() => Date.now() > (shuffled.shuffle?.endAtMs ?? 0) + 200, 60_000);
+    await remote.command('next');
+    const playing = await remote.until('first song', s => s.scene === 'play' && s.status === 'playing');
+    await remote.command('toggleClaimPad');
+    const pad = page.getByTestId('claim-pad');
+    await expect(pad).toBeVisible();
+    await page.keyboard.type('57');
+    await remote.until('a card is ready', s => s.padOpen?.ready === true && s.status === 'hold');
+    await remote.command('toggleClaimPad');
+    await expect(pad).toBeHidden();
+    const back = await remote.until('playing again', s => !s.padOpen && s.status === 'playing');
+    expect(back.game.autoAdvance).toBe(playing.game.autoAdvance);
+    expect(back.queue.position).toBe(playing.queue.position);
+    expect(back.claims).toEqual(playing.claims);
+  } finally {
+    remote.close();
     await context.close();
     await relay.stop();
   }

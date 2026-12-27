@@ -1191,6 +1191,9 @@ export class Show {
   /** A two-level button held on a console (D234), the state's `twoLevelHeld`; `until`: when it clears by itself (audio
    * clock). Not journaled. */
   twoLevelHeld: { button: TwoLevelButton; clientId: string; sinceMs: number; until: number } | null = null;
+  // The headless Mac hosts the Wii Remote. HOME goes to the presenter who last drove the round.
+  private tablets: readonly string[] = [];
+  private presenter: string | null = null;
   /** A console's open pad (Q33, the state's `padOpen`); `until`: when it clears unless its console says it again (audio
    * clock). Not journaled. */
   padOpen: { pad: ConsolePad; clientId: string; ready: boolean; presses: number; sinceMs: number; until: number } | null = null;
@@ -1300,6 +1303,10 @@ export class Show {
     if (held && this.twoLevelButtonOf(c) === held.button && (c.from ?? OWN_PAGE) !== held.clientId) {
       this.reject(reqId, c.cmd, 'busy', `held by ${held.clientId}`);
       return this.flush();
+    }
+    // Ignore background requests, including a second console reconnecting to watch.
+    if (c.from && this.tablets.includes(c.from) && ['roundIntro', 'newRound', 'next', 'hold', 'pause', 'claim', 'padOpen', 'toggleClaimPad'].includes(c.cmd)) {
+      this.presenter = c.from;
     }
     switch (c.cmd) {
       case 'unlock':
@@ -1528,6 +1535,12 @@ export class Show {
       case 'padOpen':
         this.setPadOpen(reqId, c.pad, c.ready ?? true, c.from ?? OWN_PAGE);
         break;
+      case 'toggleClaimPad': {
+        if (this.round.kind === 'desgraciat' || this.suspense || this.padOpen?.pad === 'finale') break;
+        const owner = this.padOpen?.clientId ?? this.presenter ?? this.tablets[0];
+        if (owner) this.emit({ type: 'claimPad.toggle', owner, round: this.round.number });
+        break;
+      }
       case 'padPress':
         this.pressPad(reqId);
         break;
@@ -1670,7 +1683,9 @@ export class Show {
    * The relay's client list (`relay.clients`): a two-level button held on a console that has left is let go (D234), so
    * a dropped link never locks the others.
    */
-  clientsChanged(clientIds: readonly string[]): Effect[] {
+  clientsChanged(clientIds: readonly string[], tablets: readonly string[] = []): Effect[] {
+    this.tablets = tablets;
+    if (this.presenter && !tablets.includes(this.presenter)) this.presenter = null;
     const held = this.twoLevelHeld;
     if (held && held.clientId !== OWN_PAGE && !clientIds.includes(held.clientId)) {
       this.twoLevelHeld = null;

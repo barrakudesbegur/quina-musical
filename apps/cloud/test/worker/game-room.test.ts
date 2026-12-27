@@ -432,7 +432,7 @@ describe('consoles through the cloud', () => {
     // Hibernation: the list comes from the sockets' attachments, so a link reconnecting after it still hears it.
     await evictDurableObject(roomOf(env)); // memory gone, hibernated WebSockets kept
     const again = await laptop(null);
-    expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 3, tablets: 2, ids: ['cloud:Mobil_admin-x1y2', 'cloud:Tauleta-3f2a'] });
+    expect(again.greeting[0]).toMatchObject({ type: 'cloud.consoles', count: 3, tablets: 2, ids: ['cloud:Mobil_admin-x1y2', 'cloud:Tauleta-3f2a'], tabletIds: ['cloud:Tauleta-3f2a'] });
     const order = (list: unknown) => (list as { ids: string[] }).ids;
     await hangUp(b);
     const afterClose = (await again.client.until(isType('cloud.consoles'), 'cloud.consoles after a close')).at(-1);

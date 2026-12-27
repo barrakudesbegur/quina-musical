@@ -2698,6 +2698,15 @@
   white-space: nowrap;
 }
 
+/* Leave HOME its corner even on a phone or the last round's narrower claim button. */
+.thumb-cluster__slot--claim .button:has(.button__wii > *) .button__piece {
+  padding-inline-end: calc(var(--button-pad-inline) + 1.5rem);
+}
+
+.thumb-cluster__slot--claim .button:has(.button__wii > *) .button__label {
+  white-space: normal;
+}
+
 /* The last round's top row (D155) narrows the slot to five twelfths: «Comprovar cartró» takes two lines beside its
    rosette, a size smaller so the row keeps its height (on one line it ran out of the screen at 1194 px) */
 .thumb-cluster[data-top] .thumb-cluster__slot--claim .button {

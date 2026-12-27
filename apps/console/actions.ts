@@ -23,6 +23,7 @@ export type ConsolePreset = Omit<ButtonPreset, 'color'> & {
 export const WII = {
   /** The default action. */
   a: { keys: ['a'] },
+  home: { keys: ['home'], size: 'sm' },
   /** Enrere: 1 or 2 held. */
   back: { keys: ['one', 'two'], hold: true, size: 'sm' },
   /** Parlem: − or + (a tap); Pausa: − or + held, on its strip. */

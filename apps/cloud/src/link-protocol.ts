@@ -234,6 +234,8 @@ export interface CloudConsoles {
   type: 'cloud.consoles';
   /** Presenter consoles only. The total also includes Admin. */
   tablets?: number;
+  /** Which consoles can show the presenter's claim pad. */
+  tabletIds?: string[];
   /** Consoles that said hello. */
   count: number;
   /**

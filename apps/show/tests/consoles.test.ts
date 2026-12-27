@@ -422,6 +422,39 @@ function playing() {
   return h;
 }
 
+test('HOME remembers the tablet that started the round when the Mac remote continues the intro and shuffle', () => {
+  const h = setup({ seed: 3, shuffled: false });
+  h.show.clientsChanged([LAPTOP, 'helper', TABLET], ['helper', TABLET]);
+  h.send('unlock');
+  from(h, TABLET, 'roundIntro', {});
+  if (h.show.snapshot().intro?.welcome) from(h, LAPTOP, 'roundIntro', {});
+  from(h, LAPTOP, 'newRound', {});
+  h.until(() => h.show.scene === 'play');
+  const effects = from(h, LAPTOP, 'toggleClaimPad', {});
+  assert.ok(effects.some(e => e.type === 'emit' && e.message.type === 'claimPad.toggle' && e.message.owner === TABLET));
+});
+
+test('HOME reaches one presenter, follows the open pad and never presses its submit button', () => {
+  const h = playing();
+  const cloud = 'cloud:tablet';
+  const home = () => from(h, LAPTOP, 'toggleClaimPad', {}).flatMap(e =>
+    e.type === 'emit' && e.message.type === 'claimPad.toggle' ? [e.message.owner] : []);
+  assert.deepEqual(home(), [], 'no console');
+  h.show.clientsChanged([LAPTOP, TABLET, cloud], [TABLET, cloud]);
+  assert.deepEqual(home(), [TABLET]);
+  from(h, cloud, 'hold', { on: true });
+  from(h, TABLET, 'getState', {});
+  assert.deepEqual(home(), [cloud], 'the active presenter, even when another device reconnects');
+  from(h, TABLET, 'padOpen', { pad: 'claim', ready: true });
+  assert.deepEqual(home(), [TABLET]);
+  assert.equal(padOf(h)?.presses, 0);
+  assert.equal(h.show.snapshot().game.autoAdvance, false);
+  h.show.clientsChanged([LAPTOP, cloud], [cloud]);
+  assert.deepEqual(home(), [cloud]);
+  from(h, cloud, 'padOpen', { pad: 'finale' });
+  assert.deepEqual(home(), []);
+});
+
 test("Q33: a console's open pad refuses Next from every console, the show page's included, and the state says which pad and whose; not journaled", () => {
   const h = playing();
   const position = h.show.position;

@@ -27,7 +27,7 @@
   import Notice from '../../../packages/ui/components/Notice.svelte';
   import { S } from '../strings.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
-  import { ACTIONS, ICONS, NOTICES, asDefault } from '../actions.ts';
+  import { ACTIONS, WII, ICONS, NOTICES, asDefault } from '../actions.ts';
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
@@ -158,7 +158,7 @@
     </div>
 
     <div class="claim-pad__actions">
-      <Button {...ACTIONS.padCancel} class="claim-pad__cancel" onclick={() => model.closePad()} />
+      <Button {...ACTIONS.padCancel} wii={model.show.flow.scene === 'play' && kind !== 'standing' ? WII.home : null} class="claim-pad__cancel" onclick={() => model.closePad()} />
       <div class="claim-pad__talk">
         <HoldModeButton mode="talk" active={talkMode(model.show.state)} enabled={model.controls.hold.enabled} />
       </div>

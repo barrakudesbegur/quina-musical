@@ -14,7 +14,7 @@
 //   (3 jolts, each one vibrating): Suspens at once, when the shake is switched on (D148, the console's setting) ·
 //   − or + tapped: Parlem on/off (or leaves Pausa), in a Check too (its own Parlem, D363); held: Pausa, everywhere, a
 //   Check included (D368's (a): «Revisió manual» is the tablet's only; D128, D135) · 1 or 2 held 1.5 s: Enrere; in a Check, a shorter press takes the
-//   last revealed mark off (D127, D134) · HOME: auto-advance on/off (different rumbles) · D-pad: four effects.
+//   last revealed mark off (D127, D134) · HOME: open or close the claim pad during play · D-pad: four effects.
 //   While B is held, A only ever enters Suspens, never Següent (F41: the engine takes Next in Aguanta, the tablet's
 //   Següent; it refuses Next only in Suspens, D133).
 //   Claims are typed on the tablet; A sends the claim pad's «Comprovar» only as its default action.
@@ -35,7 +35,7 @@ export type WiiCommand =
   | { cmd: 'hold'; args: CommandFields['hold'] }
   | { cmd: 'suspense'; args: CommandFields['suspense'] }
   | { cmd: 'pause'; args: CommandFields['pause'] }
-  | { cmd: 'setGame'; args: { autoAdvance: boolean } }
+  | { cmd: 'toggleClaimPad' }
   | { cmd: 'sfx'; args: { name: SoundName } };
 
 export interface WiiOutput {
@@ -62,6 +62,7 @@ export interface WiiContext {
   /** The mode Parlem's and Aguanta's buttons show pressed (in a Check, its own Parlem: logic/check.ts talkMode). */
   holdMode: HoldMode | null;
   autoAdvance: boolean;
+  canToggleClaimPad: boolean;
   /** In Pausa (the long break): a tap on − or + leaves it. */
   paused: boolean;
   /** A Check on screen (logic/check.ts), else null. */
@@ -187,7 +188,7 @@ export class WiiMapper {
         }
         return [];
       case 'home':
-        return out({ cmd: 'setGame', args: { autoAdvance: !ctx.autoAdvance } }, ctx.autoAdvance ? 'autoOff' : 'autoOn');
+        return ctx.canToggleClaimPad ? out({ cmd: 'toggleClaimPad' }) : [];
       default:
         return out({ cmd: 'sfx', args: { name: (ctx.dpad ?? this.cfg.dpad)[button] } });
     }

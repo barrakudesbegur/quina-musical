@@ -136,6 +136,7 @@ export class CloudLink {
   private tablets?: number;
   /** The cloud's last list of its consoles' ids, as given to the relay; sent again whenever the relay socket reconnects. */
   private consoleIds: string[] = [];
+  private tabletIds: string[] = [];
   private commands = 0;
   private plan: LinkStatus['plan'] = null;
   /** The cloud's plan as it last sent it on this connection (null until it does). */
@@ -604,7 +605,7 @@ export class CloudLink {
         this.sendLinkCloud();
         if (before === 0 && message.count > 0 && this.latestState) this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.event', event: this.latestState, sentAtMs: now } as LinkEvent);
         if (before !== message.count) this.log(`cloud: ${message.count} console(s) through the cloud`);
-        if (Array.isArray(message.ids)) this.keepConsoleIds(message.ids);
+        if (Array.isArray(message.ids)) this.keepConsoleIds(message.ids, Array.isArray(message.tabletIds) ? message.tabletIds : []);
         return;
       }
     }
@@ -618,14 +619,16 @@ export class CloudLink {
   }
 
   /** The cloud's consoles changed: keep the list and hand it to the relay (protocol `cloud.consoles`; it checks the ids). */
-  private keepConsoleIds(ids: readonly string[]): void {
-    if (ids.length === this.consoleIds.length && ids.every((id, i) => id === this.consoleIds[i])) return;
+  private keepConsoleIds(ids: readonly string[], tablets: readonly string[] = []): void {
+    const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
+    if (same(ids, this.consoleIds) && same(tablets, this.tabletIds)) return;
     this.consoleIds = [...ids];
+    this.tabletIds = [...tablets];
     this.sendConsoleIds();
   }
 
   private sendConsoleIds(): void {
-    if (this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(cloudConsolesMessage(this.consoleIds)));
+    if (this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(cloudConsolesMessage(this.consoleIds, this.tabletIds)));
   }
 
   /** Online, the phones on the feed, the online screens and the phones' «Avís», to the relay for its consoles and the supervisor (protocol

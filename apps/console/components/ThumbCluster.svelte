@@ -41,7 +41,7 @@
   «Avança sol» (auto-advance; the approved console of 19 Dec 2026): a switch on Següent's top-left corner, built as
   Parlem's chime switch (the DS Switch, small, the loop arrows as on the song ring; Button's `corner`, beside the
   button, never in it, its own 44 px target), only while the big place is Següent (in play, a Hold or Pausa, a Line's
-  Celebration, the final Phase, the Desgraciat); none elsewhere. The Wii's HOME still toggles it.
+  Celebration, the final Phase, the Desgraciat); none elsewhere.
 -->
 <script lang="ts">
   import { CONSOLE } from '../config.ts';
@@ -52,7 +52,7 @@
   import { nightStartArgs, roundIntroArgs } from '../logic/show-data.ts';
   import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
-  import { ACTIONS, asDefault } from '../actions.ts';
+  import { ACTIONS, WII, asDefault } from '../actions.ts';
   import Button from '../../../packages/ui/components/Button.svelte';
   import LongPressButton from '../../../packages/ui/components/LongPressButton.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
@@ -144,7 +144,7 @@
     {:else if slot?.kind === 'add'}
       <Button {...ACTIONS.finaleAdd} data-testid="finale-add" disabled={!slot.enabled || !model.can('finale')} onclick={() => model.openFinalePad()} />
     {:else}
-      <Button {...ACTIONS.claim} disabled={!c.claim.enabled} onclick={onclaim} />
+      <Button {...ACTIONS.claim} wii={flow.scene === 'play' && !snap?.suspense ? WII.home : null} disabled={!c.claim.enabled} onclick={onclaim} />
     {/if}
   </div>
   {/if}

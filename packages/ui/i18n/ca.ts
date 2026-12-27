@@ -112,7 +112,7 @@ export const CA = {
       note: 'A la Pausa sona la seva música, i durant una quina les pantalles ho diuen. Toca per sortir-ne. També a la comprovació; la revisió manual és només a la tauleta.',
     },
     back: { title: (seconds: string) => `1 o 2 · mantén ${seconds} s: Enrere`, note: "Desfà l'última cançó. A la comprovació, un toc treu l'última marca." },
-    home: { title: 'HOME · automàtic o «Avanç manual»', note: 'Vibra diferent per a cada un.' },
+    home: { title: 'HOME · Comprovar cartró', note: 'Obre o tanca el teclat durant la quina.' },
     dpad: {
       title: 'Creu · efectes',
       note: (d: { up: string; right: string; down: string; left: string }) => `Amunt ${d.up} · dreta ${d.right} · avall ${d.down} · esquerra ${d.left}`,
