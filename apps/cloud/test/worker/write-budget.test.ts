@@ -36,6 +36,12 @@ type Stats = RoomStats & {
  */
 const NIGHT_BUDGET_ROWS = 7_700;
 
+// Vitest moves Date inside the room, but workerd also schedules alarms against the real clock.
+// Keep the simulated night ahead of it so only the test fires alarms, including across UTC midnight.
+const year = new Date().getUTCFullYear() + 1;
+const nightDay = `${year}-12-27`;
+const nextDay = `${year}-12-28`;
+
 const drum = (atMs: number, rest: number) => ({ v, type: 'drum', cards: [5, 9, 12, 33], rest, selectedId: 9, motion: null, atMs });
 
 const event = (link: Client, body: Record<string, unknown>) => link.send({ v, type: 'link.event', sentAtMs: now(), event: body });
@@ -61,7 +67,7 @@ afterEach(() => {
 describe('the write budget of a show night', () => {
   it('a whole night, across 00:00 UTC, stays within its budget; each UTC day gets its own usage row', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    let clock = Date.parse('2026-12-27T20:30:00.000Z');
+    let clock = Date.parse(`${nightDay}T20:30:00.000Z`);
     vi.setSystemTime(clock);
     // The GameRoom woken on this clock, with no laptop or page left over from other tests.
     await getJson('/api/stats');
@@ -171,11 +177,11 @@ describe('the write budget of a show night', () => {
         `the busiest minute ${busiestMinute}, ${alarmsAt.length} alarms; usage rows ${JSON.stringify(days)}`,
     );
 
-    expect(new Date(clock).toISOString() > '2026-12-28T00:30').toBe(true); // it crossed 00:00 UTC
+    expect(clock).toBeGreaterThan(Date.parse(`${nextDay}T00:30:00.000Z`)); // it crossed 00:00 UTC
     expect(rows).toBeLessThan(NIGHT_BUDGET_ROWS);
     // Each UTC day its own row, the second day's from 00:00.
-    expect(days.map((d) => d.day)).toEqual(['2026-12-27', '2026-12-28']);
-    expect(end.today.day).toBe('2026-12-28');
+    expect(days.map((d) => d.day)).toEqual([nightDay, nextDay]);
+    expect(end.today.day).toBe(nextDay);
     // Far from the breaker all night, and no socket over its cap.
     expect(busiestMinute).toBeLessThan(WRITE_GUARD.tripRows / 10);
     expect(end.writes?.trips).toBe(0);
@@ -187,7 +193,7 @@ describe('the write budget of a show night', () => {
 
   it('a read of /api/stats writes nothing, an alarm writes its one row, and a phone connects with none', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const clock = Date.parse('2026-12-27T19:00:00.000Z');
+    const clock = Date.parse(`${nightDay}T19:00:00.000Z`);
     vi.setSystemTime(clock);
     await getJson('/api/stats');
     await evictDurableObject(roomOf(env), { webSockets: 'close' });
@@ -206,7 +212,7 @@ describe('the write budget of a show night', () => {
 describe('a runaway, and the write breaker', () => {
   it('a loop of optional writes trips it within its threshold; phones and journal uploads carry on while it is tripped', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    let clock = Date.parse('2026-12-27T19:00:00.000Z');
+    let clock = Date.parse(`${nightDay}T19:00:00.000Z`);
     vi.setSystemTime(clock);
     await getJson('/api/stats');
     await evictDurableObject(roomOf(env), { webSockets: 'close' });
