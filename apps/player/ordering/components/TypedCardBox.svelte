@@ -87,7 +87,7 @@
       border: 0;
       outline: 0;
       /* The frame is light: without this a dark page paints its background behind it. */
-      color-scheme: light;
+      color-scheme: var(--paper-scheme);
     }
 
     .typed-card[data-phase='loading'] .typed-card__frame {
