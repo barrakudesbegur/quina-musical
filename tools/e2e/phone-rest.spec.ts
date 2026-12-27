@@ -69,3 +69,22 @@ for (const [name, query] of Object.entries(SCENES)) {
     await context.close();
   });
 }
+
+test('Android Auto Dark Theme leaves the printed card and its marks intact', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await page.goto(relay.url + '/player/?demo=play&view=cartrons&cards=57,58');
+  const card = page.locator('.cards__item[data-card-id="58"]');
+  await expect(card).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // Auto Dark changes the painted pixels even when the computed colours are identical. Use the same
+  // card on the same page so the random tilt of the marks stays the same.
+  const printed = await card.screenshot({ animations: 'disabled' });
+  await cdp.send('Emulation.setAutoDarkModeOverride', { enabled: true });
+  expect((await card.screenshot({ animations: 'disabled' })).equals(printed)).toBe(true);
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'only light');
+  await context.close();
+});

@@ -8,6 +8,12 @@
  */
 
 @layer app {
+/* The player paints both the night sky and the gold scene. Opt out of automatic darkening on Android. */
+:root {
+  color-scheme: only light;
+}
+
+
 /* ---- player tokens ------------------------------------------------------------------------------------- */
 .player {
   /* motion */
