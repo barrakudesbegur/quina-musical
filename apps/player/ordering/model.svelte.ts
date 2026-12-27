@@ -161,7 +161,11 @@ export interface OrderingStoreOptions {
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type StreamState = StreamStatus['kind'] | 'closed';
-type StreamedState = { readonly seq: number; readonly event: EventState };
+
+interface StreamedState {
+  readonly seq: number;
+  readonly event: EventState;
+}
 
 /** What the Cistella's choices send (agent G). */
 export interface PlaceInput {
