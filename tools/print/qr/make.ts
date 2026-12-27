@@ -12,7 +12,9 @@
 // - a short line along each side of the QR, turned 90° (the user's words, 9 Dec): «APP QUINA» on one, «DEMANA A BARRA»
 //   on the other. Each faces one side of the table (read with the head tilted left, as a book's spine).
 //
-//   node tools/print/qr/make.ts
+//   node tools/print/qr/make.ts [--only f1,f2,… --name qr-taules-extra-A4]
+//
+// `--only` prints just those codes' cards, in the order given, under `--name`: the cards added after the first printing.
 //
 // Writes temp/print-2026/qr-taules-A4.{html,pdf} and its previews (temp/print-2026/preview/), runs check.py on it (every
 // QR decodes to its code's link at its card's place, version 4 at Q, its quiet zone is white, the fonts are embedded,
@@ -20,12 +22,18 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import { ERROR_CORRECTION, qrSvg as printedQr, QUIET_MODULES as QUIET } from '../qr-svg.ts';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const MAPPING = 'data/editions/2026.qr.json';
 const OUT_DIR = 'temp/print-2026';
-const NAME = 'qr-taules-A4';
+const ALL = 'qr-taules-A4';
+
+const { values: args } = parseArgs({ options: { only: { type: 'string' }, name: { type: 'string' } } });
+if ((args.only === undefined) !== (args.name === undefined)) throw new Error('--only and --name go together: part of the cards never replaces the whole set');
+const NAME = args.name ?? ALL;
+if (!/^[a-z0-9-]+$/i.test(NAME) || (args.only !== undefined && NAME === ALL)) throw new Error(`--name ${NAME}: another plain file name`);
 
 /** Every QR's version: the longest link (`…/26/t/extra-4`, 46 bytes) just fits version 4 at Q; all cards share it. */
 const QR_VERSION = 4;
@@ -54,6 +62,8 @@ interface Code {
   kind: (typeof KINDS)[number];
   label?: string | null;
   tableId?: string;
+  /** A table card printed in case the room is rearranged: its table isn't on the venue map. */
+  backup?: boolean;
 }
 interface Mapping {
   link: string;
@@ -67,8 +77,8 @@ for (const c of mapping.codes) {
 }
 const isCard = (c: Code): c is CardCode => (CARD_KINDS as readonly string[]).includes(c.kind);
 /** The codes that get a card, in the mapping's order (check.py picks the same ones). */
-const cardCodes = mapping.codes.filter(isCard);
-const kinds = cardCodes.map((c) => c.kind);
+const allCards = mapping.codes.filter(isCard);
+const kinds = allCards.map((c) => c.kind);
 if (kinds.some((k, i) => i > 0 && CARD_KINDS.indexOf(k) < CARD_KINDS.indexOf(kinds[i - 1] ?? 'table'))) {
   throw new Error(`${MAPPING}: the codes should run tables, then outside, then spares (the cards' order)`);
 }
@@ -80,6 +90,16 @@ for (const c of mapping.codes) {
   if (c.kind === 'outside' && (c.label ?? '') === '') throw new Error(`${MAPPING}: ${c.code} has no label`);
   if (!/^[a-z0-9-]+$/.test(c.code)) throw new Error(`${MAPPING}: ${c.code} isn't a lowercase code`);
 }
+
+/** This build's cards: `--only`'s, in its order, or all. */
+const cardCodes =
+  args.only === undefined
+    ? allCards
+    : args.only.split(',').map((code) => {
+        const card = allCards.find((c) => c.code === code);
+        if (card === undefined) throw new Error(`--only ${code}: no card in ${MAPPING}`);
+        return card;
+      });
 
 const linkOf = (code: string): string => mapping.link.replace('{code}', code);
 
@@ -285,5 +305,6 @@ run('uv', ['run', '--quiet', '--with', 'pypdfium2', '--with', 'pillow', 'python'
 run('uv', [
   'run', '--quiet', '--with', 'zxing-cpp', '--with', 'pypdfium2', '--with', 'pillow', '--with', 'pypdf',
   'python', '-I', 'tools/print/qr/check.py', `${OUT_DIR}/${NAME}.pdf`, MAPPING,
+  ...(args.only === undefined ? [] : ['--only', args.only]),
 ]);
 

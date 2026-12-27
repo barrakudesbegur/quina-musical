@@ -3,6 +3,7 @@
 // on 9 Dec. A table renamed, removed or redrawn in comandes would leave a printed QR saving a table that isn't there
 // («No trobem aquesta taula»), so this reads comandes's public table list and checks every table code's id is one of
 // its tables, with the label the map prints. A manual command: it needs the network, which tests and CI don't have.
+// A `backup` card's table isn't on the map (it's for a rearranged room): its id not being there is as planned.
 // Only table codes name a table: the menu, outside («Exterior») and spare codes are left alone. The check itself is pure (tested in
 // qr.test.ts with a list of tables).
 
@@ -25,6 +26,8 @@ export interface QrCheck {
   readonly warnings: readonly string[];
   /** The table codes that match. */
   readonly matched: number;
+  /** The backup cards whose table isn't on the venue map, as planned. */
+  readonly unplaced: number;
 }
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -45,8 +48,9 @@ export function checkQrMap(map: unknown, tables: readonly LiveTable[]): QrCheck 
   const errors: string[] = [];
   const warnings: string[] = [];
   let matched = 0;
+  let unplaced = 0;
   const codes = isRecord(map) && Array.isArray(map['codes']) ? (map['codes'] as readonly unknown[]) : null;
-  if (codes === null) return { errors: ['the map has no `codes` list'], warnings, matched };
+  if (codes === null) return { errors: ['the map has no `codes` list'], warnings, matched, unplaced };
   const byId = new Map(tables.map((table) => [table.id, table] as const));
   const named = new Set<string>();
   for (const entry of codes) {
@@ -59,12 +63,13 @@ export function checkQrMap(map: unknown, tables: readonly LiveTable[]): QrCheck 
     }
     named.add(tableId);
     const table = byId.get(tableId);
-    if (table === undefined) errors.push(`${code}: ${tableId} is no table of the event (labelled ${String(entry['label'])} in the map)`);
+    if (table === undefined && entry['backup'] === true) unplaced += 1;
+    else if (table === undefined) errors.push(`${code}: ${tableId} is no table of the event (labelled ${String(entry['label'])} in the map)`);
     else if (table.label !== entry['label']) errors.push(`${code}: ${tableId} is ${table.label} in comandes, ${String(entry['label'])} in the map`);
     else matched += 1;
   }
   for (const table of tables) if (!named.has(table.id)) warnings.push(`${table.label} (${table.id}) has no printed QR`);
-  return { errors, warnings, matched };
+  return { errors, warnings, matched, unplaced };
 }
 
 /** The event's tables from comandes (the network). */

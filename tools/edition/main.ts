@@ -198,7 +198,7 @@ async function qr(file: string | undefined): Promise<void> {
   for (const warning of check.warnings) console.warn(`WARN  ${warning}`);
   for (const error of check.errors) console.error(`ERROR ${error}`);
   if (check.errors.length > 0) return fail(`${mapFile}: ${check.errors.length} printed QR(s) don't match ${source.eventId}'s tables.`);
-  console.log(`${mapFile}: all ${check.matched} table codes match ${source.eventId}'s ${tables.length} tables (ids and labels).`);
+  console.log(`${mapFile}: all ${check.matched} table codes match ${source.eventId}'s ${tables.length} tables (ids and labels); ${check.unplaced} backup cards not on the map.`);
 }
 
 /** The cloud's review into the repo, or a Mac's journal back into the cloud (review.ts). */

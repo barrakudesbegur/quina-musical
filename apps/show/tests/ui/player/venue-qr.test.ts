@@ -14,7 +14,7 @@ import { parseRoute } from '../../../../player/logic/router.ts';
 import { TABLES } from './ordering/fixtures.ts';
 
 const FILE = path.resolve(import.meta.dirname, '../../../../../data/editions/2026.qr.json');
-const raw = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { edition: string; link: string; codes: { code: string; kind: string; label: string | null; tableId?: string }[] };
+const raw = JSON.parse(fs.readFileSync(FILE, 'utf8')) as { edition: string; link: string; codes: { code: string; kind: string; label: string | null; tableId?: string; backup?: boolean }[] };
 
 test("the map is this year's edition, and its link is the router's table link", () => {
   assert.equal(raw.edition, PLAYER_CONFIG.edition, "a new edition needs its own map: change the import in logic/venue-qr.ts");
@@ -29,8 +29,16 @@ test('every entry of the shipped file is read, once', () => {
     [...VENUE_QR_MAP.codes.keys()].sort(),
   );
   const kinds = raw.codes.reduce<Record<string, number>>((count, entry) => ({ ...count, [entry.kind]: (count[entry.kind] ?? 0) + 1 }), {});
-  assert.equal(raw.codes.length, 37);
-  assert.deepEqual(kinds, { table: 25, outside: 3, spare: 8, menu: 1 }, 'A1–E5, three «Exterior», eight spares and the price poster\'s (10 Dec)');
+  assert.equal(raw.codes.length, 61);
+  assert.deepEqual(kinds, { table: 49, outside: 3, spare: 8, menu: 1 }, 'A1–G7, three «Exterior», eight spares and the price poster\'s');
+});
+
+test('the tables on the venue map (27 Dec): A to F, numbered from the bar, uneven; the other table cards are backups', () => {
+  const placed = raw.codes.filter((entry) => entry.kind === 'table' && entry.backup !== true).map((entry) => entry.label ?? '');
+  const rows = Object.entries(Object.groupBy(placed, (label) => label.charAt(0))).map(([column, labels]) => [column, labels?.map((label) => label.slice(1)).join('')]);
+  assert.deepEqual(rows, [['A', '12345'], ['B', '12345'], ['C', '1234'], ['D', '123456'], ['E', '123456'], ['F', '1234567']]);
+  assert.deepEqual(venueQr('26', 'f7'), { code: 'f7', kind: 'table', label: 'F7', tableId: 'h63z2' });
+  assert.deepEqual(venueQr('26', 'c5'), { code: 'c5', kind: 'table', label: 'C5', tableId: 'ktjck' }, "a new id: comandes never takes back a removed table's");
 });
 
 test("no code has the shape of comandes's table id, so a code never hides a table link (nor one a code)", () => {

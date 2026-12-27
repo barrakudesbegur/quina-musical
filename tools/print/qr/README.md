@@ -1,7 +1,7 @@
 # The QR cards for the tables
 
-One A6 card per code of [`data/editions/2026.qr.json`](../../../data/editions/2026.qr.json): the 25 tables (A1–E5), the
-three for the people outside the tent (EXTERIOR) and eight spares. Codes of any other kind get no card: `preus-barra`
+One A6 card per code of [`data/editions/2026.qr.json`](../../../data/editions/2026.qr.json): the tables (A1–G7, some of them
+backups in case the room is rearranged), the three for the people outside the tent (EXTERIOR) and eight spares. Codes of any other kind get no card: `preus-barra`
 (kind `menu`) is the bar's price poster's QR (../prices/). There are four cards to an A4 portrait sheet with no gutters,
 so each sheet needs just two guillotine cuts, through the centre of the sheet. Only their ends are marked: 7 mm ticks in
 a very light grey (`#d0d0d0`) where each cut line meets the paper's edges. Each card is then laminated and taped in its
@@ -33,6 +33,7 @@ it. The modules are 1.5 mm: a 49.5 mm symbol, 61.5 mm with the 4-module quiet zo
 
 ```sh
 node tools/print/qr/make.ts
+node tools/print/qr/make.ts --only f1,f2,f3 --name qr-taules-extra-A4   # just these cards, in this order
 ```
 
 It writes `temp/print-2026/qr-taules-A4.pdf` (and the `.html` it prints) and its previews to
@@ -50,10 +51,11 @@ line comes within 1.5 mm of the QR's box (its quiet zone included).
 
 ## Adding a place
 
-Add an entry to `codes` in the mapping, in the right group (tables, then outside, then spares), and rebuild. Print only
-the new sheet.
+Add an entry to `codes` in the mapping, in the right group (tables, then outside, then spares), and rebuild with
+`--only` and `--name`: just the new cards.
 
-- A table: `kind: "table"`, its label, and comandes's `tableId`.
+- A table: `kind: "table"`, its label, and comandes's `tableId`. With `backup: true` when it isn't on the venue map: the
+  id is then reserved, and comandes's `packages/domain/src/quina-venue.ts` has it too.
 - A place outside: `kind: "outside"` and its label.
 - A spare: `kind: "spare"`, with no label.
 

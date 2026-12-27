@@ -1,6 +1,6 @@
 """Checks the QR cards' PDF (tools/print/qr/README.md); make.ts runs it after every build.
 
-    uv run --with zxing-cpp --with pypdfium2 --with pillow --with pypdf python -I tools/print/qr/check.py <pdf> <mapping.json>
+    uv run --with zxing-cpp --with pypdfium2 --with pillow --with pypdf python -I tools/print/qr/check.py <pdf> <mapping.json> [--only f1,f2]
 
 - Every card's QR decodes, at 300 and at 100 dpi, to exactly its code's link, at its card's place: the mapping's order,
   four A6 cards to an A4 page (left to right, then top to bottom), version 4 at error correction Q. The codes are all
@@ -33,6 +33,7 @@ GUIDE_MM = 1.0  # the band along a card's edge where the cut guides may print
 parser = argparse.ArgumentParser()
 parser.add_argument("pdf")
 parser.add_argument("mapping")
+parser.add_argument("--only", help="the codes printed, in order (make.ts's --only); all of the mapping's by default")
 args = parser.parse_args()
 
 with open(args.mapping, encoding="utf-8") as f:
@@ -40,6 +41,12 @@ with open(args.mapping, encoding="utf-8") as f:
 # The kinds that get a card (make.ts's CARD_KINDS): a `menu` code is the bar's price poster's (prices/check_qr.py).
 CARD_KINDS = ("table", "outside", "spare")
 codes = [c["code"] for c in mapping["codes"] if c["kind"] in CARD_KINDS]
+if args.only is not None:
+    wanted = args.only.split(",")
+    unknown = [code for code in wanted if code not in codes]
+    if unknown:
+        sys.exit(f"--only: no card for {', '.join(unknown)}")
+    codes = wanted
 expected = [mapping["link"].replace("{code}", code) for code in codes]
 failures: list[str] = []
 
