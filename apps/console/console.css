@@ -5358,9 +5358,42 @@ kbd {
 }
 
 /* ---- the finalists' pad (finale-pad-card) */
-/* The standing cards (F76, FinalePicks.svelte), in the spacer's place between the field and the keys: the keys stay at
-   the bottom, and the cards take the room left, scrolling there when they don't fit (compact: the column scrolls
-   instead, below). The grid's columns are fixed, so nothing moves under the finger. */
+/* In a tall panel the standing cards take the space above the keys. On shorter tablets the keypad used to
+   consume that space entirely. Give it its own column and let the list scroll beside it. */
+.finale-pad__controls {
+  display: contents;
+}
+
+@media (orientation: landscape) and (min-width: 48rem) {
+  .finale-pad .claim-pad__entry {
+    container: finalist-entry / size;
+    overflow-y: auto;
+  }
+}
+
+@container finalist-entry (max-height: 32rem) {
+  .finale-pad__controls {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr) clamp(10rem, 42%, 14rem);
+    gap: var(--space-4);
+  }
+
+  .finale-picks {
+    /* The keypad sets the minimum row height, even with sixty cards in the list. */
+    contain: size;
+  }
+
+  .finale-pad__controls .numpad__key {
+    --key-height: var(--tap-min);
+  }
+
+  .finale-pad__controls .numpad__face {
+    block-size: 100%;
+  }
+}
+
+/* The grid's columns are fixed, so nothing moves under the finger. */
 .finale-picks {
   display: flex;
   flex: 1 1 0;

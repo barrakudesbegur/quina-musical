@@ -150,27 +150,29 @@
           <p class="note">{F.full(CONSOLE.finale.maxFinalists)}</p>
         {/if}
 
-        <FinalePicks
-          {picks}
-          count={snap?.standing?.count ?? null}
-          listed={standingIds !== null || !snap?.standing}
-          {fresh}
-          {full}
-          onpick={pick}
-          onremove={(id) => model.finalePadRemove(id)}
-        />
-        <NumberPad
-          class="claim-pad__keys"
-          label={S.numpad.keypad}
-          backLabel={S.numpad.back}
-          {enabled}
-          canDelete={pad.digits !== ''}
-          enter
-          enterLabel={F.enter}
-          canEnter={Boolean(pad.digits) && !full}
-          enterTestid="finale-enter"
-          onkey={(key) => (key === 'enter' ? enter() : press(key))}
-        />
+        <div class="finale-pad__controls">
+          <FinalePicks
+            {picks}
+            count={snap?.standing?.count ?? null}
+            listed={standingIds !== null || !snap?.standing}
+            {fresh}
+            {full}
+            onpick={pick}
+            onremove={(id) => model.finalePadRemove(id)}
+          />
+          <NumberPad
+            class="claim-pad__keys"
+            label={S.numpad.keypad}
+            backLabel={S.numpad.back}
+            {enabled}
+            canDelete={pad.digits !== ''}
+            enter
+            enterLabel={F.enter}
+            canEnter={Boolean(pad.digits) && !full}
+            enterTestid="finale-enter"
+            onkey={(key) => (key === 'enter' ? enter() : press(key))}
+          />
+        </div>
       </div>
     </div>
 
