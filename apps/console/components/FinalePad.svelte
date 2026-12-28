@@ -141,36 +141,40 @@
           <p class="claim-pad__same">{F.padHint}</p>
         </div>
 
-        {#key shakes}
-          <NumberField class="claim-pad__display" label={F.display} value={pad.digits} invalid={Boolean(pad.refused)} data-anim={shakes > 0 && pad.refused ? 'claim-chip-refused' : undefined} />
-        {/key}
-        {#if pad.refused}
-          <Notice {...NOTICES.refused} class="private-strip" text={F.refusal[pad.refused]} />
-        {:else if full}
-          <p class="note">{F.full(CONSOLE.finale.maxFinalists)}</p>
-        {/if}
+        <div class="finale-pad__number">
+          {#key shakes}
+            <NumberField class="claim-pad__display" label={F.display} value={pad.digits} invalid={Boolean(pad.refused)} data-anim={shakes > 0 && pad.refused ? 'claim-chip-refused' : undefined} />
+          {/key}
+          {#if pad.refused}
+            <Notice {...NOTICES.refused} class="private-strip" text={F.refusal[pad.refused]} />
+          {:else if full}
+            <p class="note">{F.full(CONSOLE.finale.maxFinalists)}</p>
+          {/if}
+        </div>
 
-        <FinalePicks
-          {picks}
-          count={snap?.standing?.count ?? null}
-          listed={standingIds !== null || !snap?.standing}
-          {fresh}
-          {full}
-          onpick={pick}
-          onremove={(id) => model.finalePadRemove(id)}
-        />
-        <NumberPad
-          class="claim-pad__keys"
-          label={S.numpad.keypad}
-          backLabel={S.numpad.back}
-          {enabled}
-          canDelete={pad.digits !== ''}
-          enter
-          enterLabel={F.enter}
-          canEnter={Boolean(pad.digits) && !full}
-          enterTestid="finale-enter"
-          onkey={(key) => (key === 'enter' ? enter() : press(key))}
-        />
+        <div class="finale-pad__controls">
+          <FinalePicks
+            {picks}
+            count={snap?.standing?.count ?? null}
+            listed={standingIds !== null || !snap?.standing}
+            {fresh}
+            {full}
+            onpick={pick}
+            onremove={(id) => model.finalePadRemove(id)}
+          />
+          <NumberPad
+            class="claim-pad__keys"
+            label={S.numpad.keypad}
+            backLabel={S.numpad.back}
+            {enabled}
+            canDelete={pad.digits !== ''}
+            enter
+            enterLabel={F.enter}
+            canEnter={Boolean(pad.digits) && !full}
+            enterTestid="finale-enter"
+            onkey={(key) => (key === 'enter' ? enter() : press(key))}
+          />
+        </div>
       </div>
     </div>
 
