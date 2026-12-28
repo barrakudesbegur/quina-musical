@@ -141,14 +141,16 @@
           <p class="claim-pad__same">{F.padHint}</p>
         </div>
 
-        {#key shakes}
-          <NumberField class="claim-pad__display" label={F.display} value={pad.digits} invalid={Boolean(pad.refused)} data-anim={shakes > 0 && pad.refused ? 'claim-chip-refused' : undefined} />
-        {/key}
-        {#if pad.refused}
-          <Notice {...NOTICES.refused} class="private-strip" text={F.refusal[pad.refused]} />
-        {:else if full}
-          <p class="note">{F.full(CONSOLE.finale.maxFinalists)}</p>
-        {/if}
+        <div class="finale-pad__number">
+          {#key shakes}
+            <NumberField class="claim-pad__display" label={F.display} value={pad.digits} invalid={Boolean(pad.refused)} data-anim={shakes > 0 && pad.refused ? 'claim-chip-refused' : undefined} />
+          {/key}
+          {#if pad.refused}
+            <Notice {...NOTICES.refused} class="private-strip" text={F.refusal[pad.refused]} />
+          {:else if full}
+            <p class="note">{F.full(CONSOLE.finale.maxFinalists)}</p>
+          {/if}
+        </div>
 
         <div class="finale-pad__controls">
           <FinalePicks

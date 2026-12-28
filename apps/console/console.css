@@ -5360,6 +5360,7 @@ kbd {
 /* ---- the finalists' pad (finale-pad-card) */
 /* In a tall panel the standing cards take the space above the keys. On shorter tablets the keypad used to
    consume that space entirely. Give it its own column and let the list scroll beside it. */
+.finale-pad__number,
 .finale-pad__controls {
   display: contents;
 }
@@ -5372,6 +5373,18 @@ kbd {
 }
 
 @container finalist-entry (max-height: 32rem) {
+  /* A refused card explains itself alongside its number, so the keys stay under the same fingers. */
+  .finale-pad__number {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .finale-pad__number .claim-pad__display,
+  .finale-pad__number .private-strip {
+    flex: auto;
+  }
+
   .finale-pad__controls {
     display: grid;
     flex: 1 0 auto;

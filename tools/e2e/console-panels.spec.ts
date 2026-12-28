@@ -496,15 +496,23 @@ test('the Desgraciat keypad leaves standing card numbers visible and tappable on
       expect(picks && digits && (picks.x + picks.width <= digits.x || picks.y + picks.height <= digits.y), width + '×' + height).toBe(true);
     }
     await page.setViewportSize({ width: 960, height: 600 });
+    const enter = pad.getByTestId('finale-enter');
+    await page.keyboard.type('23');
+    await enter.tap();
+    await expect(pad.getByTestId('finale-card')).toHaveAttribute('data-verdict', 'fallen');
+    await expect(enter).toBeInViewport({ ratio: 1 });
     const first = cards.locator('.finale-pick__card').first();
     await first.tap({ timeout: 3000 });
     await expect(pad.locator('.claim-pad__display')).toContainText('22');
-    await expect(pad.getByTestId('finale-enter')).toBeEnabled();
+    await enter.tap();
+    await expect(cards.locator('[data-card-id="22"]')).toHaveAttribute('data-added', 'true');
     await cards.evaluate(el => { el.scrollTop = el.scrollHeight; });
     const last = cards.locator('.finale-pick__card').last();
+    const number = (await last.innerText()).replace('#', '').trim();
     await last.tap({ timeout: 3000 });
-    await expect(pad.locator('.claim-pad__display')).toContainText((await last.innerText()).replace('#', ''));
-    await expect(pad.getByTestId('finale-enter')).toBeInViewport({ ratio: 1 });
+    await expect(pad.locator('.claim-pad__display')).toContainText(number);
+    await enter.tap();
+    await expect(pad.getByTestId('finale-go')).toBeEnabled();
   } finally {
     await context.close();
     await relay.stop();
