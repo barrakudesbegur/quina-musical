@@ -6,7 +6,7 @@
 
 [Watch the shuffle with sound · 9s](https://quina-musical-2026.barrakudes.workers.dev/shuffle.mp4) · [Watch the finale · 7s, silent](https://quina-musical-2026.barrakudes.workers.dev/finale.mp4) · [Try the phone demo](https://quina.barrakudesbegur.org/?demo=play) · [Run locally](#run-locally)
 
-Players mark songs on paper with corn kernels. Fill a row to win a *línia*. Fill the card and shout *Quina!* In the round pictured above, *Quina del Desgraciat*, the rules flip. A match knocks you out. The last card standing wins.
+Players mark songs on a 12-song card with corn kernels. Fill a row to win a *línia*. Fill the card and shout *Quina!* In the round pictured above, *Quina del Desgraciat*, the rules flip. A match knocks you out. The last card standing wins.
 
 **[2026 edition](https://github.com/barrakudesbegur/quina-musical/releases/tag/2026)** · [12 rounds](data/editions/2026.plan.json) · [135 songs](data/repertoires/2026/songs.json) · [798 printed cards](data/repertoires/2026.json)
 
@@ -19,11 +19,11 @@ Players mark songs on paper with corn kernels. Fill a row to win a *línia*. Fil
 <a href="https://quina-musical-2026.barrakudes.workers.dev/console.png"><img alt="Presenter console with eight finalists, the next track, countdown and controls for speaking, holding and advancing" src="https://quina-musical-2026.barrakudes.workers.dev/console.png" width="74%"></a>
 <a href="https://quina.barrakudesbegur.org/?demo=play"><img alt="Player app highlighting a matching song on one of three cards" src="https://quina-musical-2026.barrakudes.workers.dev/player.png" width="23%"></a>
 
-*Two demo scenes in Catalan. The tablet shows the finalists from the projector above. The phone shows a regular round. [Barrakudes characters](brand/ninos/) stand in for album artwork in the captures.*
+*Two demo scenes in Catalan. The tablet shows the eight finalists. The phone shows a regular round. [Barrakudes characters](brand/ninos/) stand in for album artwork in the captures.*
 
 ## Hear the mixer
 
-The [transition planner](apps/show/engine/src/plan/planner.ts) works backwards from the beat where the next hook must land. It gives the [audio scheduler](apps/show/engine/src/audio/scheduler.ts) and the [drum motion](packages/rules/drum-motion.ts) the same deadline. The [game engine](apps/show/engine/src/game/phase.ts) can make a mix more dramatic as a win approaches while keeping the shuffled order fixed.
+The [transition planner](apps/show/engine/src/plan/planner.ts) works backwards from the beat where the next hook must land. It gives the [audio scheduler](apps/show/engine/src/audio/scheduler.ts) and the [drum motion](packages/rules/drum-motion.ts) the same deadline. As more cards approach a win, the [game engine](apps/show/engine/src/game/phase.ts) raises the intensity of the mix. The song order stays fixed.
 
 Compare three runs through the mixer. Bach starts at 120 BPM. Mozart arrives **eight seconds in** at 144 BPM every time.
 
@@ -40,14 +40,15 @@ These are new synthesized excerpts from public-domain scores of [Bach's Prelude 
 The Mac keeps playing from disk. Its [Node.js show process](apps/show/night/main.ts) runs the game, audio and local relay independently of the [Swift app](apps/mac/Sources/QuinaMusical/). The Wii remote connects over Bluetooth. The tablet needs only the local network.
 
 ```mermaid
-flowchart LR
-    Hosts["Tablet or Wii remote"] --> Mac["Show Mac"]
-    Mac --> Stage["Projector and PA"]
-    Mac <-->|Cloud link| Room["Cloudflare Worker and GameRoom"]
-    Room -->|Public feed| Phones["Players' phones"]
+flowchart TD
+    Tablet[Presenter tablet] -->|Local network| Mac[Show Mac]
+    Wii[Wii remote] -->|Bluetooth| Mac
+    Mac --> Stage[Projector and PA]
+    Mac <-->|Cloud link| Room[Cloudflare GameRoom]
+    Room -->|Public feed| Phones[Player phones]
 ```
 
-When the hotspot gets 5G again, the laptop sends missing journal entries to the edition's [Durable Object](apps/cloud/src/game-room.ts). [Replay](apps/cloud/src/domain/ingest.ts) skips duplicates and stops at gaps or conflicting entries. The [public feed](apps/cloud/src/domain/projection.ts) leaves out the queue and winners' names. If the laptop fails, a [prepared spare](docs/night-runbook.md#swap-to-the-spare-laptop) can take over.
+Once 5G returns, the laptop sends missing journal entries to a [Cloudflare Durable Object](apps/cloud/src/game-room.ts) that stores the game in SQLite. [Replay](apps/cloud/src/domain/ingest.ts) skips duplicates and stops at gaps or conflicting entries. The [public feed](apps/cloud/src/domain/projection.ts) leaves out the queue and winners' names. If the laptop fails, a [prepared spare](docs/night-runbook.md#swap-to-the-spare-laptop) can take over.
 
 ## Run locally
 
