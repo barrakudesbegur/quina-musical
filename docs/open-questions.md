@@ -214,10 +214,6 @@ About 2 minutes a song is about 4.7 hours for 140 songs. Sound engine's options:
 D116 has the user or an agent upload the edition's JSON to the cloud by hand, saving the old settings first. The upload tool is being proposed by Backend and Sound engine. To push without a Google login it needs its own Cloudflare Access service token, `quina-agent`, allowed only to read and save the plan, kept on the dev Mac only and revocable on its own. The user creates it in Zero Trust (a few clicks). About half a day of Backend's work.
 **Default:** nothing built until the user says yes.
 
-### U50 · How the screens point to the right side
-The presenters explain the sides in rounds 1 and 6 (D102, D193).
-**Default:** the phone shows the side of the current or coming round by itself; the console reminds the presenters at the intros of rounds 1 and 6; the projector shows the side's mark at each regular round's intro and Interval, matching the printed one. Designs only, with Frontend.
-
 ### U36–U39 · How prizes really work
 Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper sheet and the 2026 sponsors sheet:
 - U36: the Line's prize in 2025 and 2026;
@@ -278,6 +274,10 @@ Items 5, 6 and 8, and the chime over the PA, need the venue's equipment: the run
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U50 · How the screens point to the right side
+
+**Answered for 2026 (D193, D610).** The original proposal showed a side marker at every regular intro and Interval. The show used the [printed heading at the change of side](requirements/screens.md#player-app). After the event the organizers [confirmed that players made the switch without difficulty](ideas.md#more-variety-across-the-night). This answers the question for the single change at Quina 6. Other changes of card or playlist would need their own check.
 
 ### U304 · Hook categories this year: only each song's best hook, or a second one too? (asked 18 Dec)
 The user: "do hooks have categories like last year or not? why, and what you recommend." Last year every song had hand tags in three categories: `best` (77, one per song), `main` (237, about 3 per song, mostly its other choruses) and `secondary` (72). The engine uses two: a song's first landings (early Phases, and every first play in the Game, D175) land on `best`; later Phases land on `best` or `main`, avoiding the hook the song used last time, so a song heard again can land somewhere else. `secondary` was never used. This year the playlist has no hand tags (Q33 b): the computer proposes up to five candidates per song, the review approves one `best`, so every landing of a song is the same moment.

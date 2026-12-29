@@ -1,6 +1,6 @@
 # Ideas for later
 
-Ideas the user wants kept but hasn't decided on. None is planned or built. Each needs the user's go, and often the organizers' or the presenters', before it becomes a requirement.
+What worked on the night and what to consider next time. The proposals here still need a decision before they become requirements.
 
 ## 2026 feedback for 2027
 
@@ -11,6 +11,8 @@ The tent drew a big crowd. We expanded the planned 5 × 5 table layout to roughl
 Ask the town council early for a venue with more room between tables and better temperature control. Our first choice is the Pavelló Municipal. In December 2026 the organizers reported that the council had declined to approve the pavilion for a crowd this size over concerns about the emergency exits and was working to resolve them. Follow up on progress and ask about other venues if the pavilion is still unavailable.
 
 ### More variety across the night
+
+**The card turn worked.** We were unsure whether players would know to turn over the normal card when the playlist changed after the Desgraciat. The organizers reported no trouble switching from «Quines 1–5» to «Quines 6–10». The [reminder on the screens](open-questions.md#u50--how-the-screens-point-to-the-right-side) used the same words as the printed card. We don't know which cue helped most.
 
 Some songs came up particularly often. In 2026 the [Desgraciat and the Especial](requirements/songs-and-cards.md#the-pool) each reused the regular pool for their half of the night. Five songs appeared in both [70-song pools](../data/repertoires/2026/songs.json), making them eligible in all 12 rounds. That overlap may explain the repeats.
 
