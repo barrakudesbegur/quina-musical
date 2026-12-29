@@ -14,6 +14,8 @@ If the room allows it, try a suggestion from the audience. Ask arriving groups h
 
 **Table names.** People used the grid even where the printed table was missing from the map. Some added the nearest landmark. Keep short codes on the signs, with a second line such as «Escenari» or «Projector» where useful. Check A6 and B6 in particular. They had printed backup codes in 2026. Activate the matching table in Comandes when putting a spare sign out. Give each extra table outside its own destination.
 
+Numbering from the bar worked. People extended the rows naturally towards the stage. For a different room, check the directions in which seating might grow. If tables could appear before row 1 or to the left of A, leave spare positive numbers and letters there, or start a separate named area. Avoid renumbering occupied tables.
+
 **Projection.** The drum was visible, but tent supports cut across the image and people further back could miss the last three songs. The beam took up seating space and shone into one seat. Try a large, raised screen with the projector aligned to it. Check the bottom row over seated heads, the beam at eye level and the shape of the picture before filling the room.
 
 ### Playing on paper and on a phone
@@ -51,6 +53,20 @@ When the phone providing the hotspot moved away, the presenters lost their link 
 
 The switch to Spotify at closing needed a brief stop. Test the handover at the end of a rehearsal using the actual mixer. Keep the system audio on the Mac speakers and select the wired mixer in Quina. Have a separate playback input ready if available. See [Spotify Connect](../apps/show/night/spotify/README.md).
 
+### Presenting from the tablet and the Wii
+
+The presenters liked seeing the next title. Keep the option to hide it. They followed the prompts in the left panel and improvised without opening «Guió de la nit». Prepare short cues there for the next team. Include how to match the «GOMET» sticker to the phone icon and a timely reminder that people can order from «Barra».
+
+The Break already showed the next prizes, so presenters sometimes started talking before pressing «Introducció». Keep the preview for preparation, label it as such and make the next action clear. For example, try «Encara som al descans. Prem A per començar la introducció.» Once the intro starts, replace that prompt with the lines to deliver.
+
+**Sound effects.** The presenter wanted more sounds on the Wii. The tablet sound pads went unused during the show. The four directions can already be reassigned. Try giving each direction a memorable purpose, with two related sounds for each. Let a burst of taps repeat the same sound immediately and vary it only between bursts. Test this with one hand while speaking. Keep the existing show controls and let the presenter pin a favourite.
+
+### If the presenters lose the tablet
+
+Try a temporary hold if the stage tablet loses contact and the latest song completes a possible Line or full card for the prize still open. Check both when the song lands and before the next automatic transition. Keep advancing normally on other songs. Watch the stage tablet independently of the Mac console and the internet link. Keep a local copy of the cards and songs so the Mac can decide during an outage.
+
+Keep playing the current song, looping if needed. Leave «Avança sol» as the presenter set it (D387). Show the reason privately and keep the Wii and Mac available. When the tablet catches up, give the presenter time to start a check before resuming. Keep any open claim held. Let the presenter continue immediately from the Wii or Mac if nobody calls. Rehearse losing the link just before and just after a possible win, and a false alarm with nobody claiming. Preserve the Desgraciat's separate last-standing rule.
+
 ### Public checks and suspense
 
 Keep the two presenters' roles. One stayed at the controls while the other took the microphone and the trophy to the player in one trip. The winner read the titles aloud. The public check worked well. The organizers heard playful «tongo» chants and no serious complaint about a repeat winner. A short, funny fact about repeat wins could be an optional presenter cue.
@@ -62,9 +78,11 @@ Keep the two presenters' roles. One stayed at the controls while the other took 
 
 ### Which cards are in play?
 
-Consider an opt-in way to use the numbers followed on phones alongside the [manual ranges](requirements/game-rules.md#cards-in-play). Count each printed number once for the current game. Keep manual additions for paper players and preserve explicit exclusions when a number reconnects.
+**Preferred trial for 2027.** Start with no manual entry. When players follow a printed card in this game, add it immediately, even in the middle of a round. A late arrival should see the songs already played. Keep the order drawn at «Barreja» intact. The original tie check only covered the cards known at the shuffle, so retain the procedure for multiple claims.
 
-The physical recount found both distributed cards that never appeared on phones and leftover numbers that did. Early in the night the gap was larger. Show the organizer which numbers came from phones, which they entered and which are guesses. Suggest short gaps within one card type, stop at a known break in the stack and leave long gaps alone. Even two consecutive numbers can be unsold. Let the organizer confirm a proposed range before the shuffle and flag later changes separately. A phone lookup alone cannot establish a sale or settle a claim.
+Keep [manual additions and exclusions](requirements/game-rules.md#cards-in-play) available from a second console on the tech's phone. A battery dying or a phone going offline should never drop a card. Remember explicit exclusions across reconnects. Offer short, bounded gaps as suggestions and flag long or unusually quiet stretches inside entered ranges for review. A few isolated lookups can hide a mostly unused stack. Only remove cards after checking with sellers.
+
+A lookup alone cannot prove a sale. Keep a paper claim possible even for an unseen number. If new information arrives while disconnected, catch up when the link returns without replaying a song, changing a settled prize or announcing a winner.
 
 ### Printing for the venue
 
@@ -74,13 +92,15 @@ The team used «Vehicle autoritzat». The separate «Aparcament reservat» sign 
 
 Ordering from the tables worked well. The bar team managed with the tablet and raised few complaints, but an organizer noticed confusion and felt that one person had to watch the tablet full time. Members didn't use their phones to manage orders.
 
+The bar team had little hands-on practice and needed the tech for stock changes. Before the next event, have the actual team rehearse on the bar tablets. Include correcting an existing count, replacing a sold-out item and checking the customer menu. Verify what a member can do on the installed version and who can approve the rest.
+
 Before changing the tablet view, walk through a rush with the team. How do they want to split preparation and handover? Can someone step in and see what needs doing without a dedicated tablet operator? See the [Comandes planning notes](https://github.com/barrakudesbegur/comandes/blob/main/docs/plan.md#later).
 
 Water and bikinis ran out. Record stock brought in during the night and what was left afterwards, including supplies used for walk-up sales. Consider one simple addition such as pizza slices or frankfurts. For phone payments, check both Apple Pay and Google Pay with the provider while keeping Bizum available.
 
 ## The presenters' notebook on the tablet
 
-_The user, 27 Nov 2026. First the user asks the presenters whether they want it at all (U191). "It is very likely they still preffer paper."_
+**2026 outcome (U191).** The presenters used the [inline cues](#presenting-from-the-tablet-and-the-wii) instead. Keep the original idea below for a team that brings its own script.
 
 **Where it starts:** the presenters prepare their own notes, a document (a .docx or similar) that marks who says what, one colour per presenter.
 

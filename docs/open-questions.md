@@ -238,9 +238,6 @@ System Settings can't pair it, and 2025's WiimotePair fails on macOS 26 and 27 (
 3. Turn the remote off and on, then restart the Mac: does the app find it again by itself at a button press?
 Then the spare laptop, the same way. A Mayflash DolphinBar on a USB extension may fix both pairing and range, but nobody has confirmed it on a Mac: optional, never for the first time on the night.
 
-### U191 · Ask the presenters about a notebook on the tablet
-The idea is in [ideas.md](ideas.md): their own colour-coded notes, imported and shown as a draggable notebook over half the console. First, do they want it at all, or do they prefer paper?
-
 ### U126 · Check for lost Admin edits on quina-dev
 Backend found a bug (fixed in 5fdc2c9): the cloud didn't save a plan edit that phones don't see, like a later round's prizes or the cheat sheet, and the edit was lost when the cloud restarted. If you edited those in Admin on quina-dev, check that the edits are still there.
 
@@ -274,6 +271,10 @@ Items 5, 6 and 8, and the chime over the PA, need the venue's equipment: the run
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U191 · Ask the presenters about a notebook on the tablet
+
+**Answered for 2026 (D610).** The team improvised from the [left-panel prompts](ideas.md#presenting-from-the-tablet-and-the-wii) and never opened «Guió de la nit». They had no separate document to import. Keep the [notebook idea](ideas.md#the-presenters-notebook-on-the-tablet) for a future team that wants it.
 
 ### U50 · How the screens point to the right side
 

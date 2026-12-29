@@ -18,8 +18,8 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Barrakudes** is a group of young people from Begur who want to get young people active and involved in village life by organizing events and parties. They're volunteers.
 - The Quina is their own event: they prepare it, run it and clean up. The first edition was in 2024. 2026 is the third.
 - **Roles on the night:**
-  - **The presenters:** two members on stage all night, each with a microphone.
-    - They prepare their own notes: a document marking who says what, one colour per presenter, likely in parts (the intro, the prizes, notes for each Quina, the closing). They probably prefer it on paper.
+  - **The presenters** share the show. One stays on stage and the other takes the microphone and the trophy to the player during a check.
+    - In 2026 they followed the prepared cues in the left panel and improvised. They didn't need their own script.
   - **The bar:** drinks, snacks and the cards. At the start one to three people work the till. Later, whoever is free serves whoever comes to the bar.
   - **The tech** ("el tècnic"): one member who builds the software, prepares the songs and the cards, and runs the laptop. They sit near the laptop to fix problems and help the presenters.
   - **The others:** they sometimes walk between the tables to sell more cards, food or drinks.
@@ -108,10 +108,10 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Sales:**
   - Cards are sold only on the night, never before: at the bar, in cash or by card. There's a long queue at the start.
   - During the night, members also sell between the tables. In 2024, going round to sell special cards before the Quina Especial worked very well.
-  - **Never during a round of their own type** (**new rule in 2026**, D403). The user: "cards cannot be sold during rounds (exept if the card type is from a different round)". As read: while a round is played, the card type that plays it can't be sold, and another type can; between rounds, a type sells at the coming round's price. So special cards are off sale during the Desgraciat and the Especial, and normal cards during Quines 1–10.
+  - **Late arrivals.** In 2026 members sold paper cards during rounds so newcomers could catch up and play immediately. The original plan (D403) changed before the event. The [player app's purchase restrictions](requirements/songs-and-cards.md#prices) remained in place (D496).
 - **Knowing which cards are sold:**
   - Cards are printed in stacks of 50. Sellers take cards in order, from one or two stacks, so the sold numbers form ranges.
-  - The tech updates the ranges during the night. It's reliable, but not exact: a range can contain unsold cards.
+  - In 2026 the tech entered ranges during the night. The final count found both unsold cards in the list and distributed cards missing from it. See [the proposal for next season](ideas.md#which-cards-are-in-play).
 - **Amounts:**
   - 2024: 250 of each type printed; 214 normal and 147 special sold.
   - 2025: about 250 cards in play expected; about 190 normal (#1 to about #190) and 151 special (#400–550) actually played.
@@ -297,9 +297,9 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - when the round and the night should end, and how far ahead or behind they are;
   - on request, how close cards are to winning and who might win. It's hidden by default, so the presenters stay intrigued too.
 - **Their equipment:**
-  - **The shared tablet** (**new in 2026**). The presenters may not like it. Then the tech drives the show from the laptop, and they advance by hand.
-  - **The Wii remote** is the intended experience. It's fun, the presenters joke about it, and shaking it can start a Suspense. It needs a plan B: the tablet can do everything the remote does. In 2025 its range from the stage to the laptop was at the limit: it worked most of the time, but was unreliable at moments. It was paired with WiimotePair and read through WebHID in Chrome (natel97/wiimote-chrome). In 2026 the laptop sits at the tech's table, 6–7 m from the stage (D281), so the range test in the venue matters (night-runbook.md › The morning of the 27th). **The presenters look at the public, not at a screen,** so a physical remote is their main control. The Wii remote is fun and familiar to them, with many buttons, but its connection is outdated and unreliable: a reliable remote is the main problem to solve for 2026.
-- **The tech** can open the presenters' controls on a phone to help them. The tech wants to sit at a table with friends and family, not tied to the laptop, and still control the show from a phone or a second tablet.
+  - **The shared tablet** usually sat on a table in front of the stage. The presenter with the Wii drove the console. Sometimes the other presenter picked up the tablet and advanced the song while the first was speaking.
+  - **The Wii remote** let the presenter face the audience. Range had been a concern in 2025. With the Mac beside the stage in 2026, the presenters could rely on the remote during play, even when the tablet had trouble. They knew they could also use the Mac console.
+- **The tech** can open a second console. The presenters ran the show themselves in 2026, with help at the Desgraciat finale and occasional reminders to start an intro. The bar team needed more help than the stage.
 
 ## Fairness and trust
 
