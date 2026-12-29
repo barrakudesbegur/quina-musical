@@ -2,11 +2,13 @@
 
 **Live music bingo in Begur, Catalonia.** Every December, Barrakudes hosts a game in a tent on the town square. Two presenters run the night in Catalan. One Mac mixes the songs, checks paper cards and times the projector animations to the beat, even when the internet drops.
 
-<a href="https://quina-musical-2026.barrakudes.workers.dev/art/R4.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://quina-musical-2026.barrakudes.workers.dev/art/R4-still.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/art/R4.webp" alt="Plaça Major spins off the drum into the history row and Ritme de mar lands under the pointer. Play the mix with sound." width="100%"></picture></a>
+<a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/mixes.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://quina-musical-2026.barrakudes.workers.dev/art/R4-still.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/art/R4.webp" alt="Plaça Major spins off the drum into the history row and Ritme de mar lands under the pointer. Play the mix with sound." width="100%"></picture></a>
 
-**[Play this mix with sound](https://quina-musical-2026.barrakudes.workers.dev/art/R4.mp4)** · [Try the player on your phone](https://quina.barrakudesbegur.org/?demo=play) · [Run locally](#run-locally) · [2026 release](https://github.com/barrakudesbegur/quina-musical/releases/tag/2026)
+<a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/mixes.mp4"><img width="520" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/play.webp" alt="Play all three DJ transitions with sound in one 35-second video"></a>
 
-[The event](docs/event.md) · [Projector](#on-the-projector) · [Console](#the-presenters-console) · [Player](#playing-on-a-phone) · [Comandes](#ordering-from-the-bar) · [Mac](#the-show-mac) · [Admin](#organizing-the-night) · [Music and hooks](#from-playlists-to-hooks) · [Printed cards](#printing-the-cards)
+[Try the player on your phone](https://quina.barrakudesbegur.org/?demo=play) · [Run locally](#run-locally) · [2026 release](https://github.com/barrakudesbegur/quina-musical/releases/tag/2026)
+
+[The event](docs/event.md) · [Projector](#on-the-projector) · [Console](#the-presenters-console) · [Player](#playing-on-a-phone) · [Comandes](#ordering-from-the-bar) · [Mac](#the-show-mac) · [Admin](#organizing-the-night) · [Music and hooks](#from-playlists-to-hooks) · [Printed cards](#printing-the-cards) · [Posters](#posters-and-table-signs) · [Trophies](#twelve-trophies)
 
 ## How to play
 
@@ -173,13 +175,15 @@ Press **T** to audition another mix, **R** to replay it after an edit and **X** 
 
 The [planner](apps/show/engine/src/plan/planner.ts) works backwards from the incoming hook. The [Web Audio scheduler](apps/show/engine/src/audio/scheduler.ts) and projector share a landing time. As cards get closer to winning, the [phase model](apps/show/engine/src/game/phase.ts) intensifies the mix without changing the song order.
 
-Three original instrumentals generated with Sound go through Quina’s mixer. Open each video to hear the transition as the drum stops.
+Three original instrumentals generated with Sound go through Quina’s mixer in one continuous demo. Watch the drum stop on each new hook.
 
-| Mix with sound | What to listen for | Landing |
+<a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/mixes.mp4"><img width="520" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/play.webp" alt="Play all three DJ transitions with sound in one 35-second video"></a>
+
+| Transition | What to listen for | New song lands |
 | --- | --- | --- |
-| [Loop roll · 15s](https://quina-musical-2026.barrakudes.workers.dev/art/R4.mp4) | The brass band breaks into rising triplets before a reggaeton beat drops in. | 124 → 98 BPM at 7.7s |
-| [Brake · 13s](https://quina-musical-2026.barrakudes.workers.dev/art/R5.mp4) | A dance-pop track winds down like a turntable, then the brass comes in. | 128 → 124 BPM at 7.5s |
-| [Echo and build · 19s](https://quina-musical-2026.barrakudes.workers.dev/art/R7.mp4) | The old beat echoes away. A drum roll builds on the incoming track's tempo. | 98 → 128 BPM at 13.5s |
+| Loop roll | The brass band breaks into rising triplets before the reggaeton beat drops in. | 7.7s · 124 → 98 BPM |
+| Echo and build | The beat echoes away. A drum roll builds at the incoming track’s tempo. | 21.3s · 98 → 128 BPM |
+| Brake | The dance track slows like a turntable winding down, then the brass comes back. | 28.8s · 128 → 124 BPM |
 
 ## Printing the cards
 
@@ -195,7 +199,31 @@ The [card generator](apps/cards/README.md) makes the PDFs and the JSON used to c
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/especial-1.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/especial-1.webp" alt="Front of special card 500 for the reverse round." width="49%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/especial-2.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/especial-2.webp" alt="Reverse of card 500 for the special round." width="49%"></a>
 
-[Price posters, QR signs and sponsor artwork](tools/print/README.md) · [3D-printable trophies](tools/print/trophy/README.md) · [Rotate a trophy in 3D](https://quina-musical-trofeus.barrakudes.workers.dev/)
+## Posters and table signs
+
+At the bar, one [price poster](tools/print/prices/README.md) lists drinks and snacks. The other shows how the normal card gets €1.50 cheaper after each regular round. These are the 2026 designs.
+
+<a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/bar-menu.webp"><img width="49%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/bar-menu.webp" alt="Bar poster with illustrated drinks, snacks and a demo QR code"></a> <a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/card-prices.webp"><img width="49%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/card-prices.webp" alt="Card poster with the falling price of a normal card and the fixed special price"></a>
+
+The [table signs](tools/print/qr/README.md) read both ways across the table. The QR codes in the bar poster and the B3 sign open player demos. Each [sponsor poster](tools/print/logos/README.md) gives one business a full sheet. The examples below use the same fictional logos as the projector.
+
+<a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/table-b3.webp"><img width="19%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/table-b3.webp" alt="Table B3 card with a demo QR code readable from both sides"></a> <a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/partner-posters.webp"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://quina-musical-2026.barrakudes.workers.dev/showcase/partner-poster.webp"><img width="39%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/partner-posters.webp" alt="Five fictional sponsor posters, each printed on a separate sheet"></picture></a> <a href="https://quina-musical-2026.barrakudes.workers.dev/showcase/parking.webp"><img width="39%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/parking.webp" alt="Reserved parking sign for the association on 27 December"></a>
+
+[How the print files are generated](tools/print/README.md)
+
+## Twelve trophies
+
+When winners collect their prizes, they return the trophy and show their winning card. The ten numbered globes are for the regular rounds. The sad face is for *Desgraciat* and the star is for *Especial*.
+
+<a href="https://quina-musical-trofeus.barrakudes.workers.dev/"><img width="100%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/trophies-0.webp" alt="Gold disco-ball trophies for rounds 1, 2, 3 and 4"></a>
+
+<a href="https://quina-musical-trofeus.barrakudes.workers.dev/"><img width="100%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/trophies-1.webp" alt="Trophies for rounds 5, 6, 7 and 8 with three figures holding up each globe"></a>
+
+<a href="https://quina-musical-trofeus.barrakudes.workers.dev/"><img width="100%" src="https://quina-musical-2026.barrakudes.workers.dev/showcase/trophies-2.webp" alt="Trophies for rounds 9 and 10, the sad face for Desgraciat and the star for Especial"></a>
+
+Each design has three figures supporting a gold disco ball on a black record base. The number or symbol repeats on three sides so people around the table can see it. These renders use the [released 3D models](https://github.com/barrakudesbegur/quina-musical/releases/tag/trophies-v1.1.0).
+
+[Rotate the trophies in 3D](https://quina-musical-trofeus.barrakudes.workers.dev/) · [Print and assembly guide](tools/print/trophy/README.md) · [Model generator](tools/print/trophy/sculpture.py)
 
 ## Run locally
 
