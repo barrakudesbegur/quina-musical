@@ -59,16 +59,16 @@ This page explains the event: what happens on the night, who does what, and how 
     - power, extension leads and bins (2026: a power point, 4 extension leads, a plastic container, and bins for cardboard, glass and organic waste);
     - two speakers and two microphones (2026: "powerful" speakers);
     - lighting on the square (asked for in 2026).
-- **Internet:** there's no Wi-Fi, but there's good 5G mobile data. Phones can share a hotspot. A router isn't an option.
+- **Internet.** In 2026 the tent had no Wi-Fi or router. A phone supplied the local network and mobile data. When it moved away, the presenters lost control from their tablet during a claim. See [the setup lessons](ideas.md#keeping-control-from-the-stage).
 - **Sound:** two big speakers on stage and a simple mixing desk. There's no sound team.
   - 2026: the staff pick the speakers up from the town hall.
   - In 2024 the sound was too quiet at the back. We want a stronger system and a sound check beforehand.
-- **Projection:** one 4:3 projector, far from the audience, so only big things are readable. Another projector might replace it, or join it (D276): the screens work at 4:3, 16:10 and 16:9. 2026: volunteers bring the projectors, and the tech is trying to borrow an extra one from a friend.
-- **The tent:** a big tent put up on one of the town's squares (2026: already up on 17 December), about 10 × 25 m. The stage is on one short side and the bar on the other. Beside the tent, touching one long side, is another open area of about 10 × 25 m, not covered: people may stand there, and no tables are put there, though people may carry spare tables out themselves. People there may play too, but they have the app. The tent is a metal frame wrapped in canvas, high, with walls that can be opened anywhere, and power can be brought to any spot.
-- **Distances:** the projector stands at its normal throw distance from the screen, under about 5 m (maybe a bit more). The stage is a little further than the screen: no more than about 6–7 m from the projector. The closest table is next to the projector. The 2025 screen's size isn't known; it worked fine. The audio cables are usually long enough; the only worry is someone tripping over them. The mixing desk can be placed almost anywhere. The tech prefers the laptop and the mixer at that table, next to the projector. 5G in Begur is reliable: a drop is so unlikely it isn't worth designing for. Congestion, when the whole tent loads the player app at once, is unlikely but possible.
+- **Projection.** In 2026 the drum was visible on the tent wall. Supports obstructed part of the picture, and some players couldn't see the last three songs near the bottom. Check the picture from the back with people sitting in front.
+- **The tent:** a big tent put up on one of the town's squares (2026: already up on 17 December), about 10 × 25 m. The stage is on one short side and the bar on the other. Beside the tent, touching one long side, is another open area of about 10 × 25 m, not covered: people could stand there or use extra tables. The [final seating](ideas.md#a-room-with-more-space) extended beyond the ordering map. People there may play too, but they have the app. The tent is a metal frame wrapped in canvas, high, with walls that can be opened anywhere, and power can be brought to any spot.
+- **Distances:** the projector stands at its normal throw distance from the screen, under about 5 m (maybe a bit more). The stage is a little further than the screen: no more than about 6–7 m from the projector. The closest table is next to the projector. A long HDMI cable let the tech put the laptop out of sight beside the stage.
 - **Microphones:** both wired and wireless are available. The choice isn't fixed.
 - **Show equipment:**
-  - the laptop, which drives the projector and the music, at the tech's table next to the projector, with the mixer (D281; in 2025 it was in the first row or at the side of the stage);
+  - the laptop, which drives the projector and the music. The original plan put it by the projector (D281). The final position beside the stage worked well.
   - one tablet shared by the presenters (**new in 2026**);
   - the tech's phone;
   - a Wii remote for the presenters;

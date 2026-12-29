@@ -12,7 +12,7 @@ Where things run and what must never fail: the cloud, the laptop, the tablet and
 _From event.md › When and where, What must never fail._
 
 - A large pop-up tent on a town square. It's cold, the lights can fail, and the sound can be too quiet at the back.
-- **There's no Wi-Fi and no router,** but there's good 5G. Phones can share a hotspot.
+- The 2026 venue had no Wi-Fi or router. A phone supplied a hotspot.
 - Two big speakers on stage and a simple mixing desk, with no sound team. One projector, far from the audience.
 
 ## Where things run
@@ -24,15 +24,15 @@ _From event.md › What must never fail; [ADR 0003](../adr/0003-cloud-owns-the-g
   - It plays the music and drives the projector from one clock.
   - It journals everything, reports every landing to the cloud, and carries on alone when the internet drops. **The music never depends on the internet.**
   - It's installed: one setup command pulls the Pool and media from R2, so any prepared laptop can take over. A laptop with nothing installed is not for this year (R2-Q26).
-  - It sits at the tech's table, next to the projector and with the mixer, 6–7 m from the stage (D281), wired to the PA by cable (never Bluetooth or AirPlay), with the projector on HDMI.
-  - It's tethered by USB to a phone, with a second phone on another carrier as a backup hotspot.
-- **The tablet** joins the laptop's phone hotspot and talks to the laptop directly. Away from the hotspot, a console goes through the cloud.
+  - It connects to the PA by cable (never Bluetooth or AirPlay) and to the projector by HDMI. The 2026 crew placed the Mac beside the stage and ran a long HDMI cable to the projector.
+  - The Mac and the tablet share a local network. For a phone hotspot, both join it over Wi-Fi. Leave the phone powered next to the Mac and keep a second phone on another carrier as a backup.
+- **The tablet** talks directly to the Mac on that network. If the internet drops, the local link can still work. If the hotspot leaves the room, local control can fail even while the Mac keeps playing. A remote console requires the cloud link.
 - **The tech's phone** opens the console the same way.
 - **Players' phones** use only the cloud, on their own mobile data.
 - The laptop plays both the audio and the drum. The audio on a separate device near the mixer, kept in sync by landing times announced in advance, would be nice but isn't required: the mixer can be placed almost anywhere (D274). No stick at the projector; a wireless HDMI kit if the laptop must be far from it (D274). A second projector, if one is found, goes inside the tent about 12–14 m from the stage, on the long wall away from the open area, angled to the back tables, fed the same image by a 1-in, 2-out HDMI splitter (D276).
 - **Test runs (D292):** a relay started with `--test` adds a «Proves» section to the local consoles (a new Game, round N's intro, round N after K songs); never on the cloud console, and never on the night.
 - **The presenters' remote:** the genuine Wii remote, paired with the Mac by MacWiiPair, as built (D275). The user buys a backup, a presenter remote or a mini gamepad, and the Console supports whichever (D281).
-- **The laptop and the mixer sit at the tech's table,** next to the projector, 6–7 m from the stage (D281). **A Mac app starts the night:** one command behind a control page with buttons and status lights (D282). The projector screen can also open from the cloud's address, for a second projector on another computer (D300).
+- **A Mac app starts the night.** A control page with buttons and status lights runs the launch command (D282). The projector screen can also open from the cloud's address, for a second projector on another computer (D300).
 - **A 5G drop isn't a design concern** (D273): new designs may rely on the internet. What's built for a drop stays, because congestion (the whole tent on one cell) is unlikely but possible, and a design that relies on the internet must say what congestion does to it.
 - **Online projector screens (D300, D376):** the cloud also serves the projector page, public at `/projector/?screen=N`, hearing only what a local projector hears (no prizes, names or upcoming songs). Each one's delay comes from the Mac app through the relay, the link and the cloud; calibrate it with its flash, since its clock trails the laptop's by the link's one-way delay.
 - **The engine enforces the rules, never the cloud.** The cloud accepts what the engine journals and only flags oddities for an admin (for example an accepted card whose Check didn't pass). Refusing would freeze phones over a judgement the engine already made.
@@ -94,7 +94,7 @@ Fallbacks are requirements: new tools are hard to introduce, so every new way of
   - The Mac's media keys work too, with any window in front (D356): ⏭ the default action, ⏯ "Parlem" and back. The other Plan B keys (Space, S, Esc, ←) were the Chrome show page's, which the Mac app doesn't open.
 - **The Wii remote comes first;** the tablet is its plan B and can do everything the remote does.
 - **The Wii remote's Bluetooth range** from the stage to the laptop was at the limit in 2025. The runbook has a walk test from both ends of the stage, on the morning of the night in the venue (D605; pending U19), and the console and the Mac app count the remote's drops.
-- **iPad and Android tablets** must both work (pending U19). The tablet's auto-lock is set to never, since the console on the hotspot can keep the screen on only from its https address, which needs the internet to be found (D684). The http address always works and is what the QR opens.
+- **iPad and Android tablets** must both work (pending U19). The tablet's auto-lock is set to never, since the console on the hotspot can keep the screen on only from its https address, which needs the internet to be found (D684). The local HTTP address needs the same working network as the Mac. It can be used without internet.
 - **A tablet that can't reach the laptop** on the hotspot uses the cloud console on its own data, or the other phone's hotspot.
 
 ## The spare laptop
