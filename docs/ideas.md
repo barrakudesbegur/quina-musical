@@ -12,6 +12,8 @@ Ask the town council early for a venue with more room between tables and better 
 
 If the room allows it, try a suggestion from the audience. Ask arriving groups how many seats they need and guide them to a suitable table. See whether this reduces single empty seats without slowing entry. Keep it optional. Walk the final layout with the bar team and check where each QR sends a delivery.
 
+**Table names.** People used the grid even where the printed table was missing from the map. Some added the nearest landmark. Keep short codes on the signs, with a second line such as «Escenari» or «Projector» where useful. Check A6 and B6 in particular. They had printed backup codes in 2026. Activate the matching table in Comandes when putting a spare sign out. Give each extra table outside its own destination.
+
 **Projection.** The drum was visible, but tent supports cut across the image and people further back could miss the last three songs. The beam took up seating space and shone into one seat. Try a large, raised screen with the projector aligned to it. Check the bottom row over seated heads, the beam at eye level and the shape of the picture before filling the room.
 
 ### Playing on paper and on a phone
@@ -37,9 +39,28 @@ Some songs came up particularly often. In 2026 the [Desgraciat and the Especial]
 
 The Mac stayed out of sight beside the stage, with a long HDMI cable to the projector. That worked well and kept routine technical work away from the audience's view.
 
-When the phone providing the hotspot moved away, the presenters lost their link to the Mac during a claim. The show kept advancing. For next time, leave a dedicated, powered phone at the Mac or try a small router that keeps the local network up even when its internet source leaves. Rehearse a claim with the internet disconnected, then separately with the tablet disconnected. See the [runbook](night-runbook.md#the-morning-of-the-27th-in-the-venue).
+When the phone providing the hotspot moved away, the presenters lost their link to the Mac during a claim. The show kept advancing. **Use a spare phone we already have.** Leave it charging beside the Mac all night. Consider a borrowed or inexpensive router only if the rehearsal shows a need. Rehearse a claim with the internet disconnected, then separately with the tablet disconnected. See the [runbook](night-runbook.md#the-morning-of-the-27th-in-the-venue).
 
 The switch to Spotify at closing needed a brief stop. Test the handover at the end of a rehearsal using the actual mixer. Keep the system audio on the Mac speakers and select the wired mixer in Quina. Have a separate playback input ready if available. See [Spotify Connect](../apps/show/night/spotify/README.md).
+
+### Public checks and suspense
+
+Keep the two presenters' roles. One stayed at the controls while the other took the microphone and the trophy to the player in one trip. The winner read the titles aloud. The public check worked well. The organizers heard playful «tongo» chants and no serious complaint about a repeat winner. A short, funny fact about repeat wins could be an optional presenter cue.
+
+- **During a check**, suggest a reveal for suspense and let the presenter decide whether to use it and how long to hold it. Include the last title of a Line or full card as a possible cue. A straightforward check should also be easy to finish.
+- **During play**, the organizers tried the three-song «Suspens» before doors and left it unused in the live game. The successive audio clips confused listeners on the PA. Keep the idea of three possible songs open. Try showing three candidates with a single clear audio reveal, then check whether paper players mark the right song.
+- **After a mistake**, distinguish correcting the entered number from undoing a song. In Quina 3, the first number was discarded. The replacement card lacked exactly the song that had just been undone. It passed when that song played again. Keep the active number, last counted song and any undo visible to the presenters. Rehearse a misheard number and a connection loss together.
+- **Desgraciat.** Participants arrived late, stood out of number order and sometimes stayed on stage after a song eliminated them. The keypad hid information needed to reconcile the list. The [keypad fix](https://github.com/barrakudesbegur/quina-musical/pull/115) came after the event. Rehearse matching each physical number to its on-screen figure, adding a late arrival and calling out who should sit down. Don't depend on people lining up in numerical order.
+
+### Which cards are in play?
+
+Consider an opt-in way to use the numbers followed on phones alongside the [manual ranges](requirements/game-rules.md#cards-in-play). Count each printed number once for the current game. Keep manual additions for paper players and preserve explicit exclusions when a number reconnects.
+
+The physical recount found both distributed cards that never appeared on phones and leftover numbers that did. Early in the night the gap was larger. Show the organizer which numbers came from phones, which they entered and which are guesses. Suggest short gaps within one card type, stop at a known break in the stack and leave long gaps alone. Even two consecutive numbers can be unsold. Let the organizer confirm a proposed range before the shuffle and flag later changes separately. A phone lookup alone cannot establish a sale or settle a claim.
+
+### Printing for the venue
+
+The team used «Vehicle autoritzat». The separate «Aparcament reservat» sign went unused. Check whether a reserved space is needed before printing that one again.
 
 ### Managing orders at the bar
 
