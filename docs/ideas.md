@@ -35,6 +35,14 @@ Some songs came up particularly often. In 2026 the [Desgraciat and the Especial]
 - First check for duplicates within and between the two regular playlists. Removing overlap still lets players learn one side over five rounds.
 - Separate playlists for the Quina del Desgraciat and Quina Especial could bring more variety. Each would give paper players only one chance to learn a new set. Before printing, compare familiar and unfamiliar songs with people playing on paper, including someone following two cards. In the Desgraciat a single missed song can leave someone standing.
 
+### Transitions, song clips and timing
+
+The transitions worked well in the room. One sound caused confusion. The [R5 spinback](../apps/show/engine/src/plan/recipes.ts) between songs sounded like [«Enrere»](../apps/show/engine/src/audio/deck.ts), even though the game was moving forward. For the next listening test, try keeping the rewind sound for an actual undo and using the other R5 variant, the brake, during play.
+
+The different clips of the same song worked well. Occasionally a presenter wanted to sing along just as a slower section came in. That was an acceptable trade-off. The presenter used «Aguanta» well to give songs more time when the room wanted it.
+
+The presenters were happy with the pace. The show began about 20 minutes late, and they chose to finish about 20 minutes later to keep the full playing time. Keep that decision in mind when reviewing the schedule.
+
 ### Keeping control from the stage
 
 The Mac stayed out of sight beside the stage, with a long HDMI cable to the projector. That worked well and kept routine technical work away from the audience's view.
