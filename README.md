@@ -1,6 +1,6 @@
 # Quina Musical
 
-**Live music bingo in Begur, Catalonia.** Every December, the volunteers at Barrakudes put up a tent in the town square. Two presenters take the stage. The show runs in Catalan. One Mac mixes the music, runs the game and sends the picture to the projectors.
+**Live music bingo in Begur, Catalonia.** Every December, Barrakudes hosts a game in a tent on the town square. Two presenters run the night in Catalan. One Mac mixes the songs, checks paper cards and times the projector animations to the beat, even when the internet drops.
 
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/R4.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://quina-musical-2026.barrakudes.workers.dev/tour/R4-still.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/R4.webp" alt="Plaça Major spins off the drum into the history row and Ritme de mar lands under the pointer. Play the mix with sound." width="100%"></picture></a>
 
@@ -14,18 +14,20 @@ Each paper card has three rows of four songs. Cover a song with a corn kernel wh
 
 In [2026](data/editions/2026.plan.json) the first five games used one side of the normal card. Then came *Quina del Desgraciat* on the special card. Players turned their normal cards over for five more games before the *Quina Especial* closed the night.
 
-**12 rounds · 135 songs · 798 printed cards.** [Meet the organizers and see how the event works](docs/event.md) or [follow the night from setup to prizes](docs/how-the-quina-works.md).
+**12 rounds · 135 songs · 798 printed cards**
 
-*The images below show separate demos. Schedules and cards vary between scenes. [Barrakudes characters](brand/ninos/) stand in for album covers.*
+[Meet the organizers and see how the event works](docs/event.md) or [follow the night from setup to prizes](docs/how-the-quina-works.md).
+
+*The captures show separate demos. Schedules and cards vary between scenes. [Barrakudes characters](brand/ninos/) stand in for album covers.*
 
 ## On the projector
 
-**Doors open.** The screen shows which cards play each round and where to scan. The hosts use the matching prize sheet on the console.
+**Doors open.** The projector shows which cards play each round and a QR code for the public player. The hosts have the opening script and prize list on their console.
 
-<a href="https://quina-musical-2026.barrakudes.workers.dev/tour/doors.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/doors.webp" alt="The projector explains the two card types and shows the public player QR code." width="49%"></a>
-<a href="https://quina-musical-2026.barrakudes.workers.dev/tour/intro.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/intro.webp" alt="The opening prize list and sound effects on the console." width="49%"></a>
+<a href="https://quina-musical-2026.barrakudes.workers.dev/tour/doors.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/doors.webp" alt="The projector explains the two card types and shows the public player QR code." width="54%"></a>
+<a href="https://quina-musical-2026.barrakudes.workers.dev/tour/intro.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/intro.webp" alt="The opening prize list and sound effects on the console." width="44%"></a>
 
-**Shuffle and suspense.** A wall of covers folds into a drum. The game has already fixed the order by the time the first song plays. When a presenter holds the next transition open, the [Trio](apps/show/engine/src/plan/trio.ts) can jump between three songs before revealing the one that counts.
+**Shuffle and suspense.** A wall of covers folds into a drum. The [shuffle](apps/show/engine/src/game/shuffle.ts) checks for tied first wins among the cards in play and fixes the order before the first song. When a presenter holds the next transition open, the [Trio](apps/show/engine/src/plan/trio.ts) can jump between three songs before revealing the one that counts.
 
 <a href="https://quina-musical-2026.barrakudes.workers.dev/shuffle.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://quina-musical-2026.barrakudes.workers.dev/tour/shuffle-still.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/shuffle.webp" alt="Song tiles spiral into the rotating drum." width="49%"></picture></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/trio.webp"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://quina-musical-2026.barrakudes.workers.dev/tour/trio-still.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/trio.webp" alt="The drum opens into three contenders. The gold frame jumps between them and the other two fall away." width="49%"></picture></a>
@@ -69,7 +71,7 @@ The tablet keeps the next cue under the presenter's thumb. **Parlem** lowers the
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/guide.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/guide.webp" alt="The presenters’ guide explains how to handle simultaneous claims." width="49%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/winners.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/winners.webp" alt="Demo winner register with prize collection and private notes fields." width="49%"></a>
 
-The optional *Futur* tab shows upcoming songs and likely wins. In the reverse round the hosts check the numbers of the people still standing before sending the finalists to the projector.
+The optional *Futur* tab shows the hosts upcoming songs and likely wins. In the reverse round the hosts check the numbers of the people still standing before sending the finalists to the projector.
 
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/finalists.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/finalists.webp" alt="Finalist selection with standing card numbers and a manual keypad." width="49%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/c-final.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/c-final.webp" alt="The host sees who is left and can add a late finalist." width="49%"></a>
@@ -103,7 +105,7 @@ The phone lights up when one of your songs lands. Check the changing schedule, s
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/basket.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/basket.webp" alt="Basket with table delivery or pickup." width="24%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/tables.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/tables.webp" alt="Venue map with selectable tables A1 to E5." width="24%"></a>
 
-Here a test customer orders water and popcorn for **table B3**. The order follows the bar's updates from receipt to delivery. The customer can check payment status or repeat the order. These screens use the [local Comandes mock](tools/comandes-mock/).
+Here a test customer orders water and popcorn for **table B3**. The phone shows when the bar receives the order, sends it out and hands it over. The customer can check payment status, repeat the order or go back to following the game. These screens use the [local Comandes mock](tools/comandes-mock/).
 
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/ticket.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/ticket.webp" alt="The bar has received order 2." width="24%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/delivery.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/delivery.webp" alt="The order is on its way to B3, with payment due at handover." width="24%"></a>
@@ -119,7 +121,7 @@ A [Swift app](apps/mac/Sources/QuinaMusical/) starts and monitors a separate [No
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-dashboard.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-dashboard.webp" alt="Mac status window during a round, including audio, cloud and remote health." width="55%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-preflight.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-preflight.webp" alt="Preflight checklist and prepared repertoire checks." width="42%"></a>
 
-**Hardware matters.** A flash and click help calibrate each projector against the PA. The remote panel shows battery level, disconnects and media-key alternatives.
+**Sound and projection.** A flash and click help calibrate each projector against the PA. The remote panel shows battery level, disconnects and media-key alternatives.
 
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-calibration.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-calibration.webp" alt="Projector calibration with positive and negative delay adjustments." width="45%"></a>
 <a href="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-remote.webp"><img src="https://quina-musical-2026.barrakudes.workers.dev/tour/mac-remote.webp" alt="Wii remote connection, battery, vibration test and media keys." width="52%"></a>
