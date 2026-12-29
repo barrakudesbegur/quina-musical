@@ -26,7 +26,7 @@ Requirements say what must be true now. They hold no history: why something was 
 
 | File | Holds |
 |---|---|
-| [ideas.md](ideas.md) | Ideas the user wants kept but hasn't decided on: the presenters' notebook on the tablet |
+| [ideas.md](ideas.md) | [2026 feedback for 2027](ideas.md#2026-feedback-for-2027) on the venue, playlists and bar service, plus the presenters' notebook idea |
 | [decision-log.md](decision-log.md) | Every decision with an ID (the interviews' Q1–Q38 and P1–P15, then D1, D2…), its date, status, what it supersedes, and where it lives now |
 | [adr/](adr) | The three big architectural decisions |
 | [mixer-design-decisions.md](mixer-design-decisions.md), [show-ui-and-platform-decisions.md](show-ui-and-platform-decisions.md) | The two interviews as first recorded (23 and 24 November). Frozen and partly superseded: read them for context, not for the current rules |

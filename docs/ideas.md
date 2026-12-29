@@ -2,6 +2,27 @@
 
 Ideas the user wants kept but hasn't decided on. None is planned or built. Each needs the user's go, and often the organizers' or the presenters', before it becomes a requirement.
 
+## 2026 feedback for 2027
+
+### A room with more space
+
+The tent drew a big crowd. We expanded the planned 5 × 5 table layout to roughly 6 × 6 ([six columns of different lengths](../data/editions/2026.qr.json)). People still sat too close together to be comfortable.
+
+Ask the town council early for a venue with more room between tables and better temperature control. Our first choice is the Pavelló Municipal. In December 2026 the organizers reported that the council had declined to approve the pavilion for a crowd this size over concerns about the emergency exits and was working to resolve them. Follow up on progress and ask about other venues if the pavilion is still unavailable.
+
+### More variety across the night
+
+Some songs came up particularly often. In 2026 the [Desgraciat and the Especial](requirements/songs-and-cards.md#the-pool) each reused the regular pool for their half of the night. Five songs appeared in both [70-song pools](../data/repertoires/2026/songs.json), making them eligible in all 12 rounds. That overlap may explain the repeats.
+
+- Check for duplicates before generating cards. Aim to include each song just once across all playlists. Songs can still come up again in rounds that use the same pool.
+- For even more variety, consider two extra playlists, one just for the Quina del Desgraciat and one just for the Quina Especial. Neither would share songs with the other or with the regular pools. Decide this before generating the two sides of the special card.
+
+### Managing orders at the bar
+
+Ordering from the tables worked well. The bar team managed with the tablet and raised few complaints, but an organizer noticed confusion and felt that one person had to watch the tablet full time. Members didn't use their phones to manage orders.
+
+Before changing the tablet view, walk through a rush with the team. How do they want to split preparation and handover? Can someone step in and see what needs doing without a dedicated tablet operator? See the [Comandes planning notes](https://github.com/barrakudesbegur/comandes/blob/main/docs/plan.md#later).
+
 ## The presenters' notebook on the tablet
 
 _The user, 27 Nov 2026. First the user asks the presenters whether they want it at all (U191). "It is very likely they still preffer paper."_

@@ -27,7 +27,7 @@ This page explains the event: what happens on the night, who does what, and how 
   - We prepare over several weeks, together.
   - Everyone comes to set up and to take down, because that's where most of the effort goes. We keep the whole day of the event free.
   - Organizers wear something that marks them as the team, such as Christmas hats or the same sweatshirt.
-  - After each edition we write a retrospective.
+  - After each edition we write a retrospective. See [2026 feedback for 2027](ideas.md#2026-feedback-for-2027) before requesting a venue, choosing songs or planning bar service.
 - **New things are hard to introduce.** The organizers and presenters are slow to adopt new tools. Anything new must be easy, rehearsed, and backed by a simple fallback to the old way.
 
 ## Money
