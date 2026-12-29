@@ -3,7 +3,7 @@
 For the organizers, next to the cheat sheet. **The night: Sunday 27 December 2026.** Print this page.
 
 - The show runs on the **show laptop**, in the Mac app **Quina Musical**. The app plays the music, opens the projector's picture, talks to the cloud, keeps the Mac awake and checks everything. There are no terminals and no commands.
-- The cloud only feeds the players' phones and the consoles away from the hotspot. If the internet fails, the show goes on.
+- The Mac keeps playing if the internet fails. The presenters' local console still needs a working network between the tablet and the Mac. Players' phones and remote consoles depend on the cloud.
 - The app's window has six panes: **Estat**, **Pantalles**, **Adreces**, **Comandament**, **So** and **Comprovacions**. Closing the window stops nothing: open it again from its icon in the menu bar (**Obre Quina Musical**).
 - A light or a row says **OK**, **AVÍS** (read it) or **FALLA** (fix it). When something is wrong, a banner in Estat says what happened and what to do.
 - «☰» is the console's menu. Words in bold or «quotes» are what you see on screen.
@@ -15,7 +15,7 @@ For the organizers, next to the cheat sheet. **The night: Sunday 27 December 202
 - **Projector**, HDMI cable, and the laptop's HDMI adapter if it needs one. If there's an extra projector, it's the backup. To use both at once, bring an HDMI splitter (1 in, 2 out) and a long cable: both show the same picture.
 - **Speakers** from the town hall. Nothing about the sound can be tested before they're in the tent, so pick them up first.
 - **Audio cable** from the laptop to the mixing desk (headphones, USB or HDMI). Never Bluetooth or AirPlay.
-- **Phone A** (its hotspot is the laptop's and the tablet's network) and **phone B** (another carrier, the backup), each with a charger.
+- **Phone A**, dedicated to the hotspot and left charging beside the Mac for the whole show, and **phone B** (another carrier, the backup), each with a charger.
 - **Tablet**, its charger, a long cable and a **power bank** (USB-C, 20 W or more) with its own cable: it stays on for about 5 hours.
 - **Wii remote** and spare batteries.
 - Extension leads, and tape for the cables on the floor.
@@ -96,9 +96,11 @@ The prizes can change until the night starts. None of this needs a new version o
    - Join it to phone A's hotspot. Set its screen to never turn off (iPad: Settings → Display & Brightness → Auto-Lock → Never; Android: Display → Screen timeout, the longest).
    - On the laptop: Adreces → **Consola a la tauleta** → **QR…**. Scan it with the tablet. Treat that QR like the hotspot's password: no photos.
    - If the console says **«La pantalla d'aquesta tauleta es pot apagar sola.»**, press it. The console opens at another address, and ☰ → «Aquest dispositiu» must say «La pantalla no s'apaga sola.» If the banner doesn't come, go on as you are: the setting above is what keeps the screen on.
-   - Switch phone A's hotspot off and on again: do the laptop and the tablet both come back by themselves?
+   - In **Mode proves**, check two failures separately. First keep Wi-Fi up and disconnect only the internet uplink if the equipment allows it. Open the local console and check a card. If the secure address stops working, use **Adreces → Consola a la tauleta, sense internet** when shown, otherwise the local tablet QR. The Mac and tablet still need to reach each other.
+   - Then disconnect the tablet from Wi-Fi during a regular round. At the first shout, have a second operator open **Comprovar cartró** on the Mac and verify that no more songs land. Reconnect the tablet and confirm both screens agree. Keep the hotspot in place even when the tech leaves.
    - *If the console doesn't open:* some phones keep their hotspot's devices apart. Try phone B's hotspot. Or open the console online on the tablet's own data: Adreces → **Consola en línia** → **QR…**, with the Barrakudes login. Sign in with it that same day, even if it opens without asking: a login from the day before can run out in the middle of the night. Or work [without the tablet](#without-the-tablet).
 7. **The sound.**
+   - If using [Spotify Connect](../apps/show/night/spotify/README.md) at closing, select the Mac speakers as the **macOS** output and the wired mixer in **Quina → So → Sortida**. Check again after connecting HDMI. Rehearse switching to Spotify and back before the audience arrives.
    - Console ☰ → «Prova de so» → **Comença la prova**. It plays each kind of sound in turn, the chime of «Anunci» included: adjust each one's volume while it plays. It only works before the first round.
    - This year the laptop plays quieter than in 2025: turn the PA up about 6 dB.
    - Listen from the back of the tent and from the bar.
@@ -185,9 +187,9 @@ Read the app's banner first: it usually says what to do, and the app repairs mos
 
 | What you see | What to do |
 |---|---|
-| **«Sense núvol: el show continua.»** Phones say «Sense connexió». | Nothing: the show goes on, and everything catches up by itself. If phone A has no signal, join the laptop and the tablet to **phone B**'s hotspot, and scan the tablet's QR again (Adreces): the address changes. |
+| **«Sense núvol: el show continua.»** Phones say «Sense connexió». | Nothing: the show goes on, and everything catches up by itself. If local control still works, finish any claim first. To restore internet during a Break, join both devices to **phone B**'s hotspot and scan the new tablet QR under Adreces. |
 | **The tablet says «Si no torna, obre la consola per l'altra adreça.» or «No trobem el portàtil».** | Press its button: the console opens again, at the address that needs no internet. If the show itself has stopped, wait for it first. |
-| **The tablet's console won't connect.** | Drive from the laptop or the Wii remote ([Without the tablet](#without-the-tablet)). Meanwhile, check that the laptop and the tablet are both on phone A's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
+| **The tablet's console won't connect.** | If someone claims, open **Comprovar cartró** on the Mac before troubleshooting. See [Without the tablet](#without-the-tablet). Then check that the laptop and the tablet are both on phone A's hotspot and scan the QR again. If it still fails, use «Consola en línia» on the tablet's own data, or phone B's hotspot for both. |
 | **«El show s'ha aturat. Tornant a engegar…»** | Wait about 15 s: the app starts it again and says where it came back. In the middle of a round it's in **Pausa**, at the last song that counted: end the Pausa on the console. Anywhere else (the welcome, a round's prizes, a celebration, a Break) it goes on with its music, with no Pausa to end. If it says «El show no s'ha pogut tornar a engegar.», press **Torna a engegar**. |
 | **The app closes, but the music goes on.** | Open the app again. It finds the show as it was. |
 | **The laptop crashes or restarts.** | Open the app and click **Engegar el show**. If it asks, choose **Continua la partida** → **Engegar**. In the middle of a round it comes back in Pausa at the last song that counted: end the Pausa on the console, then «Següent». Anywhere else there's no Pausa: go on from there. |

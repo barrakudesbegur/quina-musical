@@ -6,24 +6,48 @@ What worked on the night and what to consider next time. The proposals here stil
 
 ### A room with more space
 
-The tent drew a big crowd. We expanded the planned 5 × 5 table layout to roughly 6 × 6 ([six columns of different lengths](../data/editions/2026.qr.json)). People still sat too close together to be comfortable.
+The tent drew a big crowd. The planned 5 × 5 layout grew to [six columns of different lengths](../data/editions/2026.qr.json). The map stops there. The team added a row near the stage, tables facing it and seats at the projector table. A separate table on the left used an «Exterior» sticker and two tables stood outside by the bar. People still sat too close together to be comfortable.
 
 Ask the town council early for a venue with more room between tables and better temperature control. Our first choice is the Pavelló Municipal. In December 2026 the organizers reported that the council had declined to approve the pavilion for a crowd this size over concerns about the emergency exits and was working to resolve them. Follow up on progress and ask about other venues if the pavilion is still unavailable.
 
+If the room allows it, try a suggestion from the audience. Ask arriving groups how many seats they need and guide them to a suitable table. See whether this reduces single empty seats without slowing entry. Keep it optional. Walk the final layout with the bar team and check where each QR sends a delivery.
+
+**Projection.** The drum was visible, but tent supports cut across the image and people further back could miss the last three songs. The beam took up seating space and shone into one seat. Try a large, raised screen with the projector aligned to it. Check the bottom row over seated heads, the beam at eye level and the shape of the picture before filling the room.
+
+### Playing on paper and on a phone
+
+Most players still marked the paper card with corn, as the presenters suggested. Many also opened the app to catch up after a distraction, a trip away from the table or an order. Some preferred playing entirely on the phone. People without battery, familiarity with phones or awareness of the app could still play. Neighbours sometimes followed an extra card for them. The organizers heard no complaints about an unfair advantage.
+
+**Printing.** The horizontal cards without covers worked well. The colour samples with covers were printed but never handed out for comparison. Given the cost, the organizer favours the existing layout. The trial gave no evidence about which design was faster to read.
+
+**«GOMET».** The presenters explained that the stickers distinguish several cards. The connection between a sticker's colour and its phone icon seemed to go unnoticed. Some players wore the stickers for fun. Before removing them, try showing a matching sticker and icon when adding a second card.
+
 ### More variety across the night
 
-**The card turn worked.** We were unsure whether players would know to turn over the normal card when the playlist changed after the Desgraciat. The organizers reported no trouble switching from «Quines 1–5» to «Quines 6–10». The [reminder on the screens](open-questions.md#u50--how-the-screens-point-to-the-right-side) used the same words as the printed card. We don't know which cue helped most.
+**The card turn worked.** The [projector reminder](open-questions.md#u50--how-the-screens-point-to-the-right-side) made the change to «Quines 6–10» clear. Players also picked the right card for the Desgraciat and the Especial. The organizer couldn't recall whether the presenters needed to explain the switch.
+
+**Learning the songs took a round.** People playing on paper got faster as they memorized their card. After turning it over, some still expected a song from the old side or missed one on the new side. That confusion eased after a round.
 
 Some songs came up particularly often. In 2026 the [Desgraciat and the Especial](requirements/songs-and-cards.md#the-pool) each reused the regular pool for their half of the night. Five songs appeared in both [70-song pools](../data/repertoires/2026/songs.json), making them eligible in all 12 rounds. That overlap may explain the repeats.
 
-- Check for duplicates before generating cards. Aim to include each song just once across all playlists. Songs can still come up again in rounds that use the same pool.
-- For even more variety, consider two extra playlists, one just for the Quina del Desgraciat and one just for the Quina Especial. Neither would share songs with the other or with the regular pools. Decide this before generating the two sides of the special card.
+- First check for duplicates within and between the two regular playlists. Removing overlap still lets players learn one side over five rounds.
+- Separate playlists for the Quina del Desgraciat and Quina Especial could bring more variety. Each would give paper players only one chance to learn a new set. Before printing, compare familiar and unfamiliar songs with people playing on paper, including someone following two cards. In the Desgraciat a single missed song can leave someone standing.
+
+### Keeping control from the stage
+
+The Mac stayed out of sight beside the stage, with a long HDMI cable to the projector. That worked well and kept routine technical work away from the audience's view.
+
+When the phone providing the hotspot moved away, the presenters lost their link to the Mac during a claim. The show kept advancing. For next time, leave a dedicated, powered phone at the Mac or try a small router that keeps the local network up even when its internet source leaves. Rehearse a claim with the internet disconnected, then separately with the tablet disconnected. See the [runbook](night-runbook.md#the-morning-of-the-27th-in-the-venue).
+
+The switch to Spotify at closing needed a brief stop. Test the handover at the end of a rehearsal using the actual mixer. Keep the system audio on the Mac speakers and select the wired mixer in Quina. Have a separate playback input ready if available. See [Spotify Connect](../apps/show/night/spotify/README.md).
 
 ### Managing orders at the bar
 
 Ordering from the tables worked well. The bar team managed with the tablet and raised few complaints, but an organizer noticed confusion and felt that one person had to watch the tablet full time. Members didn't use their phones to manage orders.
 
 Before changing the tablet view, walk through a rush with the team. How do they want to split preparation and handover? Can someone step in and see what needs doing without a dedicated tablet operator? See the [Comandes planning notes](https://github.com/barrakudesbegur/comandes/blob/main/docs/plan.md#later).
+
+Water and bikinis ran out. Record stock brought in during the night and what was left afterwards, including supplies used for walk-up sales. Consider one simple addition such as pizza slices or frankfurts. For phone payments, check both Apple Pay and Google Pay with the provider while keeping Bizum available.
 
 ## The presenters' notebook on the tablet
 
