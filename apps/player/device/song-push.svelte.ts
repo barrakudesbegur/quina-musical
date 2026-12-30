@@ -1,7 +1,5 @@
-// Ajustos › Notificacions's «Cançons als meus cartrons» (the user, 4 Dec 2026: "If the player wants, when player has a song
-// and is not in the app, would be nice we showed a push notification. this can be configured in settings. dont prompt
-// the user, simply leave it in settings, so if someone wants it he finds it. it is optional."). Off until the player
-// turns it on; nothing ever asks. On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
+// Song notifications are off until a deliberate tap in Ajustos or on the break suggestion.
+// On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
 // key, `GET /push/songs`) and the phone's card numbers go to the cloud (`POST /push/songs`), which pushes at each
 // landing on one of them (packages/protocol/song-push.ts). The cards go again when they change, and the link is renewed
 // each time the app opens (the cloud forgets it 24 h after its last use). Off: `DELETE`, and the browser's subscription
@@ -60,6 +58,10 @@ export class SongPush {
   /** Both notifications use the same browser subscription, even before ordering opens. */
   get publicKey(): string | null {
     return this.key;
+  }
+  /** A player who explicitly turned notifications off has already made their choice. */
+  get canSuggest(): boolean {
+    return this.offer === 'switch' && !this.busy && !this.on && !this.failed && this.follow === null && this.port.permission() !== 'denied';
   }
   private follow: SongFollow | null = null;
   private started: Promise<void> | null = null;
@@ -121,11 +123,11 @@ export class SongPush {
   private async turnOn(cards: readonly SongCard[]): Promise<void> {
     const { manager, key } = this;
     if (manager === null || key === null) return;
-    const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
     this.on = true;
     this.busy = true;
     this.failed = false;
     try {
+      const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
       const subscription = readSubscription((await subscribing).toJSON());
       if (subscription === null || !(await this.port.send('POST', songBody({ edition: this.edition, cards: idsOf(cards) }, subscription)))) throw new Error('not linked');
       await this.keep({ on: true, key, edition: this.edition, cards: idsOf(cards), names: cardNames(cards) });

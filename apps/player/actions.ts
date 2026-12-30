@@ -28,6 +28,7 @@ export const PLAYER = {
   historyAdd: { color: 'orange', floating: true, size: 'l', icon: 'plus', label: S.historyAdd, sound: 'floating' },
   /** The same in Ajustos: the smaller rounded rectangle (D189, D201). */
   addCardSmall: { color: 'orange', size: 's', icon: 'plus', label: S.addCard },
+  enableSongNotices: { color: 'navy', size: 'xs', icon: 'bell', label: S.songNoticeEnable },
   /**
    * «Instal·la l'app» (D221; the home's InstallPrompt): shown only while Chrome holds an install prompt. A quiet floating
    * pill, as «+ Cartró» (navy on the night sky), so it never competes with the cards; fully rounded, as every floating
@@ -87,6 +88,7 @@ export const PLAYER_ICONS = {
 export const PLAYER_LINKS = {
   wipe: { color: 'red', label: S.wipeData },
   seeOwned: { color: 'gold', label: S.seeCard },
+  later: { color: 'gold', label: S.songNoticeLater },
 } as const satisfies Record<string, { color: 'red' | 'gold'; label: string }>;
 
 /**

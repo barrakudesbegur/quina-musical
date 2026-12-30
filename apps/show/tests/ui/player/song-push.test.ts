@@ -80,6 +80,9 @@ test('off by default: opening the app asks nothing and sends nothing', async () 
   await songs.start(cards(123, 57));
   assert.equal(songs.offer, 'switch');
   assert.equal(songs.on, false);
+  assert.equal(songs.canSuggest, true);
+  state.permission = 'denied';
+  assert.equal(songs.canSuggest, false, 'a browser setting changed while the page was away');
   assert.deepEqual([state.prompts, state.sent.length], [0, 0]);
 });
 
@@ -120,6 +123,7 @@ test('the app opening renews the link of a phone that turned it on; cards changi
   const quiet = new SongPush('26', off.port);
   await quiet.start(cards(5));
   await quiet.cardsChanged(cards(5, 6));
+  assert.equal(quiet.canSuggest, false, 'a previous explicit opt-out is respected');
   assert.deepEqual([quiet.on, off.state.sent.length], [false, 0], 'turned off stays off, even with notifications allowed');
 });
 
@@ -144,6 +148,7 @@ test("an iPhone's Safari tab: install first (the switches wait); denied: where t
   const songs = new SongPush('26', iphone.port);
   await songs.start(cards(1));
   assert.equal(songs.offer, 'install');
+  assert.equal(songs.canSuggest, false);
   const row = (offer: 'switch' | 'install' | 'blocked' | 'none') => ({ offer, on: false, busy: false, failed: false });
   assert.equal(noticesGate([row('install'), row('switch')]), 'install');
   assert.equal(noticesGate([row('switch'), row('blocked')]), 'blocked');

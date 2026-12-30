@@ -209,6 +209,7 @@ export const PLAYER_DEMOS: Record<string, PlayerDemo> = {
   // #412 doesn't); with under a minute left; once its time is up («Ara»); before the Quina Especial (the especial cards
   // play, at their fixed price); on a phone with no cards (the empty state in the cards' place).
   break: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS },
+  breakAfterPlay: { fixture: 'play', cards: 'default', logos: DEMO_LOGOS, next: { afterMs: 4000, fixture: 'interval' } },
   breakEnding: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS, patch: breakEndsIn(50_000) },
   breakOver: { fixture: 'interval', cards: 'default', logos: DEMO_LOGOS, patch: breakEndsIn(-5_000) },
   breakSpecial: { fixture: 'interval', cards: [123, 57, 412, 405], logos: DEMO_LOGOS, patch: breakBefore(7) },
