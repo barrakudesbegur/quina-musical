@@ -225,6 +225,7 @@ export const COMMANDS = Object.freeze({
    * position) is refused as `cannotResume` instead of resumed wrongly.
    */
   resumeAt: {
+    recovery: { type: 'string', optional: true, maxLength: 4150 },
     round: { type: 'integer', min: 1, max: 20 },
     kind: { type: 'string', oneOf: ROUND_KINDS },
     shuffleSeed: { type: 'integer', min: 0, max: 4294967295 },

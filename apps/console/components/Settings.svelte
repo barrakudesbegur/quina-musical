@@ -145,6 +145,7 @@
     rules={{ known: model.padRules.known, max: CONSOLE.cardMax }}
     special={(id) => model.catalog?.cards.get(id)?.type === 'especial'}
     {code}
+    recovery={snap?.resume ? snap.resume.recovery : model.savedRecovery?.includes('|') ? model.savedRecovery : null}
     saved={!snap?.resume || !model.online}
     disabled={!model.can('addCardsInPlay')}
     removeDisabled={!model.can('removeCardsInPlay')}

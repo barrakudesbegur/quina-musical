@@ -10,6 +10,7 @@
 //   T<card type>   the round's card type, when it is not its kind's default (optional; read in lowercase)
 //   C<side>        the card's side the round plays, when it is not 1 (optional, D178: "cara")
 import { DEFAULT_SIDE, defaultCardType, isCardTypeId, isSide, type RoundKind } from './vocabulary.ts';
+import { parseCardRanges } from './ranges.ts';
 import type { ResumeToken } from './events.ts';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -86,4 +87,29 @@ export function parseResumeToken(text: string): ResumePoint | null {
     else point.shuffleAttempts = value;
   }
   return point.round >= 1 ? point : null;
+}
+
+/** The paper code stays short. The optional paste is one atomic record, so a saved field
+ * from another draw cannot be paired silently with a newly received code. */
+export function recoveryWithCards(code: string, shuffle: string, current: string): string {
+  return [code, shuffle, current].join('|');
+}
+
+export function readRecoveryCards(raw: string) {
+  const parts = raw.split('|');
+  if (parts.length !== 3) return null;
+  const [code, shuffle, current] = parts;
+  if (!code || shuffle === undefined || current === undefined) return null;
+  const point = parseResumeToken(code);
+  if (!point || formatResumeToken(point) !== code || (point.position >= 0) !== (point.lastSongId !== null)) return null;
+  for (const ranges of [shuffle, current]) {
+    if (ranges.length > 2000 || /\d{5}/.test(ranges)) return null;
+    try {
+      const ids = parseCardRanges(ranges);
+      if (ids.includes(0) || (ranges && !ids.length)) return null;
+    } catch {
+      return null;
+    }
+  }
+  return { point, code, shuffle, current };
 }

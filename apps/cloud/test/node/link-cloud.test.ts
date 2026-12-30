@@ -153,3 +153,26 @@ test("the phones' «Avís»: a console's notice.set goes up as link.notice; the 
     await cloud.close();
   }
 });
+
+test('the show gets cached observations again when its matching plan arrives after reconnect', async () => {
+  const relay = await fakeRelay();
+  const cloud = await fakeCloud();
+  const link = new CloudLink({
+    relayUrl: relay.url, cloudUrl: cloud.url, cloudHeaders: {}, dataDir: tempDir('quina-link-live-'),
+    clientId: 'live-test', log: () => {},
+  });
+  const updates = () => relay.received.filter((m) => (m as { type?: string }).type === 'cloud.followed');
+  try {
+    link.start();
+    await until('both sockets', () => link.status().relay && link.status().cloud === 'online');
+    cloud.send({ type: 'cloud.followed', edition: '26', gameId: 'g-1', since: 2, cards: [1, 5] });
+    await until('first observation', () => updates().length === 1);
+    relay.emit({ v: 1, type: 'relay.plan', plan: { edition: '26' }, savedAtMs: 1 });
+    await until('plan catch-up', () => updates().length === 2);
+    assert.deepEqual(updates()[1], updates()[0]);
+  } finally {
+    link.stop();
+    await relay.close();
+    await cloud.close();
+  }
+});

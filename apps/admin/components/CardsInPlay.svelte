@@ -41,10 +41,12 @@
   let text = $state('');
 
   const preview = $derived(previewCardRanges(text, cardTypes));
+  const live = $derived(engine?.liveCards);
   const canSend = $derived(preview.ok && preview.count > 0 && commands.canSend);
   /** The engine's answer to the last add or remove, once its state says it (cards.lastAdd / lastRemove by reqId). */
-  const added = $derived(engine?.lastAdd && engine.lastAdd.reqId === commands.last('addCardsInPlay')?.reqId ? engine.lastAdd : null);
-  const removed = $derived(engine?.lastRemove && engine.lastRemove.reqId === commands.last('removeCardsInPlay')?.reqId ? engine.lastRemove : null);
+  let sent = $state<string | null>(null);
+  const added = $derived(engine?.lastAdd && engine.lastAdd.reqId === sent ? engine.lastAdd : null);
+  const removed = $derived(engine?.lastRemove && engine.lastRemove.reqId === sent ? engine.lastRemove : null);
 
   function errorText(error: RangesError): string {
     switch (error.kind) {
@@ -59,14 +61,15 @@
     }
   }
 
-  // The engine took them: the field empties for the next ones, as the console's does.
+  // A new phone can refresh the snapshot while someone is typing the next range.
+  const answered = $derived(added?.reqId ?? removed?.reqId ?? null);
   $effect(() => {
-    if (added || removed) text = '';
+    if (answered) text = '';
   });
 
   function send(cmd: 'addCardsInPlay' | 'removeCardsInPlay') {
     if (!canSend) return;
-    commands.send(cmd, null, { ranges: preview.ranges });
+    sent = commands.send(cmd, null, { ranges: preview.ranges }).reqId;
   }
 
   function submit(event: SubmitEvent) {
@@ -77,7 +80,10 @@
 
 <section class="panel surface cards-in-play" aria-labelledby="cards-title">
   <h2 class="panel__title" id="cards-title">{S.cards.title}</h2>
-  <p class="panel__help">{S.cards.help}</p>
+  <p class="panel__help">{live ? live.enabled ? S.cards.live : S.cards.paused : S.cards.help}</p>
+  {#if live?.enabled && show.state?.round.kind === 'desgraciat' && !show.state.outOfPlay}
+    <p class="panel__help">{S.cards.deferred}</p>
+  {/if}
 
   <form class="cards-in-play__form" onsubmit={submit}>
     <label class="field">
@@ -115,12 +121,12 @@
 
     <div class="panel__actions">
       <button type="submit" data-color="orange" disabled={!canSend}>{S.cards.add}</button>
-      <button type="button" onclick={() => send('removeCardsInPlay')} disabled={!canSend}>{S.cards.remove}</button>
+      <button type="button" onclick={() => send('removeCardsInPlay')} disabled={!canSend}>{live?.enabled ? S.cards.exclude : S.cards.remove}</button>
       <CommandStatus record={commands.last('addCardsInPlay')} />
       <CommandStatus record={commands.last('removeCardsInPlay')} />
     </div>
     {#if added}<p class="notice notice--ok" role="status">{S.cards.added(added.added, added.alreadyIn)}</p>{/if}
-    {#if removed}<p class="notice notice--ok" role="status">{S.cards.removed(removed.removed, removed.notIn)}</p>{/if}
+    {#if removed}<p class="notice notice--ok" role="status">{removed.excluded ? S.cards.excluded(removed.excluded) : S.cards.removed(removed.removed, removed.notIn)}</p>{/if}
   </form>
 
   <p class="cards-in-play__engine">

@@ -22,6 +22,7 @@
     issue?: ReminderState;
     special?: (id: number) => boolean;
     code?: string | null;
+    recovery?: string | null;
     saved?: boolean;
     /** The engine's `cards.inPlay` ("1-210, 400-440") and its count. */
     inPlay: string;
@@ -49,6 +50,7 @@
     issue,
     special = () => false,
     code,
+    recovery,
     saved,
     inPlay,
     live,
@@ -83,6 +85,10 @@
   const shown = $derived(outcome !== dismissed ? outcome : null);
   const toAdd = $derived(cardsToAdd(inPlay, value, rules));
   const toRemove = $derived(cardsToRemove(inPlay, value, rules, live?.enabled ? live.excluded : undefined));
+  const deferred = $derived.by(() => {
+    const known = new Set([...parseCardRanges(inPlay), ...(live?.excluded ?? [])]);
+    return live?.seen.filter((id) => !known.has(id)) ?? [];
+  });
   const manual = $derived.by(() => {
     const seen = new Set(live?.seen);
     return parseCardRanges(inPlay).filter((id) => !seen.has(id));
@@ -235,9 +241,13 @@
     {/if}
   </div>
   {#if live}
+    {#if deferred.length}
+      <p>Els nous cartrons detectats entraran després del Desgraciat. Fes servir «Afegeix» per incloure’ls ara.</p>
+    {/if}
     <details class="live-cards">
       <summary>{live.seen.length} al mòbil · {manual.length} només a mà · {live.excluded.length === 1 ? '1 exclòs' : live.excluded.length + ' exclosos'}</summary>
       <div class="ranges">
+        {#if deferred.length}<span>Per a les quines següents <b>{numbers(deferred)}</b></span>{/if}
         <span>Només a mà <b>{numbers(manual)}</b></span>
         <span>Exclosos <b>{numbers(live.excluded)}</b></span>
         {#each list as group, i}
@@ -253,5 +263,12 @@
       <span>{saved ? 'Últim codi desat' : 'Codi de recuperació'}</span>
       <output class="reveal">{code}</output>
     </div>
+    {#if recovery}
+      <details class="live-cards recovery">
+        <summary>Codi amb els cartrons</summary>
+        <label for={uid + '-recovery'}>Copia la línia sencera i enganxa-la a «Recupera amb el codi» del Mac de recanvi.</label>
+        <textarea id={uid + '-recovery'} rows="2" readonly value={recovery} onfocus={(e) => e.currentTarget.select()}></textarea>
+      </details>
+    {/if}
   {/if}
 </form>

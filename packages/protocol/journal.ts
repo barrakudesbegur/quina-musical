@@ -79,6 +79,7 @@ export interface RoundStartedEntry extends EntryBase {
  * to `position` already counted (their real times are unknown: they count from this entry's `atMs`).
  */
 export interface RoundResumedEntry extends EntryBase {
+  cardsAtShuffle?: string;
   kind: 'round.resumed';
   round: number;
   roundKind: RoundKind;
@@ -293,7 +294,7 @@ export type JournalEntry =
   | LineConfirmedEntry
   | CardsSetEntry
   // Only previously unseen printed numbers, once per Game. Never a repeated snapshot per phone.
-  | (EntryBase & { kind: 'cards.followed'; cards: number[] })
+  | (EntryBase & { kind: 'cards.followed'; cards: number[]; deferred?: true })
   | SettingsChangedEntry
   | SceneChangedEntry
   | ClaimOpenedEntry
@@ -605,6 +606,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       foldRecordHooks(record, entry.round);
       record.settings = { ...entry.settings };
       record.round = {
+        ...(entry.cardsAtShuffle !== undefined ? { cardsAtShuffle: entry.cardsAtShuffle } : {}),
         number: entry.round,
         kind: entry.roundKind,
         cardType: entry.cardType ?? defaultCardType(entry.roundKind),
@@ -650,7 +652,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     }
     case 'cards.followed':
       if (!record.liveCards?.enabled) throw new JournalError(`entry ${entry.seq}: card detection is off`);
-      Object.assign(record, includeFollowed(record.liveCards, record.cardsInPlay, entry.cards));
+      Object.assign(record, includeFollowed(record.liveCards, record.cardsInPlay, entry.cards, entry.deferred));
       return;
     case 'cards.set':
       record.cardsInPlay = entry.ranges;

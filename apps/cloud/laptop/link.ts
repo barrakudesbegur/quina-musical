@@ -339,7 +339,11 @@ export class CloudLink {
 
   private onRelayMessage(message: unknown): void {
     // The relay's plan changed (maybe Admin saved one on the laptop): the cloud may need it.
-    if (message && typeof message === 'object' && (message as { type?: unknown }).type === 'relay.plan') return this.offerLocalPlan();
+    if (message && typeof message === 'object' && (message as { type?: unknown }).type === 'relay.plan') {
+      // A restoring show may have had no edition yet when it first received this set.
+      this.sendFollowed();
+      return this.offerLocalPlan();
+    }
     // A console's «Avís» (the relay hands it only to this socket): up to the cloud, which answers with cloud.notice.
     const sounds = readSoundsSet(message);
     if (sounds !== null) return this.sendCloud({ v: PROTOCOL_VERSION, type: 'link.sounds', soundsDefault: sounds, sentAtMs: this.options.now() });

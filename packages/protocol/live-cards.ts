@@ -38,14 +38,14 @@ export function isFollowedCards(message: unknown): message is FollowedCards {
 }
 
 /** Shared by the engine and replay. A delayed observation never undoes a manual exclusion. */
-export function includeFollowed(live: LiveCards, ranges: string, ids: readonly number[]) {
+export function includeFollowed(live: LiveCards, ranges: string, ids: readonly number[], deferred = false) {
   const seen = new Set(live.seen);
   const excluded = new Set(live.excluded);
   const inPlay = new Set(parseCardRanges(ranges));
   const before = inPlay.size;
   for (const id of ids) {
     seen.add(id);
-    if (!excluded.has(id)) inPlay.add(id);
+    if (!deferred && !excluded.has(id)) inPlay.add(id);
   }
   return {
     liveCards: { ...live, seen: [...seen].sort((a, b) => a - b) },

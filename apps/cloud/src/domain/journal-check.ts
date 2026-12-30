@@ -125,6 +125,7 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
     side,
   },
   'round.resumed': {
+    cardsAtShuffle: optional(text(2000, true)),
     round,
     roundKind,
     queue: songIds,
@@ -143,7 +144,7 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   'song.landed': { round, position, songId: integer(0) },
   'landing.undone': { round, position, songId: integer(0) },
   'line.confirmed': { round, fromPosition: integer(-1, 4999) },
-  'cards.followed': { cards: (value) => arePhoneCards(value) && value.length && new Set(value).size === value.length ? null : 'distinct phone card numbers' },
+  'cards.followed': { deferred: optional((value) => value === true ? null : 'true when present'), cards: (value) => arePhoneCards(value) && value.length && new Set(value).size === value.length ? null : 'distinct phone card numbers' },
   'cards.set': {
     ranges: text(2000, true),
     liveCards: optional((value) => !isRecord(value) || !arePhoneCards(value.seen) || !arePhoneCards(value.excluded)

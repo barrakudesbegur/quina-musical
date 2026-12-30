@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isFollowedCards, projectorMessage, replayJournal, type FollowedCards, type JournalEntry } from '@quina/protocol';
+import { nextSavedCode, readResume, resumeCommand } from '../../../packages/rules/resume.ts';
 import { SAMPLE_PLAN } from '../../../packages/ui/fixtures/plan.ts';
 import { setup, type Harness } from './support/harness.ts';
 
@@ -62,6 +63,7 @@ test('manual paper additions and exclusions survive late follows, reconnects and
   assert.deepEqual(h.show.cardsInPlay, [1, 4, 6]);
   assert.deepEqual(h.show.liveCards?.seen, [1, 2, 3, 4]);
   assert.deepEqual(h.show.liveCards?.excluded, [2, 3]);
+  assert.equal(h.show.snapshot().cards.lastRemove?.excluded, '2-3', 'Admin can explain exclusions outside the active list');
   assert.deepEqual(entries(h).flatMap((e) => e.kind === 'cards.followed' ? [e.cards] : []), [[1, 3], [2, 4]], 'each sighting saved only once');
   const restore = replayJournal(entries(h));
   assert.deepEqual(restore, h.show.record());
@@ -97,4 +99,122 @@ test('late additions refresh future wins without drawing again, awarding a card 
   h.send('claim', { cardId: 2, kind: 'line' });
   assert.equal(h.show.claims[0]?.cardId, 2, 'an unseen printed number can be checked');
   assert.deepEqual(h.show.claims[0]?.warnings, ['notSold']);
+});
+
+function reverseRound() {
+  const special = (id: number, first: number) => ({
+    id, type: 'especial', lines: [[first, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]],
+  });
+  const game = { ...options, cards: [special(1, 1), special(2, 1), special(3, 13), special(4, 14)], settings: { autoAdvance: true } };
+  const h = setup(game);
+  h.show.setPlan(SAMPLE_PLAN);
+  h.send('unlock');
+  toggle(h);
+  observe(h, [1, 2]);
+  h.send('roundIntro', { kind: 'desgraciat', number: 1 });
+  h.send('newRound');
+  h.until(() => h.show.scene === 'play');
+  // Both would fall on this song, so D180 keeps both.
+  h.show.position = 0;
+  h.show.landings = [{ songId: 1, position: 0, atMs: h.env.nowMs(), T: h.env.now(), undone: false }];
+  h.show.journal({ kind: 'song.landed', songId: 1, position: 0, round: 1 });
+  h.log.push(...h.show.flush());
+  return { h, game };
+}
+
+test('a late phone cannot reinterpret a Desgraciat landing, even after a restart', () => {
+  const { h, game } = reverseRound();
+  assert.deepEqual(h.show.standing()?.cardIds, [1, 2]);
+  const before = h.show.future();
+  observe(h, [1, 2, 3]);
+  assert.deepEqual(h.show.liveCards?.seen, [1, 2, 3]);
+  assert.deepEqual(h.show.standing()?.cardIds, [1, 2]);
+  assert.deepEqual(h.show.future(), before);
+  assert.equal(h.show.autoAdvanceAllowed(), true);
+  assert.equal(h.show.snapshot().cards.inPlay, '1-2');
+  const restore = replayJournal(entries(h));
+  assert.deepEqual(restore, h.show.record());
+  const r = setup({ ...game, restore });
+  assert.deepEqual(r.show.standing()?.cardIds, [1, 2]);
+  assert.deepEqual(r.show.liveCards?.seen, [1, 2, 3]);
+  assert.ok(h.send('finale', { cardIds: [1, 3] }).some((e) => e.type === 'reject'));
+  h.send('finale', { cardIds: [1, 2] });
+  const finale = h.show.finaleInfo();
+  observe(h, [4]);
+  assert.deepEqual(h.show.finaleInfo(), finale);
+  assert.deepEqual(finale?.standing, [1, 2]);
+  h.send('finale', { cardIds: [] });
+  h.send('claim', { cardId: 1, kind: 'standing' });
+  assert.equal(h.show.claims[0]?.outcome, 'complete');
+});
+
+test('manual paper adjustments take effect now and deferred follows join only after the Desgraciat', () => {
+  const { h } = reverseRound();
+  observe(h, [3, 4]);
+  h.send('addCardsInPlay', { ranges: '3' });
+  assert.deepEqual(h.show.standing()?.cardIds, [3]);
+  h.send('removeCardsInPlay', { ranges: '3' });
+  assert.deepEqual(h.show.standing()?.cardIds, [1, 2]);
+  toggle(h, false);
+  h.show.setScene('interval');
+  h.log.push(...h.show.flush());
+  assert.deepEqual(h.show.cardsInPlay, [1, 2, 4]);
+  assert.equal(replayJournal(entries(h)).cardsInPlay, '1-2, 4');
+  h.show.newRound(2, 'special', 'especial', 1);
+  assert.deepEqual(h.show.phaseModel.valid.map(c => c.id), [1, 2, 4]);
+});
+
+test('Plan B uses the actual draw at home and on a fresh spare after a late follow changes the tie check', () => {
+  const shuffled = { ...options, fixedQueue: null };
+  const h = setup(shuffled);
+  h.show.setPlan(SAMPLE_PLAN);
+  h.send('unlock');
+  toggle(h);
+  observe(h, [1]);
+  h.send('roundIntro');
+  h.send('newRound');
+  h.until(() => h.show.scene === 'play');
+  h.show.position = 0;
+  const first = h.show.queue[0];
+  h.show.landings = [{ songId: first, position: 0, atMs: h.env.nowMs(), T: h.env.now(), undone: false }];
+  h.show.journal({ kind: 'song.landed', songId: first, position: 0, round: 1 });
+  h.log.push(...h.show.flush());
+  // The next layout is identical, so every draw would now tie. It was absent at the Shuffle.
+  observe(h, [2]);
+  const token = h.show.snapshot().resume!;
+  const original = [...h.show.queue];
+  const command = resumeCommand(readResume(token.text).point!);
+  h.show.setScene('interval');
+  h.log.push(...h.show.flush());
+  assert.ok(h.send('resumeAt', { ...command, round: 2 }).some(e => e.type === 'reject'), 'never borrow the previous round’s field');
+  assert.deepEqual(h.send('resumeAt', command).filter(e => e.type === 'reject'), []);
+  assert.deepEqual(h.show.queue, original);
+  assert.equal(h.show.cardsAtShuffle, '1');
+  assert.equal(h.show.cardsInPlayText, '1-2');
+  const saved = nextSavedCode(null, token)!;
+  assert.equal(saved.split('|')[0], token.text, 'paper code unchanged');
+  const pasted = resumeCommand(readResume(saved).point!);
+  const fresh = () => setup(shuffled);
+  const spare = fresh();
+  assert.deepEqual(spare.send('resumeAt', pasted).filter(e => e.type === 'reject'), []);
+  assert.deepEqual(spare.show.queue, original);
+  assert.equal(spare.show.position, 0);
+  assert.equal(spare.show.landings[0].songId, first);
+  assert.equal(spare.show.cardsAtShuffle, '1');
+  assert.equal(spare.show.cardsInPlayText, '1-2');
+  const restored = replayJournal(entries(spare));
+  assert.deepEqual(restored, spare.show.record());
+  assert.equal(restored.round?.cardsAtShuffle, '1');
+  for (const bad of [{ shuffleSeed: 1 }, { position: 2 }, { side: 2 }, { round: 2 }, { shuffleAttempts: 1 }, { lastSongId: 999 }, { recovery: token.text + '|9999|1-2' }]) {
+    const b = fresh();
+    assert.ok(b.send('resumeAt', { ...pasted, ...bad }).some(e => e.type === 'reject'));
+    assert.equal(b.show.cardsInPlayText, '', 'a refused attempt changes nothing');
+    assert.deepEqual(b.show.queue, []);
+  }
+  const manual = fresh();
+  assert.ok(manual.send('resumeAt', command).some(e => e.type === 'reject' && e.reason === 'noCardsInPlay'));
+  manual.send('unlock');
+  manual.send('addCardsInPlay', { ranges: '1' });
+  assert.deepEqual(manual.send('resumeAt', command).filter(e => e.type === 'reject'), []);
+  assert.deepEqual(manual.show.queue, original);
 });

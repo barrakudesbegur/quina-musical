@@ -694,6 +694,20 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
       liveCards: { enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 501, 502, 503], excluded: [5] },
     } } };
   },
+  liveCardsRecovery: (now) => {
+    const state = desgraciatState(now, 2);
+    const code = 'Q5D-0000001-1-S' + state.current!.songId + '-TNORMAL';
+    return { state: { ...state,
+      cards: { ...state.cards, liveGame: 'demo', liveCards: {
+        enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 217], excluded: [220],
+      } },
+      resume: {
+        round: 5, kind: 'desgraciat', cardType: 'normal', shuffleSeed: 1, shuffleAttempts: 0,
+        position: 1, lastSongId: state.current!.songId, lineConfirmedFrom: null, text: code,
+        recovery: code + '|1-210, 400-439|' + state.cards.inPlay,
+      },
+    } };
+  },
   liveCardsEmpty: (now) => {
     const state = FIXTURES.before(now).state;
     return { state: { ...state, cards: { ...state.cards, liveGame: 'demo', inPlay: '', inPlayCount: 0, validCount: 0 } } };

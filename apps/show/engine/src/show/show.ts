@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { includeFollowed, PUBLIC_FEED, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
+import { includeFollowed, readRecoveryCards, recoveryWithCards, PUBLIC_FEED, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
 import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, FADER_MAX_PERCENT, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   FollowedCards,
@@ -980,7 +980,7 @@ export class Show {
   /** The last `addCardsInPlay` taken (D234): the state's `cards.lastAdd`. Not journaled. */
   cardsLastAdd: { reqId: string; added: string; alreadyIn: string } | null = null;
   /** The last `removeCardsInPlay` taken: the state's `cards.lastRemove`. Not journaled. */
-  cardsLastRemove: { reqId: string; removed: string; notIn: string } | null = null;
+  cardsLastRemove: { reqId: string; removed: string; notIn: string; excluded?: string } | null = null;
   /** Out of play (F73), the cards in play valid for the round after, by what they were counted for. */
   comingValid: { key: string; count: number } | null = null;
   /** validCountOf's answers, by cards in play, card type and side. */
@@ -1862,15 +1862,32 @@ export class Show {
    */
   resumeAt(c: CommandOf<'resumeAt'>) {
     if (this.transition || this.suspense || this.pending || this.check) return this.reject(c.reqId, c.cmd, 'busy');
-    if (this.allCards.length && !this.cardsInPlay.length) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
+    const refuse = (detail: string) => this.reject(c.reqId, c.cmd, 'cannotResume', detail);
+    const saved = c.recovery ? readRecoveryCards(c.recovery) : null;
+    if (c.recovery && (!saved || saved.code !== formatResumeToken({
+      ...c, shuffleAttempts: c.shuffleAttempts ?? 0, lastSongId: c.lastSongId ?? null, lineConfirmedFrom: c.lineConfirmedFrom ?? null,
+    }) || c.shuffleAttempts == null || this.unknownCards([...parseCardRanges(saved.shuffle), ...parseCardRanges(saved.current)]).length)) {
+      return refuse('Els cartrons de recuperació no corresponen a aquest codi o a aquesta edició.');
+    }
+    // A code cannot repopulate a deliberately cleared ledger on a running game.
+    const restoreCards = !this.roundInJournal && !this.liveCards && !this.cardsInPlay.length && saved?.current;
+    if (this.allCards.length && !this.cardsInPlay.length && !restoreCards) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
     const cardType = c.cardType ?? defaultCardType(c.kind);
     const side = c.side ?? DEFAULT_SIDE;
     const pool = this.roundPool(cardType, side);
     if (pool == null) return this.reject(c.reqId, c.cmd, 'cannotResume', `els cartrons «${cardType}» no tenen cara ${side}`);
-    const cards = validCards(this.allCards, this.cardsInPlay, cardType, side);
+    // A previous round on this laptop is relevant only for this exact draw. A fresh spare
+    // uses the companion ranges or, for a paper code, the manually entered list.
+    const sameDraw = this.roundInJournal && this.round.number === c.round && this.round.kind === c.kind &&
+      this.round.cardType === cardType && this.round.side === side && this.shuffleSeed === c.shuffleSeed;
+    const original = sameDraw ? this.cardsAtShuffle : undefined;
+    if (saved && original !== undefined && saved.shuffle !== original) return refuse('Els cartrons no coincideixen amb els de la barreja.');
+    const cardsAtShuffle = original ?? saved?.shuffle ?? this.cardsInPlayText;
+    const cards = validCards(this.allCards, parseCardRanges(cardsAtShuffle), cardType, side);
     const drawn = tieFreeShuffle({ pool: this.poolSongs(pool), cards, seed: c.shuffleSeed, maxAttempts: FLOW.shuffleMaxAttempts, rule: tieRule(c.kind) });
+    if (sameDraw && (drawn.attempts !== this.shuffleAttempts || drawn.queue.length !== this.queue.length ||
+        drawn.queue.some((id, i) => id !== this.queue[i]))) return refuse('La barreja no coincideix amb la de la partida desada.');
     const lineFrom = c.kind === 'desgraciat' ? null : c.lineConfirmedFrom ?? null;
-    const refuse = (detail: string) => this.reject(c.reqId, c.cmd, 'cannotResume', detail);
     if (c.shuffleAttempts != null && drawn.attempts !== c.shuffleAttempts) {
       return refuse('amb aquests cartrons venuts la barreja no surt igual: han de ser els mateixos que abans');
     }
@@ -1879,8 +1896,13 @@ export class Show {
       return refuse(`la cançó ${c.lastSongId} no és la ${c.position + 1}a d'aquesta barreja: reviseu el codi`);
     }
     if (lineFrom != null && lineFrom > c.position + 1) return refuse(`la línia no es pot haver confirmat a la cançó ${lineFrom + 1}: encara no ha sonat`);
+    // Commit neither list until the seed, draw number, position and counted song have checked out.
+    if (restoreCards) {
+      this.setCards(restoreCards);
+      this.saveCards();
+    }
     this.setSoundTest(null);
-    this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom });
+    this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom, cardsAtShuffle });
   }
 
   /**
@@ -1888,7 +1910,8 @@ export class Show {
    * Line confirmed from `lineFrom` (or not): `resumeAt` once its token checks out, and a test jump into play. Journaled as
    * `round.resumed`, which puts the Game in `play` from now; the projector hears of the scene too. Hold music until Next.
    */
-  resumeRound({ number, kind, cardType, side, pool, drawn, position, lineFrom, phaseSeed }: {
+  resumeRound({ number, kind, cardType, side, pool, drawn, position, lineFrom, phaseSeed, cardsAtShuffle }: {
+    cardsAtShuffle?: string;
     number: number; kind: RoundKind; cardType: string; side: number; pool: string; drawn: TieFreeShuffle; position: number; lineFrom: number | null; phaseSeed?: number;
   }) {
     this.resetLive();
@@ -1923,6 +1946,7 @@ export class Show {
     this.aimedSlotSec = null;
     this.updateNudge({ free: true });
     this.journal({
+      ...(cardsAtShuffle !== undefined ? { cardsAtShuffle } : {}),
       kind: 'round.resumed', round: number, roundKind: kind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), queue: [...this.queue], phaseSeed: this.phaseModel.seed,
       startedAtMs: this.round.startedAtMs, targetEndMs: this.round.targetEndMs, settings: this.journalSettings(),
       shuffleSeed: this.shuffleSeed, shuffleAttempts: this.shuffleAttempts, drumSeed: this.drumSeed, position, lineConfirmedFrom: lineFrom,
@@ -1964,7 +1988,13 @@ export class Show {
       lastSongId: this.position >= 0 ? this.queue[this.position] ?? null : null,
       lineConfirmedFrom: this.round.lineConfirmed ? this.phaseModel.start : null,
     };
-    return { ...point, text: formatResumeToken(point) };
+    const text = formatResumeToken(point);
+    const original = this.cardsAtShuffle;
+    return {
+      ...point, text,
+      ...(original !== undefined && (this.liveCards || original !== this.cardsInPlayText)
+        ? { recovery: recoveryWithCards(text, original, this.cardsInPlayText) } : {}),
+    };
   }
 
   /**
@@ -2089,6 +2119,8 @@ export class Show {
     this.rebuildPhase({ songsMove: 'none' });
     this.aimedSlotSec = null;
     this.restoreFlow(record);
+    // A crash between leaving the round and saving its deferred phones.
+    if (this.outOfPlay()) this.includeDeferred();
     // A restarted page: Auto's steer is worked out again as the forecast stands (it isn't journaled).
     this.updateNudge({ free: true });
     // The drum keeps the cards not yet played, with the last landing under the pointer.
@@ -2462,7 +2494,7 @@ export class Show {
     if ('settings' in body) this.settingsInJournal = true;
     if (body.kind === 'round.started' || body.kind === 'round.resumed') {
       this.roundInJournal = true;
-      this.cardsAtShuffle = body.kind === 'round.started' ? this.cardsInPlayText : undefined;
+      this.cardsAtShuffle = body.kind === 'round.started' ? this.cardsInPlayText : body.cardsAtShuffle;
     }
     this.out.push({ type: 'journal', entry });
     this.emit({ type: 'journal.entry', entry });
@@ -2488,17 +2520,35 @@ export class Show {
     const printed = new Set(this.allCards.map((card) => card.id));
     const cards = [...new Set(message.cards)].filter((id) => !seen.has(id) && printed.has(id));
     if (!cards.length) return [];
-    const next = includeFollowed(live, this.cardsInPlayText, cards);
+    // D180: changing the standing field can reinterpret a past landing that spared everyone.
+    // Keep the entire field fixed from the Shuffle, except for explicit presenter corrections.
+    const deferred = this.round.kind === 'desgraciat' && !this.outOfPlay();
+    const next = includeFollowed(live, this.cardsInPlayText, cards, deferred);
     if (next.cardsInPlay.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
       return [{ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' }];
     }
     const joined = next.cardsInPlay !== this.cardsInPlayText;
     this.liveCards = next.liveCards;
     if (joined) this.setCards(next.cardsInPlay);
-    this.journal({ kind: 'cards.followed', cards });
+    this.journal({ kind: 'cards.followed', cards, ...(deferred ? { deferred: true as const } : {}) });
     if (joined) this.cardsChanged();
     this.emitState();
     return this.flush();
+  }
+
+  /** The Desgraciat has ended. Catch up with earlier observations, including a phone
+   * that disconnected or detection that was subsequently paused. Exclusions still win. */
+  private includeDeferred() {
+    const live = this.liveCards;
+    if (!live || this.round.kind !== 'desgraciat') return;
+    const next = includeFollowed(live, this.cardsInPlayText, live.seen);
+    if (next.cardsInPlay === this.cardsInPlayText) return;
+    if (next.cardsInPlay.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
+      this.out.push({ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' });
+      return;
+    }
+    this.setCards(next.cardsInPlay);
+    this.saveCards();
   }
 
   /**
@@ -2544,6 +2594,7 @@ export class Show {
     this.cardsLastRemove = { reqId, removed: formatCardRanges(removed), notIn: formatCardRanges(ids.filter((id) => !have.has(id))) };
     if (this.liveCards) {
       const exclude = this.liveCards.enabled ? ids : removed;
+      if (exclude.length) this.cardsLastRemove.excluded = formatCardRanges(exclude);
       const before = this.liveCards.excluded;
       this.excludeCards([...before, ...exclude]);
       if (!removed.length && before.length === this.liveCards.excluded.length) return;
@@ -3758,6 +3809,7 @@ export class Show {
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = sinceMs ?? atMs;
     this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}), ...(scene === 'roundStart' && this.intro?.welcome ? { welcome: true as const } : {}) }, atMs);
+    if (scene === 'interval' || scene === 'roundStart' || scene === 'after') this.includeDeferred();
     // The night's steer follows the scene (out of play it moves freely; in play only at landings).
     if (this.nightTargetMs() != null) this.updateNudge();
     this.emit({ type: 'scene.changed', scene, previous, atMs });
