@@ -198,7 +198,26 @@
 
     @media (orientation: landscape) and (min-width: 48rem) {
       .claim-pad__actions:has(.claim-issues:not(:empty)) {
-        grid-template-rows: auto minmax(6rem, 1.25fr) auto minmax(6rem, 1.35fr);
+        grid-template-rows: auto minmax(9rem, 1.25fr) auto minmax(6rem, 1.35fr);
+      }
+
+      /* Keep the last keypad row accessible when several candidates wrap on a short tablet. */
+      .claim-pad__entry {
+        overflow-y: auto;
+      }
+
+      @media (max-height: 46rem) {
+        .claim-pad__entry {
+          gap: var(--space-1);
+        }
+
+        .claim-pad__entry :global(.numpad__key) {
+          --key-height: 48px;
+        }
+
+        .claim-pad__actions:has(.claim-issues:not(:empty)) .claim-pad__cancel {
+          --button-min-height: 4rem;
+        }
       }
     }
   }

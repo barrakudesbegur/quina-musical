@@ -859,7 +859,7 @@ export const S = {
     excluded: (rows: string) => `No compta per a línia · ${rows}`,
     blocked: 'Encara no té cap altra línia.',
     correct: 'Corregeix',
-    clear: 'Esborra el registre',
+    clear: 'Esborra el lliurament',
     cancel: 'Cancel·la',
     ask: (id: number) => `El #${id} ja tenia línia en rebre’l?`,
     verify: (id: number) => `Verifica amb qui el va lliurar quina va ser l’última fila completada abans de rebre el #${id}.`,

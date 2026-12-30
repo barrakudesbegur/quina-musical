@@ -40,7 +40,7 @@
       </div>
       {#if !claim}
         {#if correcting === book.revision}
-          <Button size="xs" color="red" variant="soft" label={words.clear} disabled={!enabled} onclick={() => send('clear')} />
+          <Button size="xs" color="red" variant="soft" label="Esborra" aria-label={words.clear} disabled={!enabled} onclick={() => send('clear')} />
           <Button size="xs" variant="plain" label={words.cancel} onclick={() => (correcting = null)} />
         {:else}
           <Button size="xs" variant="plain" label={words.correct} disabled={!enabled} onclick={() => (correcting = book?.revision ?? null)} />
