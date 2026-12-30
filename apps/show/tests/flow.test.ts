@@ -271,6 +271,27 @@ test('celebration can use the last song spoken even when another landing complet
   assert.equal(h.show.preferredMusic('bingo'), 'victory');
 });
 
+test('a late follow cannot reopen a settled paper win or replay the landing', () => {
+  const h = flow();
+  h.show.setPlan(planOf(2));
+  h.send('setCardsInPlay', { ranges: '' });
+  h.send('setLiveCards', { targetGame: h.show.gameId, on: true });
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  h.checkAll();
+  const winners = structuredClone(h.show.winners);
+  assert.equal(winners[0]?.cardId, card.id, 'a valid paper Line needs no phone');
+  const scene = h.show.scene;
+  const effects = h.show.followCards({
+    v: 1, type: 'cloud.followed', gameId: h.show.gameId, edition: '26', since: h.show.liveCards!.since, cards: [card.id],
+  });
+  assert.deepEqual(journalOf(effects).map((e) => e.kind), ['cards.followed']);
+  assert.deepEqual(h.show.winners, winners);
+  assert.equal(h.show.scene, scene);
+  assert.equal(h.show.position, 3);
+  assert.equal(h.show.round.lineConfirmed, true);
+});
+
 // ---------------------------------------------------------------------------------------- the whole flow
 test('a whole round: Line claimed, revealed press by press, cued and celebrated; back to play; Bingo; Interval; the next round', () => {
   const h = flow();

@@ -121,7 +121,7 @@ export const CONSOLE_COMMANDS = [
   'roundIntro', 'claim', 'checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd', 'winnerInfo', 'winnerAdd', 'winnerArchive',
   'celebrationMusic', 'interval', 'endGame', 'pause',
   'intervalSkip', 'resumeAt', 'revealPrizes', 'setVolume', 'throw', 'storm', 'finale', 'finaleCue', 'getUpcoming',
-  'intervalSet', 'intervalEnd', 'setAutoSound', 'soundTest', 'addCardsInPlay', 'removeCardsInPlay', 'twoLevelHold', 'padOpen', 'padPress', 'toggleClaimPad', 'testReset', 'testJump', 'testPreview',
+  'intervalSet', 'intervalEnd', 'setAutoSound', 'soundTest', 'setLiveCards', 'addCardsInPlay', 'removeCardsInPlay', 'twoLevelHold', 'padOpen', 'padPress', 'toggleClaimPad', 'testReset', 'testJump', 'testPreview',
   'setAnnounce', 'intervalBack',
 ] as const satisfies readonly CommandName[];
 export type ConsoleCommand = (typeof CONSOLE_COMMANDS)[number];

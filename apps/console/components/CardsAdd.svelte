@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import Switch from '../../../packages/ui/components/Switch.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
   import {
@@ -16,7 +17,7 @@
   import Reminder from './Reminder.svelte';
   import type { Reminder as ReminderState } from '../attention.svelte.ts';
   import Chip from '../../../packages/ui/components/Chip.svelte';
-  import { parseCardRanges, formatCardRanges } from '@quina/protocol';
+  import { parseCardRanges, formatCardRanges, type LiveCards } from '@quina/protocol';
   interface Props {
     issue?: ReminderState;
     special?: (id: number) => boolean;
@@ -24,6 +25,10 @@
     saved?: boolean;
     /** The engine's `cards.inPlay` ("1-210, 400-440") and its count. */
     inPlay: string;
+    live?: LiveCards;
+    onlive?: (on: boolean) => void;
+    liveDisabled?: boolean;
+    liveOffline?: boolean;
     count: number;
     rules: CardsAddRules;
     /** «Afegeix» can't be sent now (`addCardsInPlay`). */
@@ -46,6 +51,10 @@
     code,
     saved,
     inPlay,
+    live,
+    onlive,
+    liveDisabled,
+    liveOffline,
     count,
     rules,
     disabled = false,
@@ -69,9 +78,15 @@
   /** The answer the field was typed in again after (it no longer shows). */
   let dismissed = $state.raw<CardsAddOutcome | null>(null);
 
+  // Keep the ends of each interval together when a long mixed list wraps.
+  const numbers = (ids: number[]) => formatCardRanges(ids).replaceAll('-', '‑') || '—';
   const shown = $derived(outcome !== dismissed ? outcome : null);
   const toAdd = $derived(cardsToAdd(inPlay, value, rules));
-  const toRemove = $derived(cardsToRemove(inPlay, value, rules));
+  const toRemove = $derived(cardsToRemove(inPlay, value, rules, live?.enabled ? live.excluded : undefined));
+  const manual = $derived.by(() => {
+    const seen = new Set(live?.seen);
+    return parseCardRanges(inPlay).filter((id) => !seen.has(id));
+  });
   /** The red line: the engine's refusal, else, once the typing is over, the pressed button's problem (or, the field
    *  left, one both buttons share). */
   const typedProblem = $derived.by(() => {
@@ -86,7 +101,9 @@
     shown?.kind === 'added'
       ? S.cardsAdd.done({ count: shown.addedCount, ranges: shown.added }, { count: shown.alreadyCount, ranges: shown.alreadyIn }, count)
       : shown?.kind === 'removed'
-        ? S.cardsAdd.removed({ count: shown.removedCount, ranges: shown.removed }, { count: shown.notInCount, ranges: shown.notIn }, count)
+        ? live?.enabled
+          ? 'Exclusió aplicada. Per desfer-la, fes servir «Afegeix».'
+          : S.cardsAdd.removed({ count: shown.removedCount, ranges: shown.removed }, { count: shown.notInCount, ranges: shown.notIn }, count)
         : null,
   );
 
@@ -147,7 +164,7 @@
 
 <form class="block ledger" id="sold" data-anchor tabindex="-1" onsubmit={submit} data-testid="cards-add">
   <div class="hrow">
-    <SectionTitle icon="ticket">Cartrons venuts</SectionTitle>{#key count}<Chip
+    <SectionTitle icon="ticket">{live ? 'Cartrons' : 'Cartrons venuts'}</SectionTitle>{#key count}<Chip
         class="qty"
         size="s"
         color="gold"
@@ -155,9 +172,23 @@
       />{/key}
   </div>
   {#if issue}<Reminder {issue} />{/if}
-  <div class="ranges">
-    {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
-  </div>
+  {#if onlive}
+    <Switch size="s" label="Detecció automàtica" checked={live?.enabled ?? false} disabled={liveDisabled} onchange={onlive}
+      note={live?.enabled && liveOffline ? 'Sense connexió al núvol. Pots afegir cartrons a mà.' :
+        live && !live.enabled ? 'En pausa. Es conserven els cartrons en joc.' :
+        'Afegeix els cartrons que la gent segueix al mòbil. No confirma cap venda.'}
+    />
+  {/if}
+  {#if live}
+    <div class="ranges">
+      <span>Normals <b>{list[0].length}</b></span>
+      <span>Especials <b>{list[1].length}</b></span>
+    </div>
+  {:else}
+    <div class="ranges">
+      {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
+    </div>
+  {/if}
   <div class="hrow">
     <TextField
       class="short-field quiet-label"
@@ -191,7 +222,7 @@
       disabled={removeDisabled || !toRemove.ranges}
       data-testid="cards-remove"
       onclick={() => press('remove')}
-      label={'Treu' + (toRemove.ranges ? ' ' + toRemove.removed.length : '')}
+      label={(live?.enabled ? 'Exclou' : 'Treu') + (toRemove.ranges ? ' ' + toRemove.removed.length : '')}
     />
   </div>
   <div id={uid + '-hint'} class="cards-hint" aria-live="polite">
@@ -200,9 +231,23 @@
     {:else if !toAdd.empty && !typingError(toAdd.error)}
       {#if toAdd.ranges}Nous <b>{toAdd.addedRanges}</b>
       {/if}
-      {#if toRemove.ranges}En joc <b>{toRemove.removedRanges}</b>{/if}
+      {#if toRemove.ranges}{live?.enabled ? 'Per excloure' : 'En joc'} <b>{toRemove.removedRanges}</b>{/if}
     {/if}
   </div>
+  {#if live}
+    <details class="live-cards">
+      <summary>{live.seen.length} al mòbil · {manual.length} només a mà · {live.excluded.length === 1 ? '1 exclòs' : live.excluded.length + ' exclosos'}</summary>
+      <div class="ranges">
+        <span>Només a mà <b>{numbers(manual)}</b></span>
+        <span>Exclosos <b>{numbers(live.excluded)}</b></span>
+        {#each list as group, i}
+          <span>{i ? 'Especials' : 'Normals'} en joc <b>{numbers(group)}</b></span>
+        {/each}
+        <span>Vistos al mòbil <b>{numbers(live.seen)}</b></span>
+      </div>
+      {#if live.excluded.length}<p>Els exclosos només tornen a entrar amb «Afegeix».</p>{/if}
+    </details>
+  {/if}
   {#if code}
     <div id="code" tabindex="-1" class="hrow code">
       <span>{saved ? 'Últim codi desat' : 'Codi de recuperació'}</span>

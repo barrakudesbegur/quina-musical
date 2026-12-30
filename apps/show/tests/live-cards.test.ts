@@ -42,7 +42,7 @@ test('live cards are opt-in, private and bound to this Game, edition and activat
   assert.deepEqual(h.show.cardsInPlay, [1, 3, 10], 'no missing numbers guessed and no unprinted numbers');
   assert.equal(h.show.snapshot().cards.validCount, 2, 'only normal cards count for the next normal round');
   assert.deepEqual(observe(h, [1, 3, 10, 9999]), []);
-  assert.doesNotMatch(JSON.stringify(projectorMessage(h.show.snapshot())), /liveCards|liveGame|excluded/);
+  assert.doesNotMatch(JSON.stringify(projectorMessage({ v: 1, ...h.show.snapshot() })), /liveCards|liveGame|excluded/);
   const since = h.show.liveCards!.since;
   toggle(h, false);
   assert.deepEqual(observe(h, [4]), []);
@@ -93,7 +93,7 @@ test('late additions refresh future wins without drawing again, awarding a card 
   assert.deepEqual(h.show.queue, queue);
   assert.deepEqual(h.show.record().round, draw);
   assert.deepEqual(replayJournal(entries(h)).round, draw);
-  assert.deepEqual(h.show.claims, []);
+  assert.equal(h.show.claims.length, 0);
   h.send('claim', { cardId: 2, kind: 'line' });
   assert.equal(h.show.claims[0]?.cardId, 2, 'an unseen printed number can be checked');
   assert.deepEqual(h.show.claims[0]?.warnings, ['notSold']);

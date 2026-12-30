@@ -113,7 +113,7 @@ export function cardsToAdd(inPlay: string, typed: string, rules: CardsAddRules):
 }
 
 /** What taking `typed` out of `inPlay` (the state's `cards.inPlay`) would do («Treu»). Never throws. */
-export function cardsToRemove(inPlay: string, typed: string, rules: CardsAddRules): CardsRemove {
+export function cardsToRemove(inPlay: string, typed: string, rules: CardsAddRules, excluded?: readonly number[]): CardsRemove {
   const none = { removed: [], removedRanges: '', notIn: 0, ranges: null };
   const read = typedCards(typed, rules);
   if (!read) return { empty: true, error: null, ...none };
@@ -122,7 +122,8 @@ export function cardsToRemove(inPlay: string, typed: string, rules: CardsAddRule
   // A list this console can't read (never the engine's own): it can't tell which are in, so the engine decides.
   const current = readableOrNull(inPlay) ?? ids;
   const have = new Set(current);
-  const removed = ids.filter((id) => have.has(id));
+  // With detection on, the same control can exclude a number before a phone opens it.
+  const removed = ids.filter((id) => excluded ? !excluded.includes(id) : have.has(id));
   const notIn = ids.length - removed.length;
   const removedRanges = formatCardRanges(removed);
   if (!removed.length) return { empty: false, error: { kind: 'notIn', ranges: formatCardRanges(ids), count: ids.length }, removed, removedRanges, notIn, ranges: null };

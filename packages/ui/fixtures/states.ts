@@ -687,6 +687,17 @@ const CARD_204 = { claimId: 'cl-6', cardId: 204, kind: 'line' } as const;
 
 /** Every demo fixture by name. */
 export const FIXTURES: Record<string, (now: number) => DemoScript> = {
+  liveCards: (now) => {
+    const state = FIXTURES.interval(now).state;
+    return { state: { ...state, cards: {
+      ...state.cards, liveGame: 'demo', inPlay: '1-4, 8, 12, 501-503', inPlayCount: 9, validCount: 6,
+      liveCards: { enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 501, 502, 503], excluded: [5] },
+    } } };
+  },
+  liveCardsEmpty: (now) => {
+    const state = FIXTURES.before(now).state;
+    return { state: { ...state, cards: { ...state.cards, liveGame: 'demo', inPlay: '', inPlayCount: 0, validCount: 0 } } };
+  },
   before: (now) => {
     const s = baseState(now);
     return {
