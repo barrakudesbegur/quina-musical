@@ -108,6 +108,7 @@ export const COMMANDS = Object.freeze({
     checkTalkAuto: { type: 'boolean', optional: true },
     lineMusic: { type: 'string', oneOf: CELEBRATION_CHOICES, optional: true },
     bingoMusic: { type: 'string', oneOf: CELEBRATION_CHOICES, optional: true },
+    fxAlternate: { type: 'boolean', optional: true },
     fxUp: { type: 'string', oneOf: SFX_NAMES, optional: true },
     fxRight: { type: 'string', oneOf: SFX_NAMES, optional: true },
     fxDown: { type: 'string', oneOf: SFX_NAMES, optional: true },

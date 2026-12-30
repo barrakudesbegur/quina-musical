@@ -19,6 +19,7 @@
 //   Següent; it refuses Next only in Suspens, D133).
 //   Claims are typed on the tablet; A sends the claim pad's «Comprovar» only as its default action.
 import type { CommandFields, SoundName } from '@quina/protocol';
+import { EffectBursts } from './dpad.ts';
 import { holdPress, type HoldMode } from '../logic/hold-modes.ts';
 import { magnitude, type Accel, type WiiButton } from './report.ts';
 import { ShakeDetector, type ShakeConfig } from './shake.ts';
@@ -59,6 +60,7 @@ export interface WiiMappingConfig {
 /** What the mapping needs to know about the show to toggle things. */
 export interface WiiContext {
   dpad?: WiiMappingConfig['dpad'];
+  fxAlternate?: boolean;
   /** The mode Parlem's and Aguanta's buttons show pressed (in a Check, its own Parlem: logic/check.ts talkMode). */
   holdMode: HoldMode | null;
   autoAdvance: boolean;
@@ -116,6 +118,7 @@ const NO_SUSPENSE: RemoteSuspense = { phase: 'none' };
 export class WiiMapper {
   private readonly cfg: WiiMappingConfig;
   private readonly shake: ShakeDetector;
+  readonly effects = new EffectBursts();
   private bHeld = false;
   /** What pressing B started: Aguanta (`hold`), a Suspens (manual advance), or a Suspens from A's Spin (`spin`). */
   private bStarted: 'stay' | 'suspense' | 'spin' | null = null;
@@ -190,7 +193,7 @@ export class WiiMapper {
       case 'home':
         return ctx.canToggleClaimPad ? out({ cmd: 'toggleClaimPad' }) : [];
       default:
-        return out({ cmd: 'sfx', args: { name: (ctx.dpad ?? this.cfg.dpad)[button] } });
+        return out({ cmd: 'sfx', args: { name: this.effects.press(button, tMs, ctx.dpad ?? this.cfg.dpad, ctx.fxAlternate) } });
     }
   }
 
@@ -251,6 +254,7 @@ export class WiiMapper {
    * beats, and becomes final at the last one; one that ended by itself stops the remote's gentle vibration.
    */
   tick(tMs: number, ctx: WiiContext): WiiOutput[] {
+    if (!ctx.fxAlternate) this.effects.reset();
     const outs: WiiOutput[] = [...this.suspenseTick(tMs, ctx)];
     if (this.talkSince !== null && !this.talkFired && tMs - this.talkSince >= this.cfg.pauseHoldMs) {
       this.talkFired = true;
@@ -320,6 +324,7 @@ export class WiiMapper {
 
   /** The remote went away: forget held buttons (the caller releases a hold it started if it wants). */
   reset(): void {
+    this.effects.reset();
     this.bHeld = false;
     this.bStarted = null;
     this.suspense = NO_SUSPENSE;

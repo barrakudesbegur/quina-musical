@@ -424,6 +424,17 @@
       'Sacseja tres vegades amb B premut.',
       !wii.canSetShake,
     )}
+    {@render toggle(
+      'Alterna els sons',
+      snap?.game.fxAlternate === true,
+      (fxAlternate) => model.act('setGame', { fxAlternate }),
+      'Cada fletxa alterna dos sons. Els sons personalitzats es mantenen fixos.',
+      !model.can('setGame'),
+      'alternate-effects',
+    )}
+    {#if snap?.game.fxAlternate}
+      <p>Si tornes a prémer la mateixa fletxa abans d’un segon, es repeteix el so. Els sons personalitzats són fixos.</p>
+    {/if}
     <FxPicker />
     <div class="guides">
       <button type="button" class="helpkey keyslink" aria-haspopup="dialog" onclick={() => (reference = 'keys')}>

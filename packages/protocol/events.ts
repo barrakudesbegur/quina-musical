@@ -137,6 +137,8 @@ export interface GameSettings {
   checkTalkAuto?: boolean;
   lineMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
   bingoMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
+  /** Alternate the Wii's default effects between bursts. Off unless explicitly enabled for this Game. */
+  fxAlternate?: boolean;
   fxUp?: SfxName;
   fxRight?: SfxName;
   fxDown?: SfxName;

@@ -3288,6 +3288,33 @@
     width: 26px;
     height: 26px;
   }
+  .console .fxrow[data-alternating] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .console .fxrow[data-alternating] .fxkey .fx-face {
+    justify-content: start;
+    gap: 5px;
+    padding: 7px;
+  }
+  .console .fxrow .fx-names {
+    display: grid;
+    gap: 3px;
+    text-align: start;
+    font-size: 12px;
+    line-height: 1.15;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .console .fxrow .fx-names > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .console .fxrow[data-alternating] .fxkey .fx-names .sound-icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
   .console .fxrow .fxkey:hover {
     background: color-mix(in srgb, var(--color-chip) 88%, var(--sub));
   }

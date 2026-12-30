@@ -1,7 +1,7 @@
 <script lang="ts">
   import { guardPickerDismissal } from '../../../packages/ui/components/picker-dismiss.ts';
   import { SFX_NAMES, type SfxName } from '@quina/protocol';
-  import { DPAD, FX_FIELD, dpadSounds } from '../wii/dpad.ts';
+  import { alternateFor, DPAD, FX_FIELD, dpadSounds } from '../wii/dpad.ts';
   import { soundText } from '../strings.ts';
   import WiiKey from '../../../packages/ui/components/WiiKey.svelte';
   import SoundPad from '../../../packages/ui/components/SoundPad.svelte';
@@ -12,6 +12,8 @@
   const sounds = getConsoleSounds();
   type Direction = (typeof DPAD)[number];
   const dpad = $derived(dpadSounds(model.show.state?.game));
+  const alternating = $derived(model.show.state?.game.fxAlternate === true);
+  const columns = $derived(alternating ? 2 : 4);
   // Vite fingerprints local preview clips for both the offline show and the cloud console.
   const clips = import.meta.glob<string>('../../../data/media/fx/*.mp3', { eager: true, query: '?url', import: 'default' });
 
@@ -142,9 +144,10 @@
   {#if other === active}<span class="current-pad"></span>{/if}
   {#if other}<span class="pad-corner"><WiiKey spec={{ keys: [other], size: 'sm' }} /></span>{/if}
 {/snippet}
-<div class="fxrow" bind:this={row} role="group" aria-label="Assigna els efectes de la creu" style:--fx-row={'--group-' + uid}>
+<div class="fxrow" data-alternating={alternating || undefined} bind:this={row} role="group" aria-label="Assigna els efectes de la creu" style:--fx-row={'--group-' + uid}>
   {#each DPAD as dir, i}
-    {@const label = names[i] + ' · ' + soundText(dpad[dir])}
+    {@const other = alternateFor(dir, dpad, alternating)}
+    {@const label = names[i] + ' · ' + soundText(dpad[dir]) + (other ? ' / ' + soundText(other) : '')}
     <button
       type="button"
       class="fxkey"
@@ -158,7 +161,17 @@
       popovertargetaction="show"
       onclick={(e) => choose(e, dir)}
     >
-      <span class="fx-face"><WiiKey spec={{ keys: [dir], size: 'sm' }} /><SoundIcon name={dpad[dir]} /></span>
+      <span class="fx-face">
+        <WiiKey spec={{ keys: [dir], size: 'sm' }} />
+        {#if alternating}
+          <span class="fx-names">
+            <span><SoundIcon name={dpad[dir]} />{soundText(dpad[dir])}</span>
+            {#if other}<span><SoundIcon name={other} />{soundText(other)}</span>{/if}
+          </span>
+        {:else}
+          <SoundIcon name={dpad[dir]} />
+        {/if}
+      </span>
       <span class="assignment-line" aria-hidden="true"></span>
     </button>
   {/each}
@@ -167,7 +180,7 @@
     bind:this={popup}
     data-anim="picker"
     style:--fx-row={'--group-' + uid}
-    style:--key-pos={(DPAD.indexOf(active) + 0.5) / 4}
+    style:--key-pos={(DPAD.indexOf(active) % columns + 0.5) / columns}
     id={uid}
     popover="auto"
     {@attach guardPickerDismissal}

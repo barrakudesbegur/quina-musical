@@ -81,6 +81,7 @@ const settings: FieldCheck = (value) => {
     autoSounds: optional(autoSounds),
     volumes: optional(volumes),
     remoteShake: optional(boolean),
+    fxAlternate: optional(boolean),
     announceWins: optional(boolean),
     phoneMotion: optional(oneOf(...PHONE_MOTION_MODES)),
     // D366: absent from older journals (default on).

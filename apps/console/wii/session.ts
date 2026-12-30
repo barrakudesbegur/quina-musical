@@ -37,6 +37,7 @@ export function wiiContext(state: ShowState | null, settings: { shake: boolean; 
   return {
     holdMode: talkMode(state),
     dpad: dpadSounds(state?.game),
+    fxAlternate: state?.game.fxAlternate,
     autoAdvance: state?.game.autoAdvance ?? true,
     canToggleClaimPad: canSend('toggleClaimPad', input) && state?.round.kind !== 'desgraciat' && state?.padOpen?.pad !== 'finale' && !state?.suspense,
     paused,
@@ -310,6 +311,11 @@ export class WiiSession {
   /** Whether something was sent. */
   private send(c: WiiCommand): boolean {
     const reqId = this.dispatch(c);
+    // A disconnected host did not play the effect. Do not buzz or carry a phantom burst into reconnection.
+    if (c.cmd === 'sfx' && !reqId) {
+      this.mapper.effects.reset();
+      return false;
+    }
     if (reqId) {
       this.sentBy.set(reqId, { command: c, key: this.applying ?? WiiMapper.tickKey(c) });
       // Only the latest few can still be answered.

@@ -442,3 +442,33 @@ test('activity: battery rows only when its level changes; the drop and the recon
   await until('connected', () => p.remote.session.status === 'connected');
   assert.deepEqual(p.kind('remote.permission').map((r) => r.refused), [true, false], 'once each way, though it retries every few ms');
 });
+
+test('D-pad alternation uses one command per edge, keeps rapid taps together and forgets a dropped remote', async () => {
+  const t = await setup();
+  const game = { ...FIXTURES.play!(Date.now()).state.game, fxAlternate: true };
+  t.relay.state('play', { game });
+  const tap = async (direction: 'up' | 'down') => {
+    await t.press(buttonsReport([direction]));
+    await t.press(buttonsReport([direction]));
+    await t.press(RECORDED.rest);
+  };
+  await tap('up');
+  await tap('up');
+  await tap('down');
+  await tap('up');
+  await tap('up');
+  assert.deepEqual(t.relay.cmds(), ['tada', 'tada', 'sad-trombone', 'anime-wow', 'anime-wow'].map((name) => ({ cmd: 'sfx', name })));
+  t.hid.drop();
+  await until('remote lost', () => t.remote.session.status === 'lost');
+  t.hid.connect();
+  await until('remote returns', () => t.remote.session.status === 'connected');
+  await tap('up');
+  assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'sfx', name: 'tada' });
+  t.relay.state('play', { game: { ...game, fxUp: 'horn' } });
+  await tap('up');
+  assert.deepEqual(t.relay.cmds().at(-1), { cmd: 'sfx', name: 'horn' });
+  t.remote.use(null);
+  const n = t.relay.cmds().length;
+  await tap('down');
+  assert.equal(t.relay.cmds().length, n);
+});

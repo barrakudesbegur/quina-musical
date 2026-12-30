@@ -712,6 +712,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   },
   /** Before, with the plan's start time 25 minutes away (fixtures/plan.ts › demoPlan): the countdown and the clock. */
   beforeStart: (now) => FIXTURES.before(now),
+  wiiEffects: (now) => {
+    const s = FIXTURES.interval(now).state;
+    return { state: { ...s, game: { ...s.game, fxAlternate: true } } };
+  },
   /** At the doors, «Llançament» playing (D138), 42 s in, with no music under it: «Ara sona» names it. */
   beforeThrow: (now) => {
     const s = FIXTURES.before(now).state as FullState;
