@@ -84,17 +84,11 @@
   let stickyTop = $state(0);
   /** The scroll box's top padding (the garland's room). */
   let boxPad = $state(0);
-  /** Safari before 26 has no scroll-driven animations: there `drum-collapse` switches at once as the drum reaches the
-   *  top, from this flag (home.css), as reduced motion does elsewhere. */
-  const scrollTimelines = typeof CSS !== 'undefined' && CSS.supports('animation-timeline: scroll()');
-  let stuck = $state(false);
   let fadeRange = 1;
   let backing = $state(0);
-  // One backing throughout the gesture. A new scroll timeline can paint its first (transparent)
-  // frame before it sees the destination scroll. Seed the destination in the same flush as the tab.
+  // Seed the backing and the drum's compact look together, before the destination scroll timeline starts.
   function syncBacking(scroll: number): void {
     backing = stripBacking(scroll, stickAt, fadeRange);
-    if (!scrollTimelines) stuck = scroll > stickAt;
   }
   /** The Check's ribbon under the drum (`check`): the room it takes under the drum's box (its height and margins). */
   let checkEl: HTMLElement | undefined = $state();
@@ -389,6 +383,7 @@
   let incoming: HTMLElement | undefined;
   let settle = 0;
   let trackSlide: Animation | null = null;
+  let slideTarget = $state<AraView | null>(null);
   let incomingSlide: Animation | null = null;
   let moveRaf = 0;
   let pendingPos = 0;
@@ -476,6 +471,7 @@
     trackSlide?.cancel();
     incomingSlide?.cancel();
     trackSlide = incomingSlide = null;
+    slideTarget = null;
   }
 
   /** The compositor carries the long lists during the settle. Only the small shared controls follow its clock
@@ -484,6 +480,7 @@
     if (!plan || !track) return;
     stopSlide();
     show(fromPos);
+    slideTarget = to;
     const toPos = viewPos(to);
     const first = swipeFrame(plan, fromPos);
     const last = swipeFrame(plan, toPos);
@@ -610,9 +607,10 @@
 
   /** The switch (a tap, ← →) or the app itself: go to `to`. */
   function go(to: AraView): void {
-    if (to === shown || drag?.axis === 'x') return;
+    if (to === (slideTarget ?? shown) || drag?.axis === 'x') return;
+    // A second tap can reverse a running slide. Keep both scroll positions and the current frame.
+    if (trackSlide && frame) return slide(frame.pos, to, SWIPE.tapMs, false);
     if (reduced) return crossfade(to);
-    if (trackSlide) return;
     if (!drum && !app.paused && track && box().scrollTop === 0 && saved[to] === 0) return glidingTap(to);
     plan = makePlan();
     if (!plan) return void commit(to, false);
@@ -731,7 +729,7 @@
   data-shared={shared || undefined}
   data-swiping={following || glide ? 'true' : undefined}
   data-swipe-fade={following && plan?.fade ? true : undefined}
-  data-stuck={(!scrollTimelines && stuck) || undefined}
+  data-stuck={backing > 0 || undefined}
   data-anim="home-swipe"
   onanimationstart={bobWatch.onanimationstart}
   style:--ara-stick="{stickAt}px"
@@ -777,7 +775,7 @@
       style:--ara-fade={frame?.switchFade != null ? `${frame.switchFade}px` : undefined}
       style:translate={frame && !frame.groupY && frame.switchY ? `0 ${frame.switchY}px` : undefined}
     >
-      <ViewSwitch value={shown} progress={drum || frame ? pos : null} onselect={go} />
+      <ViewSwitch value={slideTarget ?? shown} progress={drum || frame ? pos : null} onselect={go} />
     </div>
     <div class="ara__track" bind:this={track}>
       {#each ARA_VIEWS as view (view)}
@@ -794,6 +792,7 @@
           data-active={active || undefined}
           data-fade={fade != null || undefined}
           style:--ara-fade={fade != null ? `${fade}px` : undefined}
+          style:--ara-history-offset={view === 'historial' && plan?.to === view ? `${plan.comingY}px` : undefined}
           inert={!active}
           data-beat={swinging ? '' : undefined}
           data-dancing={view === 'cartrons' && dancer.on ? '' : undefined}

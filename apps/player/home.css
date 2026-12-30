@@ -188,8 +188,10 @@
   }
 }
 
-/* Cartrons always shows the strip. */
-.ara[data-drum][data-view='cartrons'] > .ara__top {
+/* Cartrons always shows the strip. A scrolled Historial inherits it too until the child scroll timeline
+   samples the restored scroll. During a swipe the inline collapse on this same box takes precedence. */
+.ara[data-drum][data-view='cartrons'] > .ara__top,
+.ara[data-drum][data-stuck] > .ara__top {
   --reel-collapse: 1;
 }
 
@@ -221,12 +223,6 @@
     :where(.player[data-motion='full']) .ara[data-drum][data-view='historial']:not([data-swiping]) > .ara__top > :is(.now, .check-strip) {
       animation-timing-function: linear;
     }
-  }
-}
-
-@supports not (animation-timeline: scroll()) {
-  .ara[data-drum][data-view='historial'][data-stuck]:not([data-swiping]) > .ara__top > :is(.now, .check-strip) {
-    --reel-collapse: 1;
   }
 }
 
@@ -385,12 +381,12 @@ html:active-view-transition-type(home-crossfade)::view-transition-new(root) {
 
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    /* The bottom-edge fade follows vertical scrolling only. During a horizontal drag and its settle
-       the list moves as a single layer, without updating a view timeline for every song. */
-    :where(.player[data-motion='full']) :where(.ara:not([data-swiping]) .ara__view[data-active]) .song-list[data-anim='history-edge'] > .song-list__item {
+    /* Keep the same edge treatment as Historial slides. The timeline sees layout, not the track's
+       translate, so shift its range once by the incoming list's saved vertical offset. */
+    :where(.player[data-motion='full']) :where(.ara[data-swiping], .ara[data-view='historial']) .song-list[data-anim='history-edge'] > .song-list__item {
       animation: history-edge linear both;
       animation-timeline: view();
-      animation-range: cover 0% cover 7.5rem;
+      animation-range: cover var(--ara-history-offset, 0px) cover calc(var(--ara-history-offset, 0px) + 7.5rem);
     }
   }
 }

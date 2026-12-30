@@ -199,6 +199,69 @@ test('a tap back to scrolled cards keeps the strip covered through the last anim
   await page.close();
 });
 
+test('a scrolled Historial keeps its compact drum and bottom row through both ends of a slide', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await page.goto(relay.url + '/player/?demo=play&view=historial&cards=1');
+  await expect(page.locator('.drum__window')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('.player__scroll').evaluate(el => { el.scrollTop = 600; });
+  await expect.poll(() => scrollOf(page)).toBe(600);
+  await expect.poll(() => page.locator('.drum__window').evaluate(el => Math.round(el.getBoundingClientRect().height))).toBe(68);
+  const frames = await page.evaluate(async () => {
+    const home = document.querySelector('.ara')!;
+    const drum = home.querySelector('.drum__window')!;
+    const row = Array.from(home.querySelectorAll('.song-list__item')).find(el => {
+      const gap = innerHeight - el.getBoundingClientRect().top;
+      return gap > 0 && gap < 100;
+    })!;
+    const sample = () => ({
+      height: Math.round(drum.getBoundingClientRect().height),
+      width: row.getBoundingClientRect().width,
+      opacity: Number(getComputedStyle(row).opacity),
+    });
+    const samples = [sample()];
+    for (const to of ['cartrons', 'historial']) {
+      document.getElementById('ara-view-' + to)!.click();
+      let settled = 0;
+      for (let i = 0; i < 100 && settled < 3; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        if (home.getAttribute('data-view') === to) settled++;
+        if (row.getBoundingClientRect().right > 0) samples.push(sample());
+      }
+    }
+    return samples;
+  });
+  expect(frames[0].opacity).toBeLessThan(1);
+  expect.soft([...new Set(frames.map(f => f.height))]).toEqual([68]);
+  expect(Math.max(...frames.map(f => Math.abs(f.width - frames[0].width)))).toBeLessThan(0.1);
+  expect(Math.max(...frames.map(f => Math.abs(f.opacity - frames[0].opacity)))).toBeLessThan(0.01);
+  expect(await scrollOf(page)).toBe(600);
+  await page.close();
+});
+
+test('a second tap reverses a moving tab slide from its current position', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await page.goto(relay.url + '/player/?demo=play&view=historial&cards=1,2,3,4');
+  await expect(page.locator('.ara[data-drum]')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const turn = await page.evaluate(async () => {
+    const track = document.querySelector('.ara__track')!;
+    const left = () => track.getBoundingClientRect().left;
+    const start = left();
+    document.getElementById('ara-view-cartrons')!.click();
+    for (let i = 0; i < 30 && left() > start - 60; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    const before = left();
+    if (before > start - 60 || before <= start - innerWidth) throw new Error('Missed the moving slide');
+    document.getElementById('ara-view-historial')!.click();
+    return { before, after: left() };
+  });
+  expect(Math.abs(turn.after - turn.before)).toBeLessThan(1);
+  await expect(page.locator('.ara[data-swiping]')).toHaveCount(0);
+  expect(await viewOf(page)).toBe('historial');
+  await expect(page.locator('#ara-view-historial')).toHaveAttribute('aria-selected', 'true');
+  await page.close();
+});
+
 // 25 Dec 2026: the home came up empty in 4 of 10 loads, when the page opened with the song on a card already playing.
 test('a phone opened while its song plays always shows its cards', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 720 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
