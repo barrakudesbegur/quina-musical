@@ -133,6 +133,11 @@ export class WiiController {
     if (remote) await this.attach(remote);
   }
 
+  /** Only the remote hosted in this browser belongs to this console's guide. */
+  setPrizeLookup(open: boolean): void {
+    this.session.setPrizeLookup(open);
+  }
+
   async disconnect(): Promise<void> {
     const remote = this.remote;
     this.detach(true);
@@ -144,7 +149,7 @@ export class WiiController {
     this.session.connecting();
     try {
       await remote.start(
-        (report) => this.session.input(report, this.model.prizeLookupOpen),
+        (report) => this.session.input(report),
         (level) => this.session.batteryLevel(level),
       );
     } catch {

@@ -17,7 +17,7 @@
   import { roundOnScreen } from '@quina/protocol';
   import Ribbon from '../../../packages/ui/components/Ribbon.svelte';
   import { CONSOLE } from '../config.ts';
-  import { getConsole } from '../context.ts';
+  import { getConsole, getWii } from '../context.ts';
   import { guideTab, prizeRound, thanksFor, type GuideTab } from '../logic/night-script.ts';
   import { ANNOUNCE, SCRIPT, scriptBlocks } from '../script-text.ts';
   import { readStored, writeStored } from '../storage.ts';
@@ -33,6 +33,7 @@
   let { open = $bindable(false), winnerRound }: { open: boolean; winnerRound: number | null } = $props();
 
   const model = getConsole();
+  const wii = getWii();
   const TABS: readonly TabSpec<GuideTab>[] = [
     { id: 'hours', label: S.hours.tab, icon: 'clock' },
     { id: 'prizes', label: S.tabs.prizes, icon: 'gift' },
@@ -62,11 +63,11 @@
   }
 
   $effect(() => {
-    if (open) model.prizeLookupOpen = part === 'prizes';
+    if (open) wii.setPrizeLookup(part === 'prizes');
   });
 
   function closed() {
-    model.prizeLookupOpen = false;
+    wii.setPrizeLookup(false);
     shortcut = 'prizes';
     picked = null;
   }

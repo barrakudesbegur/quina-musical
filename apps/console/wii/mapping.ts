@@ -293,6 +293,18 @@ export class WiiMapper {
     }
   }
 
+  /** Cancel undecided taps, long presses and A combinations. Already active B and check Auto holds
+   * keep their normal release cleanup, including an open Suspens. */
+  cancelPending(): void {
+    this.backSince = null;
+    this.talkSince = null;
+    this.aSince = null;
+    this.aHeld = false;
+    this.aNext = false;
+    this.aWithB = false;
+    this.shake.reset();
+  }
+
   /** The key whose press a refused command belongs to: a Suspens or Aguanta is B's (B + A's too); Parlem's and Pausa's
    * from − or +, or the default action's from A, are the key that sent them (`sentBy`). */
   static ownerOf(command: WiiCommand, sentBy: WiiButton): WiiButton {

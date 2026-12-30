@@ -88,7 +88,9 @@ test('a remote press during prize lookup stays quiet until released, including a
   sessions.push(s);
   s.attached(device);
   for (const button of ['a', 'home', 'plus', 'b', 'left'] as const) {
-    s.input({ pressed: new Set([button]), accel: null }, true);
+    s.setPrizeLookup(true);
+    s.input({ pressed: new Set([button]), accel: null });
+    s.setPrizeLookup(false);
     s.input({ pressed: new Set([button]), accel: null });
     s.input({ pressed: new Set(), accel: null });
   }
@@ -96,4 +98,62 @@ test('a remote press during prize lookup stays quiet until released, including a
   s.input({ pressed: new Set(['a']), accel: null });
   s.input({ pressed: new Set(), accel: null });
   assert.deepEqual(h.sent, ['next']);
+});
+
+test('opening Premis cancels earlier taps and hold timers, even without another report', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 10000 });
+  const h = host();
+  h.state = () => FIXTURES.check(Date.now()).state;
+  const released: string[] = [];
+  h.twoLevelRelease = (_, source) => { released.push(source); };
+  const s = new WiiSession(h);
+  sessions.push(s);
+  s.attached(device);
+  for (const button of ['one', 'two', 'plus', 'minus', 'a'] as const) {
+    for (const held of [false, true]) {
+      s.input({ pressed: new Set([button]), accel: null });
+      h.sent.length = 0; // A's initial press was before the lookup.
+      s.setPrizeLookup(true);
+      if (held) t.mock.timers.tick(1750);
+      assert.deepEqual(h.sent, [], button + ' timed action during lookup');
+      if (held) {
+        s.setPrizeLookup(false);
+        t.mock.timers.tick(1750);
+      }
+      s.input({ pressed: new Set(), accel: null });
+      s.setPrizeLookup(false);
+      assert.deepEqual(h.sent, [], button + ' released');
+    }
+  }
+  assert.deepEqual(released, ['wii-plus', 'wii-plus', 'wii-minus', 'wii-minus']);
+  s.input({ pressed: new Set(['one']), accel: null });
+  t.mock.timers.tick(1750);
+  assert.deepEqual(h.sent, ['back'], 'normal presses work after the release');
+});
+
+test('Premis still lets go of an existing Aguanta and check Auto, and leaves other hosts alone', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: 10000 });
+  const h = host();
+  const cleanup: unknown[] = [];
+  h.act = (cmd, ...args) => { cleanup.push([cmd, ...args]); return 'r'; };
+  const s = new WiiSession(h);
+  const other = host();
+  const independent = new WiiSession(other);
+  sessions.push(s, independent);
+  s.attached(device);
+  independent.attached(device);
+  s.input({ pressed: new Set(['b']), accel: null });
+  s.setPrizeLookup(true);
+  s.input({ pressed: new Set(), accel: null });
+  assert.deepEqual(cleanup, [['hold', { on: true, duck: false }], ['hold', { on: false }]]);
+  independent.input({ pressed: new Set(['a']), accel: null });
+  assert.deepEqual(other.sent, ['next']);
+  s.setPrizeLookup(false);
+  h.state = () => FIXTURES.check(Date.now()).state;
+  s.input({ pressed: new Set(['a']), accel: null });
+  cleanup.length = 0;
+  t.mock.timers.tick(800);
+  s.setPrizeLookup(true);
+  s.input({ pressed: new Set(), accel: null });
+  assert.deepEqual(cleanup, [['checkAuto', { on: true }], ['checkAuto', { on: false }]]);
 });
