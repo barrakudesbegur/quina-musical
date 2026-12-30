@@ -18,7 +18,7 @@
     white-space: nowrap;
   }
   .rehearsal-head .heading-rule { display: none; }
-  :is(.rehearsal, .manual-winner) .rounds {
+  :is(.rehearsal, .manual-winner, .guide-prizes) .rounds {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(var(--count), minmax(0, 1fr));
@@ -27,7 +27,7 @@
     border-radius: 15px;
     background: color-mix(in srgb, var(--ink) 9%, transparent);
   }
-  :is(.rehearsal, .manual-winner) .rounds button {
+  :is(.rehearsal, .manual-winner, .guide-prizes) .rounds button {
     display:grid;
     place-items:center;
     padding: 0;
@@ -40,14 +40,14 @@
     background: transparent;
     touch-action: manipulation;
   }
-  :is(.rehearsal, .manual-winner) .rounds button[aria-pressed='true'] {
+  :is(.rehearsal, .manual-winner, .guide-prizes) .rounds button[aria-pressed='true'] {
     background: var(--color-gold);
     color: var(--ink);
     box-shadow: inset 0 -3px var(--color-gold-edge), 0 0 0 2px var(--ink);
   }
-  :is(.rehearsal, .manual-winner) .rounds .round-mark {color: inherit;}
-  :is(.rehearsal, .manual-winner) .rounds .icon { width: 23px; height: 23px; }
-  :is(.rehearsal, .manual-winner) .rounds button:disabled {opacity: .55;}
+  :is(.rehearsal, .manual-winner, .guide-prizes) .rounds .round-mark {color: inherit;}
+  :is(.rehearsal, .manual-winner, .guide-prizes) .rounds .icon { width: 23px; height: 23px; }
+  :is(.rehearsal, .manual-winner, .guide-prizes) .rounds button:disabled {opacity: .55;}
   .rehearsal-actions {
     margin-top: 9px;
     gap: clamp(8px,1vw,16px);
@@ -217,8 +217,8 @@
   }
   .transport[data-side='above']::before {top:auto;bottom:-10px;transform:rotate(225deg)}
   @media (prefers-reduced-motion:no-preference) {
-    :is(.rehearsal, .manual-winner) .rounds button {transition: background-color .14s, color .14s, transform .14s}
-    :is(.rehearsal, .manual-winner) .rounds button:active {transform:translateY(2px)}
+    :is(.rehearsal, .manual-winner, .guide-prizes) .rounds button {transition: background-color .14s, color .14s, transform .14s}
+    :is(.rehearsal, .manual-winner, .guide-prizes) .rounds button:active {transform:translateY(2px)}
   }
   @container (width < 950px) {
     .rehearsal-head {flex-wrap:wrap;gap:8px}

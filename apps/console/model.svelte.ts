@@ -152,6 +152,7 @@ export class ConsoleModel {
   readonly visibleToasts = $derived(shownToasts(this.toasts));
   /** A modal dialog is open (the menu, «Comandament», a review's warning): new toasts wait behind it. */
   private dialogOpen = false;
+  prizeLookupOpen = false;
   /** Each showing toast's timer, by id: a dialog that opens stops them. */
   private readonly toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
   /** The latest resume code seen on this device (plan B), kept across reloads. */

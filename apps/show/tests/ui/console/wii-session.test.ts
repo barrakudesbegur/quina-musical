@@ -81,3 +81,19 @@ test("one press is one step: A and ⏭ send nothing while the default action set
   assert.equal(s.mediaKey('next'), true);
   assert.deepEqual(h.sent, ['next', 'next']);
 });
+
+test('a remote press during prize lookup stays quiet until released, including across dismissal', () => {
+  const h = host();
+  const s = new WiiSession(h);
+  sessions.push(s);
+  s.attached(device);
+  for (const button of ['a', 'home', 'plus', 'b', 'left'] as const) {
+    s.input({ pressed: new Set([button]), accel: null }, true);
+    s.input({ pressed: new Set([button]), accel: null });
+    s.input({ pressed: new Set(), accel: null });
+  }
+  assert.deepEqual(h.sent, []);
+  s.input({ pressed: new Set(['a']), accel: null });
+  s.input({ pressed: new Set(), accel: null });
+  assert.deepEqual(h.sent, ['next']);
+});

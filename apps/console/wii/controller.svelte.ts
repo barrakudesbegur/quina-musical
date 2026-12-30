@@ -144,7 +144,7 @@ export class WiiController {
     this.session.connecting();
     try {
       await remote.start(
-        (report) => this.session.input(report),
+        (report) => this.session.input(report, this.model.prizeLookupOpen),
         (level) => this.session.batteryLevel(level),
       );
     } catch {

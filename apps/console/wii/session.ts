@@ -105,6 +105,7 @@ export class WiiSession {
   private dropTimes: number[] = [];
   private device: WiiDevice | null = null;
   private pressed: ReadonlySet<WiiButton> = new Set();
+  private waitForRelease = false;
   private readonly mapper = new WiiMapper(WII);
   /** The lock on the remote (D234): keys refused because another console holds their two-level button. */
   private readonly gate = new WiiLockGate();
@@ -183,6 +184,7 @@ export class WiiSession {
       for (const b of this.pressed) if (wiiLockButton(b)) this.host.twoLevelReleaseAll(`wii-${b}`);
     });
     this.pressed = new Set();
+    this.waitForRelease = false;
     this.mapper.reset();
     this.gate.reset();
     const now = this.host.now();
@@ -202,7 +204,14 @@ export class WiiSession {
   }
 
   /** One input report: the buttons' edges, then the accelerometer. */
-  input(report: WiiReport): void {
+  input(report: WiiReport, browsingPrizes = false): void {
+    // Drop new gestures until the remote is at rest, including keys held across dismissal.
+    // Always deliver releases for holds that this console already owns.
+    if (browsingPrizes || this.waitForRelease) {
+      this.waitForRelease = report.pressed.size > 0;
+      if (!this.pressed.size) return;
+      report = { pressed: new Set([...this.pressed].filter(key => report.pressed.has(key))), accel: null };
+    }
     this.by('wii', () => this.read(report));
   }
 

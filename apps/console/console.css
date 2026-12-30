@@ -5209,11 +5209,33 @@ kbd {
   }
 }
 
-/* On a phone the eight tabs are all icons (the chosen one's label doesn't fit either: each part's first title names it),
+/* Leave the guide's nine labels intact on landscape tablets. Narrower guides use the existing icons. */
+@container tabs (width >= 60rem) {
+  .script .tabs__tab {
+    --tabs-icon: 1.125rem;
+    --tabs-pad-inline: 3px;
+    font-size: clamp(0.875rem, 1.5cqi, 1rem);
+    gap: var(--space-1);
+  }
+}
+
+@container tabs (width < 60rem) {
+  .script > .tabs__bar {
+    --tabs-collapsed: yes;
+  }
+}
+
+/* On a phone the nine tabs are all icons (the chosen one's label doesn't fit either: each part's first title names it),
    and the title leaves room for ✕ */
 @media (max-width: 34rem) {
   .script-dialog {
     --dialog-title-size: var(--text-xl);
+  }
+
+  .script-dialog .script {
+    --tabs-pad-inline: 2px;
+    --tabs-icon: 1.125rem;
+    --tabs-gap: 2px;
   }
 
   .script .tabs__tab {

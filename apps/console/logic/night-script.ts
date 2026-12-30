@@ -4,7 +4,7 @@
 // Quines, the card's side each plays (by the name printed on it, card-types.json's), when the throw comes, when each
 // announcement of the doors is due, who gave only money and is thanked in which round, and the special round's rules
 // (`cheatSheet`). The claim rules («Normes per cantar») stay on Admin's printed sheet only (D414, D461). Pure.
-import { outOfPlayOf, type RoundKind, type ShowState } from '@quina/protocol';
+import { outOfPlayOf, roundOnScreen, type RoundKind, type ShowState } from '@quina/protocol';
 import { specialRoundRules } from '../../../packages/ui/night-sheet.ts';
 import { moneySponsorsByRound, quinaNumber, roundSide, type GamePlan, type RoundPlan } from '../../../packages/ui/plan.ts';
 import { roundCardType } from '@quina/protocol';
@@ -78,9 +78,14 @@ export function nightFacts(plan: GamePlan | null, types: readonly PrintedCardTyp
   };
 }
 
-/** The guide's tabs, in order: «Horari», then the night's moments. */
-export const GUIDE_TABS = ['hours', ...SCRIPT_PARTS] as const;
+/** The guide's two reference tabs, then the night's moments. */
+export const GUIDE_TABS = ['hours', 'prizes', ...SCRIPT_PARTS] as const;
 export type GuideTab = (typeof GUIDE_TABS)[number];
+
+/** At the doors start with round one, during a break use the upcoming round, after the show the last played. */
+export function prizeRound(state: ShowState | null, plan: GamePlan | null): number {
+  return state ? (roundOnScreen(state, plan)?.number ?? outOfPlayOf(state, plan)?.previous ?? 1) : 1;
+}
 
 /** The tab the guide opens on: the one it was left on in this session, else «Horari» (the user, 26 Dec 2026). */
 export const guideTab = (left: string | null): GuideTab => GUIDE_TABS.find((id) => id === left) ?? 'hours';

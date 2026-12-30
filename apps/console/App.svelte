@@ -191,7 +191,9 @@
     }
   });
   let scriptOpen = $state(false);
+  let winnerRound = $state<number | null>(null);
   function openScript(): void {
+    winnerRound = null;
     scriptOpen = true;
   }
   function openWarning(target: WarningTarget) {
@@ -321,9 +323,9 @@
   {/if}
 
   <Menu bind:open={menuOpen} bind:destination bind:reference />
-  <Winners bind:open={winnersOpen} />
+  <Winners bind:open={winnersOpen} onprizes={round => { winnerRound = round; scriptOpen = true; }} />
   {#if reference}<Reference bind:which={reference} />{/if}
-  <NightScript bind:open={scriptOpen} />
+  <NightScript bind:open={scriptOpen} {winnerRound} />
   {#if model.spotify.view}<SpotifyQueue />{/if}
   <Toasts />
 </div>
