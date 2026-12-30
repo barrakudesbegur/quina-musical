@@ -106,7 +106,7 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Sales:**
   - Cards are sold only on the night, never before: at the bar, in cash or by card. There's a long queue at the start.
   - During the night, members also sell between the tables. In 2024, going round to sell special cards before the Quina Especial worked very well.
-  - **Late arrivals.** In 2026 members sold paper cards during rounds so newcomers could catch up and play immediately. The original plan (D403) changed before the event. The [player app's purchase restrictions](requirements/songs-and-cards.md#prices) remained in place (D496).
+  - **Late arrivals.** In 2026 members sold paper cards during rounds so newcomers could catch up and play immediately. The original plan (D403) changed before the event. The [player app's purchase restrictions](requirements/songs-and-cards.md#prices) remained in place (D496). For the next edition the organizers want [mid-round app sales with a rule for completed Lines](ideas.md#buying-a-card-after-the-round-starts).
 - **Knowing which cards are sold:**
   - Cards are printed in stacks of 50. Sellers take cards in order, from one or two stacks, so the sold numbers form ranges.
   - In 2026 the tech entered ranges during the night. The final count found both unsold cards in the list and distributed cards missing from it. See [the proposal for next season](ideas.md#which-cards-are-in-play).

@@ -53,6 +53,16 @@ Some songs came up particularly often. In 2026 the [Desgraciat and the Especial]
 - First check for duplicates within and between the two regular playlists. Removing overlap still lets players learn one side over five rounds.
 - Separate playlists for the Quina del Desgraciat and Quina Especial could bring more variety. Each would give paper players only one chance to learn a new set. Before printing, compare familiar and unfamiliar songs with people playing on paper, including someone following two cards. In the Desgraciat a single missed song can leave someone standing.
 
+### A short team challenge at the tables
+
+**Direction for next year.** Keep the main draws based on luck so people of all ages can win. Explore one optional activity in which people at a table can solve something together. Their performance must have no effect on a bingo card, the draw or its prizes.
+
+**Recommended first rehearsal · «La intrusa».** During a break the presenter gives a category and three labelled options. Two fit and one does not. For example, show three artist names and ask which one is a solo act among two groups. Use recognizable names with one unambiguous answer. Let the table talk for 20 seconds, then ask everyone to raise A, B or C together. Reveal and explain the answer. Try three prompts of increasing difficulty and let tables keep their own score. Ties stand.
+
+Use reusable letter cards or another high-contrast physical signal. Read the choices aloud and put them high on the projector. A phone may repeat the prompt, large text and answer reveal. Nobody needs a device or a fast connection. Keep alternative ideas that start on a phone if the table can still participate together.
+
+Try it free with no prize or signup first. Watch whether people discuss the clue, quieter players can contribute, and the presenters can return to the draw in under three minutes. Let people sit out. A separate ticket or inclusion in the main price remains undecided. Test the game before adding a payment flow.
+
 ### Transitions, song clips and timing
 
 The transitions worked well in the room. One sound caused confusion. The [R5 spinback](../apps/show/engine/src/plan/recipes.ts) between songs sounded like [«Enrere»](../apps/show/engine/src/audio/deck.ts), even though the game was moving forward. For the next listening test, try keeping the rewind sound for an actual undo and using the other R5 variant, the brake, during play.
@@ -102,7 +112,9 @@ Keep the two presenters' roles. One stayed at the controls while the other took 
 - **During a check**, suggest a reveal for suspense and let the presenter decide whether to use it and how long to hold it. Include the last title of a Line or full card as a possible cue. A straightforward check should also be easy to finish.
 - **During play**, the organizers tried the three-song «Suspens» before doors and left it unused in the live game. The successive audio clips confused listeners on the PA. Keep the idea of three possible songs open. Try showing three candidates with a single clear audio reveal, then check whether paper players mark the right song.
 - **After a mistake**, distinguish correcting the entered number from undoing a song. In Quina 3, the first number was discarded. The replacement card lacked exactly the song that had just been undone. It passed when that song played again. Keep the active number, last counted song and any undo visible to the presenters. Rehearse a misheard number and a connection loss together.
-- **Desgraciat.** Participants arrived late, stood out of number order and sometimes stayed on stage after a song eliminated them. The keypad hid information needed to reconcile the list. The [keypad fix](https://github.com/barrakudesbegur/quina-musical/pull/115) came after the event. Rehearse matching each physical number to its on-screen figure, adding a late arrival and calling out who should sit down. Don't depend on people lining up in numerical order.
+- **Desgraciat.** The presenter faces the audience with the finalists behind them. Someone can stay on stage without realizing they are out. The [keypad fix](https://github.com/barrakudesbegur/quina-musical/pull/115) addressed visibility on the tablet. The room still needs to know exactly who leaves.
+
+Keep the [entry order](../apps/console/logic/finale.ts) for the figures. A late arrival may stand at either end. Allow the existing manual adjustment and never require a sort. Try a short, persistent «Baixen» cue with the eliminated card numbers on the console and projector, alongside «Continuen» and a distinct final «Guanya». Keep each figure tied to its number. The presenter can read the numbers aloud while the roaming presenter matches them to people holding up physical cards. Rehearse a newcomer at the first position, two eliminations on a single song and an undo. Clear the obsolete result on correction. Test from behind the presenter as well as from the audience. A finalist should know when to step down without interpreting a seat position or colour.
 
 ### Which cards are in play?
 
@@ -114,6 +126,16 @@ A battery dying or a phone going offline should never drop a card. Remember expl
 
 A lookup alone cannot prove a sale. Keep a paper claim possible even for an unseen number. If new information arrives while disconnected, catch up when the link returns without replaying a song, changing a settled prize or announcing a winner.
 
+### Buying a card after the round starts
+
+**Organizer decision for the next edition.** Let players order the active card type during an ongoing round. Keep playing immediately with the songs already heard. A Line already complete when the card was acquired cannot win that Line, even if nobody has claimed it yet. The [2026 restriction](requirements/songs-and-cards.md#prices) describes the shipped behaviour. App buyers received the paper card at their table and understood how to add it. Keep that handoff.
+
+**Suggested trial.** Compare a verified issue point with the counted songs for the round. The fact that a phone looked up a number for the first time says nothing about when its paper card was issued. A delayed or missing lookup must never disqualify an earlier buyer. A purchase record alone also needs to be tied to the actual numbered card. Try capturing the number once when handing it over, without making the player register. Leave uncertain cases to the presenters. Keep sale and tracking evidence separate.
+
+Run a rehearsal with two identical positions in the song history. A player who received the card before its last missing song may claim the Line, including after a delayed scan. A player issued it after the song sees the same marks but cannot collect that pre-existing Line. Check all affected rows, a later qualifying completion, a simultaneous claim, an undo and a disconnected seller. An earlier completed row must not win merely because an unrelated song lands. Reconcile late information without changing a settled result or the shuffle.
+
+Price at a round boundary, last playable sale, the exact issue marker and exceptional rules for a full card or Desgraciat still need a rehearsal decision. Keep the end of sales once no game remains. The organizer's explicit ruling concerned the already-complete Line.
+
 ### Printing for the venue
 
 The team used «Vehicle autoritzat». The separate «Aparcament reservat» sign went unused. Check whether a reserved space is needed before printing that one again.
@@ -124,7 +146,9 @@ Ordering from the tables worked well. The bar team managed with the tablet and r
 
 The team needed help with stock and the tech had no prepared introduction. Start with [a 20-minute Comandes rehearsal](https://github.com/barrakudesbegur/comandes/pull/23) in an isolated test event with payments disabled. Practise assigning one delivery, undoing a mistake and correcting a count. Have a second member take over without prompting. Verify permissions on the installed version. Quina’s «Mode proves» alone does not isolate a linked ordering service.
 
-Before changing the tablet view, walk through a rush with the team. How do they want to split preparation and handover? Can someone step in and see what needs doing without a dedicated tablet operator? See the [Comandes planning notes](https://github.com/barrakudesbegur/comandes/blob/main/docs/plan.md#later).
+A coordinator called out assignments and grouped products on the counter. Item ticks helped. Try grouping work by table while keeping each order and balance distinct. Carry the destination and amount onto a reusable tray label. Try the second tablet for counter sales before giving two people responsibility for the same queue. See the [Comandes rehearsal and design notes](https://github.com/barrakudesbegur/comandes/pull/23).
+
+The [checkout](../apps/player/ordering/logic/pay-method.ts) offered Bizum first on a new phone when available with the bank. Buyers could use it easily. The default may have influenced the mix. Keep Bizum and card alongside compatible wallets. Try «Si pots, paga ara. Ens ajudes a servir més de pressa.» once near the choice, with no modal, reminder or extra step. Keep paying at handover available and remember the previous choice.
 
 Water and bikinis ran out. Record stock brought in during the night and what was left afterwards, including supplies used for walk-up sales. Consider one simple addition such as pizza slices or frankfurts. For phone payments, check both Apple Pay and Google Pay with the provider while keeping Bizum available.
 
