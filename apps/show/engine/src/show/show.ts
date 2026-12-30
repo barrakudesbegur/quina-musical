@@ -89,7 +89,7 @@ import type {
 import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, TRIO, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
 import { issueLanding, resolveIssue } from '../game/line-issues.ts';
 import { updateLineIssues, type LineIssues } from '@quina/protocol';
-import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
+import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type LineEligible, type PrintedCard } from '../game/cards.ts';
 import { suspenseTiming } from '../plan/check-suspense.ts';
 import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -3014,7 +3014,7 @@ export class Show {
     this.emit({ type: 'transition.landed', id: t.id, songId: t.songId, position: t.targetPos, atMs: this.env.toEpochMs(t.T) });
     this.scheduleHeatSample(t.T, t.targetPos);
     this.updateNudge({ landing: true });
-    this.aimedSlotSec = slotSec({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 });
+    this.aimedSlotSec = slotSec(this.landingTiming(completes));
     if (t.afterLanding === 'back') this.undo();
     else if (t.afterLanding === 'hold' || t.afterLanding === 'claim') this.enterHold(t.afterLanding);
     // A Suspense pressed in the Spin's last moment (D177): B is held, so the new song goes into Aguanta.
@@ -3023,6 +3023,11 @@ export class Show {
     // The song two ahead decodes once the landing is past (ENGINE.decodeAfterLandingSec).
     this.prefetch(t.T + ENGINE.decodeAfterLandingSec);
     this.emitState();
+  }
+
+  /** Auto and the slot remembered for the next journal entry use the same completion rule. */
+  private landingTiming(completes: number) {
+    return { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 };
   }
 
   /** `completes`: cards this landing probably completes. */
@@ -3036,7 +3041,7 @@ export class Show {
    * boundary nearest the slot (pace.ts alignedPress), else one slot after the landing. Never before `earliest`.
    */
   autoPressAfter(landedAt: number, completes: number, earliest: number): number {
-    const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 };
+    const timing = this.landingTiming(completes);
     const slot = slotSec(timing);
     // A slot stretched for a Claim is a minimum: the landing never comes sooner.
     const aligned = this.phrasePress(landedAt + slot, slot, Math.max(earliest, landedAt + PACE.minSoloSec), completes > 0 ? 1 : undefined);
@@ -3367,8 +3372,12 @@ export class Show {
     }
     const landing = [...this.landings].reverse().find((l) => !l.undone && l.position === this.position);
     if (landing) landing.undone = true;
-    if (this.lineIssues) this.refreshIssues(this.lineIssues);
     this.position -= 1;
+    if (this.lineIssues?.entries.length) {
+      this.refreshIssues(this.lineIssues);
+      // A replay of this landing can now win. Back itself ends in Hold.
+      if (this.phaseModel.kind === 'line') this.rebuildPhase({ songsMove: 'none' });
+    }
     this.journal({ kind: 'landing.undone', round: this.round.number, position: this.position + 1, songId: undoneId });
     this.heatSample = null;
     // Undecided Claims survive a Back; their Checks are out of date and wait to be run again.
@@ -3640,7 +3649,7 @@ export class Show {
     // Before the cards change: a round that gains or loses its valid cards changes its slots' gaps too (gapsOf).
     const before = this.roundSlotsSec();
     m.valid = validCards(this.allCards, this.cardsInPlay, this.round.cardType, this.round.side);
-    m.plan = this.phasesFor(m, this.queue);
+    m.plan = this.phasesFor(m, this.queue, this.lineEligible);
     const end = !m.valid.length || !this.queue.length ? null
       : this.round.kind === 'desgraciat' ? standingCourse(m.valid, this.queue).lastStandingAt
       : firstWinAt(m.valid, this.queue, 'bingo')?.index ?? null;
@@ -3791,8 +3800,15 @@ export class Show {
     const landing = action === 'clear' ? null : issueLanding(card, this.landings, row);
     if (action !== 'clear' && landing === null) return refuse('Aquesta fila encara no està completa.');
     const edit = { cardId, landing, ...(row !== undefined ? { row } : {}) };
+    const before = this.resolvedIssues.get(cardId)?.excluded.length ?? 0;
     this.refreshIssues(updateLineIssues(this.lineIssues, edit));
     this.journal({ kind: 'line.issue', round: this.round.number, ...edit });
+    // Edits can only add or clear a record. Leave Auto untouched when no playing row changed.
+    const after = this.resolvedIssues.get(cardId)?.excluded.length ?? 0;
+    if (before !== after && this.phaseModel.kind === 'line' && this.cardsInPlay.includes(cardId)) {
+      this.cardsChanged();
+      if (this.status === 'playing') this.aimedSlotSec = slotSec(this.landingTiming(this.phaseStep(this.position)?.completes ?? 0));
+    }
   }
 
   // ---------------------------------------------------------------------------------- Claims and the Check
@@ -5069,10 +5085,10 @@ export class Show {
 
   // ------------------------------------------------------------------ rehearsal test tools (TEST_COMMANDS, never the night)
   /** Preparing a slider and landing on it must use the same phase rules and the same draw. */
-  private phasesFor({ valid, kind, start, seed }: Omit<PhaseModel, 'plan'>, queue: number[]) {
+  private phasesFor({ valid, kind, start, seed }: Omit<PhaseModel, 'plan'>, queue: number[], lineEligible?: LineEligible) {
     if (!valid.length) return null;
     const input = { cards: valid, queue, startPosition: start, seed };
-    return kind === 'standing' ? standingPlan(input) : phasePlan({ ...input, kind, cardsInPlayCount: valid.length });
+    return kind === 'standing' ? standingPlan(input) : phasePlan({ ...input, kind, lineEligible, cardsInPlayCount: valid.length });
   }
 
   private previewRound(reqId: string, number: number, owner: string) {
