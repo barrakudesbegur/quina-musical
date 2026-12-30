@@ -65,6 +65,8 @@ export class SongPush {
   }
   private follow: SongFollow | null = null;
   private started: Promise<void> | null = null;
+  private activation: Promise<void> | null = null;
+  private pendingCards: readonly SongCard[] | null = null;
 
   constructor(edition: string, port: SongPushPort = browserPort()) {
     this.edition = edition;
@@ -104,8 +106,12 @@ export class SongPush {
    * The switch (call it straight from the tap's handler: the subscribe starts before anything is awaited, as iOS
    * asks for its prompt only inside the gesture).
    */
-  set(on: boolean, cards: readonly SongCard[]): Promise<void> {
-    return on ? this.turnOn(cards) : this.turnOff();
+  async set(on: boolean, cards: readonly SongCard[]): Promise<void> {
+    if (!on) return this.turnOff();
+    if (this.busy) return;
+    this.activation = this.turnOn(cards);
+    await this.activation;
+    this.activation = null;
   }
 
   /**
@@ -114,7 +120,13 @@ export class SongPush {
    */
   async cardsChanged(cards: readonly SongCard[]): Promise<void> {
     await this.start(cards);
-    if (!this.on || this.busy) return;
+    if (!this.on) return;
+    // The player can edit a card while the permission prompt or the first POST is pending.
+    // Keep only the latest list, including an empty one after removing the last card.
+    if (this.busy) {
+      this.pendingCards = cards;
+      return;
+    }
     const follow = this.follow;
     if (follow !== null && follow.cards.join() === idsOf(cards).join()) await this.keep({ ...follow, names: cardNames(cards) });
     else await this.link(cards);
@@ -126,23 +138,39 @@ export class SongPush {
     this.on = true;
     this.busy = true;
     this.failed = false;
+    this.pendingCards = cards;
+    let linked: { endpoint: string; ids: string } | null = null;
     try {
       const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
       const subscription = readSubscription((await subscribing).toJSON());
-      if (subscription === null || !(await this.port.send('POST', songBody({ edition: this.edition, cards: idsOf(cards) }, subscription)))) throw new Error('not linked');
-      await this.keep({ on: true, key, edition: this.edition, cards: idsOf(cards), names: cardNames(cards) });
+      if (subscription === null) throw new Error('missing subscription');
+      while (this.on && this.pendingCards) {
+        const latest = this.pendingCards;
+        this.pendingCards = null;
+        const ids = idsOf(latest);
+        if (linked?.ids !== ids.join()) {
+          if (!await this.port.send('POST', songBody({ edition: this.edition, cards: ids }, subscription))) throw new Error('not linked');
+          linked = { endpoint: subscription.endpoint, ids: ids.join() };
+        }
+        if (this.on && !this.pendingCards) await this.keep({ on: true, key, edition: this.edition, cards: ids, names: cardNames(latest) });
+      }
     } catch {
+      // If the first list was accepted but its replacement failed, retire the outdated song link.
+      if (linked && this.on) await this.port.send('DELETE', { endpoint: linked.endpoint }).catch(() => false);
       this.on = false;
       this.readOffer();
       // Refused by the browser's prompt: the row says where to change it; anything else, the failure line.
       this.failed = this.offer === 'switch';
     } finally {
+      this.pendingCards = null;
       this.busy = false;
     }
   }
 
   private async turnOff(): Promise<void> {
     this.on = false;
+    // Let an already dispatched POST finish before deleting the song link.
+    if (this.activation) await this.activation;
     this.failed = false;
     this.busy = true;
     try {

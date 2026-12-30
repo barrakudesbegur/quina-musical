@@ -48,8 +48,12 @@ test('a deliberate tap uses the song switch and reports both success and failure
     await hidden(page, false);
     await page.clock.fastForward(4100);
     const notice = page.locator('.song-notice');
+    const status = notice.getByRole('status');
+    await expect(status).toBeEmpty();
+    const original = await status.elementHandle();
     await notice.getByText('Activa els avisos', { exact: true }).tap();
-    await expect(notice.getByRole('status')).toContainText(offer === 'switch' ? 'T’avisarem' : 'No s’han pogut activar');
+    await expect(status).toContainText(offer === 'switch' ? 'T’avisarem' : 'No s’han pogut activar');
+    expect(await status.evaluate((node, before) => node === before, original)).toBe(true);
     await page.getByTestId('open-settings').tap();
     await expect(page.getByTestId('notices-songs')).toHaveAttribute('aria-checked', String(offer === 'switch'));
   }

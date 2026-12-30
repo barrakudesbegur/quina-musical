@@ -43,12 +43,13 @@
         <Button {...PLAYER.enableSongNotices} busy={phase === 'saving'} onclick={enable} />
         <TextLink {...PLAYER_LINKS.later} disabled={phase === 'saving'} onclick={() => (phase = 'done')} />
       </div>
-    {:else}
-      <p role="status">
+    {/if}
+    <p role="status" class:visually-hidden={phase !== 'result'}>
+      {#if phase === 'result'}
         <Icon name={app.songs.on ? 'check' : 'bell'} />
         {app.songs.on ? S.songNoticeEnabled : app.songs.offer === 'blocked' ? S.noticesBlocked : S.songNoticeFailed}
-      </p>
-    {/if}
+      {/if}
+    </p>
   </div>
 {/if}
 
