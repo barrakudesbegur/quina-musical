@@ -168,7 +168,7 @@ To go back before the first **Barreja**, hold **Enrere**: from the prizes to the
 - **A claim:** someone shouts. Press «Parlem» if you need to talk, open the claim pad and type the number: no song lands while the pad is open. **Ask «Algú més?» out loud** before «Comprovar». Each extra number goes in with **↵**, and they're all checked for one prize.
 - **Phone A** stays on its charger, next to the laptop.
 - **The tablet** starts the night at 100 %: charge it again after the morning's tests. In each Break, plug it into the power bank or the charger, above all in the long one after the Desgraciat.
-- **The tech** can have a second console: on the laptop (Adreces → **Consola en aquest portàtil** → **Obre**), or on a phone with the same QR as the tablet.
+- **The tech** keeps the console available on the Mac (Adreces → **Consola en aquest portàtil** → **Obre**). Leave the hotspot phone beside it. With another phone available, the tech can scan the tablet QR to open the presenter console there too. Use the console to assist the presenters during play.
 
 ## Without the tablet
 

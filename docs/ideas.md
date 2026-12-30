@@ -26,6 +26,16 @@ Most players still marked the paper card with corn, as the presenters suggested.
 
 **«GOMET».** The presenters explained that the stickers distinguish several cards. The connection between a sticker's colour and its phone icon seemed to go unnoticed. Some players wore the stickers for fun. Before removing them, try showing a matching sticker and icon when adding a second card.
 
+### What players could find on their phones
+
+Getting in and following several cards worked. Players also used the history, timetable, prizes and sponsor information. Music in the tent probably masked the phone sounds. Keep them optional. The team heard no performance complaints, but the available records cannot measure individual sound changes, tab visits or frame drops.
+
+**Editing a card.** Players tried a long press and looked for an edit button inside the expanded card before finding «Ajustos». Try a small, clearly labelled «Edita» action in the full card, including the single-card view. Let a normal tap keep opening the card. Keep the existing route in settings. Offer removal in the same editor with confirmation for that specific card.
+
+**Two separate motion issues.** The «Historial» and «Cartrons» transition glitched again. This is the third report. Capture the whole movement on a real phone, including interrupted swipes from scrolled views. Separately, content pops in or out while a card expands or closes. Check the lettering, marks and grid during both directions. The beat animations were a highlight. Preserve them and explore more variety once both transitions are stable.
+
+**Notifications.** In a future trial, offer song alerts once during a quiet moment to players who return after leaving the game. Explain what happens with the screen locked. Leave the choice in «Ajustos → Notificacions» and ask for browser permission only after a deliberate tap. Skip the suggestion after dismissal, denial or opt-in. Prefer devices where it works immediately, including installed iPhone web apps. Keep installation instructions in settings for iPhone browser tabs. Battery information is unreliable across browsers.
+
 ### More variety across the night
 
 **The card turn worked.** The [projector reminder](open-questions.md#u50--how-the-screens-point-to-the-right-side) made the change to «Quines 6–10» clear. Players also picked the right card for the Desgraciat and the Especial. The organizer couldn't recall whether the presenters needed to explain the switch.
@@ -59,6 +69,8 @@ The presenters liked seeing the next title. Keep the option to hide it. They fol
 
 The Break already showed the next prizes, so presenters sometimes started talking before pressing «Introducció». Keep the preview for preparation, label it as such and make the next action clear. For example, try «Encara som al descans. Prem A per començar la introducció.» Once the intro starts, replace that prompt with the lines to deliver.
 
+**Prizes for any round.** Add a «Premis» tab to «Guió de la nit» with a round selector. From «Guanyadors», open the same view at the selected winner’s round. Show the Line, full-card or Desgraciat bundle and sponsors as applicable. Preserve the winner list and draft edits on return. Looking ahead privately must never reveal prizes on player phones or the projector, or move the show forward.
+
 **Sound effects.** The presenter wanted more sounds on the Wii. The tablet sound pads went unused during the show. The four directions can already be reassigned. Try giving each direction a memorable purpose, with two related sounds for each. Let a burst of taps repeat the same sound immediately and vary it only between bursts. Test this with one hand while speaking. Keep the existing show controls and let the presenter pin a favourite.
 
 ### If the presenters lose the tablet
@@ -80,7 +92,9 @@ Keep the two presenters' roles. One stayed at the controls while the other took 
 
 **Preferred trial for 2027.** Start with no manual entry. When players follow a printed card in this game, add it immediately, even in the middle of a round. A late arrival should see the songs already played. Keep the order drawn at «Barreja» intact. The original tie check only covered the cards known at the shuffle, so retain the procedure for multiple claims.
 
-Keep [manual additions and exclusions](requirements/game-rules.md#cards-in-play) available from a second console on the tech's phone. A battery dying or a phone going offline should never drop a card. Remember explicit exclusions across reconnects. Offer short, bounded gaps as suggestions and flag long or unusually quiet stretches inside entered ranges for review. A few isolated lookups can hide a mostly unused stack. Only remove cards after checking with sellers.
+Keep [manual additions and exclusions](requirements/game-rules.md#cards-in-play) in the presenter console, alongside the gap warnings. The Mac and presenters' tablet must suffice when the tech's phone stays at the hotspot. If a separate phone provides the hotspot, the tech can open the same console on their own phone and assist the presenters. No trip to Admin should be necessary.
+
+A battery dying or a phone going offline should never drop a card. Remember explicit exclusions across reconnects. Offer short, bounded gaps as suggestions and flag long or unusually quiet stretches inside entered ranges for review. A few isolated lookups can hide a mostly unused stack. Only remove cards after checking with sellers.
 
 A lookup alone cannot prove a sale. Keep a paper claim possible even for an unseen number. If new information arrives while disconnected, catch up when the link returns without replaying a song, changing a settled prize or announcing a winner.
 
