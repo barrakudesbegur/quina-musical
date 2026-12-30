@@ -43,6 +43,7 @@
   let card: HTMLElement | undefined = $state();
   /** The peek's countdown runs (until a touch on the card, or the end). */
   let counting = $state(false);
+  let held = $state(false);
   let closing = false;
   let opening: Animation[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -107,6 +108,7 @@
     if (!counting) return;
     clearTimeout(timer);
     counting = false;
+    held = true;
   }
 
   // A new song playing: its dashes join the tiles' step.
@@ -118,9 +120,13 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  // The card leaves the round's playing cards (a round of another type starts): nothing to show.
+  // The editor can remove or renumber the open card. Dismiss its empty dialog immediately
+  // so focus can return to the new tile, even if the remaining cards still use tiles.
   $effect(() => {
-    if (!view) void close(false);
+    if (!view && dialog?.open && !closing) {
+      dialog.close();
+      onclosed(false);
+    }
   });
 </script>
 
@@ -142,6 +148,7 @@
     {#if view}
       <CardPanel
         {view}
+        onedit={peek && !held ? null : () => app.open({ kind: 'rename', cardId })}
         catalog={app.catalog}
         catalogFailed={app.catalogFailed}
         fresh={app.freshMarks}
