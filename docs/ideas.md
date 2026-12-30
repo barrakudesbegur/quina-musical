@@ -53,15 +53,25 @@ Some songs came up particularly often. In 2026 the [Desgraciat and the Especial]
 - First check for duplicates within and between the two regular playlists. Removing overlap still lets players learn one side over five rounds.
 - Separate playlists for the Quina del Desgraciat and Quina Especial could bring more variety. Each would give paper players only one chance to learn a new set. Before printing, compare familiar and unfamiliar songs with people playing on paper, including someone following two cards. In the Desgraciat a single missed song can leave someone standing.
 
-### A short team challenge at the tables
+### A fast music game for teams
 
-**Direction for next year.** Keep the main draws based on luck so people of all ages can win. Explore one optional activity in which people at a table can solve something together. Their performance must have no effect on a bingo card, the draw or its prizes.
+**Exploration only.** The organizer wants a faster song-guessing game, with everyone playing at once and an auditable winner. The previous self-scored table exercise was rejected. Keep the main Quina, its prizes and its draw unchanged. Try the pacing and scoring before committing to a mode or price.
 
-**Recommended first rehearsal · «La intrusa».** During a break the presenter gives a category and three labelled options. Two fit and one does not. For example, show three artist names and ask which one is a solo act among two groups. Use recognizable names with one unambiguous answer. Let the table talk for 20 seconds, then ask everyone to raise A, B or C together. Reveal and explain the answer. Try three prompts of increasing difficulty and let tables keep their own score. Ties stand.
+**One possible rehearsal.** Each group claims a unique team number from a reusable card. Two groups can share a table. A captain pairs one phone to that number using a private code. Everyone hears the same short clip over the PA. Teammates call out the title and argue about the era. Use one continuous mix with eight 12-second turns, about 96 seconds of play. Avoid a waiting room or a scoreboard after every song.
 
-Use reusable letter cards or another high-contrast physical signal. Read the choices aloud and put them high on the projector. A phone may repeat the prompt, large text and answer reveal. Nobody needs a device or a fast connection. Keep alternative ideas that start on a phone if the table can still participate together.
+| Beat of the turn | In the room | On the team phone |
+| --- | --- | --- |
+| First 7 seconds | The music starts immediately. Keep the previous track’s year visible as a reference. Use a known starting year for turn one. | Tap one of three titles and, independently, «Abans» or «Després» for the year of this recording relative to the reference. Either tap can come first. |
+| Next 3 seconds | Lock answers, then reveal the title, year and direction over the music. | Show the accepted answer and award two points for the title and one for the era. |
+| Last 2 seconds | Mix directly into the next cue. The revealed year becomes the next reference. | Show a running score without another tap. |
 
-Try it free with no prize or signup first. Watch whether people discuss the clue, quieter players can contribute, and the presenters can return to the draw in under three minutes. Let people sit out. A separate ticket or inclusion in the main price remains undecided. Test the game before adding a payment flow.
+Verify each recording and its release year in advance. Avoid equal years, ambiguous reissues and giveaways in the first few seconds. A team can recover a point even when it misses the title. Alternate who leads the discussion. Test the screen with a table that has one shared device. No individual login. For a table without a phone, trial a loan device or an assigned member who records the team’s physical signals before the same lock.
+
+**Who wins.** One authoritative scorekeeper accepts the latest valid choice for each field from the paired device before the common cutoff. Return a visible acknowledgment. Retries must never add points. Score each team once per turn, with a maximum of 24. No points for network speed. Keep a private ledger of the locked choices, answer key, voids and scores. Show the top teams halfway through the mix and at the end. Project team numbers and points. The presenter matches the winning number to the physical card.
+
+If the leaders tie, give only those teams one extra clip and a numeric year guess. Smallest absolute error wins. If still tied, declare joint winners under a rule announced before entry. Keep the first rehearsal free and without material prizes. If a cue is wrong or connectivity fails across the room, void it for everyone and play a reserve cue. Never decide a prize from an uncertain total.
+
+Use [Kahoot’s scoring choices](https://support.kahoot.com/hc/en-us/articles/115002303908-How-points-work) and [Hitster’s relative dates](https://hitstergame.com/en-gb/pages/how-to-play-original) as references. Trial a title-only version alongside the two-tap version. Check whether people keep singing, discuss the answers and can verify the winner. The organizer has not chosen this mechanic.
 
 ### Transitions, song clips and timing
 
