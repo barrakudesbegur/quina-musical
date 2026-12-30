@@ -2,7 +2,7 @@
 // engine's `state.finale`. Shared so the two screens agree on who stands where, with which nino, and when a landing
 // was «Salvats!». Pure: the engine decides who fell; these functions only lay it out.
 // - One nino per finalist, each with its own look (D182), kept when they fall: faded at its place until the next Spin.
-// - Ascending card order, so the finalists can line up on stage (D161); the tablet may reverse it («Al revés»).
+// - Entry order follows the people on stage. The tablet can mirror it («Al revés»).
 // - «Salvats!» (D181): a landing whose song is on every finalist still standing counts for none of them (D180).
 import type { FinaleInfo } from '@quina/protocol';
 
@@ -48,7 +48,7 @@ export interface FinaleMoment {
 }
 
 /**
- * The finalists on stage, in ascending card order (`reversed`: descending, the tablet's «Al revés»). A finalist who fell
+ * The finalists on stage, in entry order (mirrored on the tablet with «Al revés»). A finalist who fell
  * at the last landing stays, faded, until the next Spin; those who fell earlier have left. A removed finalist is gone at
  * once (it isn't in `cardIds` any more).
  */
@@ -62,8 +62,7 @@ export function finaleRow(finale: FinaleInfo, moment: FinaleMoment, reversed = f
     const fate: FinalistFate | null = finale.winner?.cardId === cardId ? 'winner' : standing.has(cardId) ? 'standing' : shownFallen.has(cardId) ? 'fallen' : null;
     if (fate) spots.push({ cardId, fate, look: finaleLook(index) });
   });
-  spots.sort((a, b) => (reversed ? b.cardId - a.cardId : a.cardId - b.cardId));
-  return spots;
+  return reversed ? spots.reverse() : spots;
 }
 
 /** The finalists who fell at the landing in `position`, in the order entered. */

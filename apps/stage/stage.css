@@ -1722,7 +1722,7 @@
 
 /* ---------------------------------------------------------------------- the Desgraciat's finale on stage */
 /* The drum's band is smaller and higher (STAGE.finale.band); the title sits under it, and the stage replaces the
-   last-3 row: a floor, one nino per finalist with its cone and plate, ascending (ANIMATIONS.md › The finale on stage). */
+   last-3 row: a floor, one nino per finalist with its cone and plate, in entry order (ANIMATIONS.md › The finale on stage). */
 .scene--play[data-finale] {
   grid-template-rows: var(--finale-band-end-ref) auto 1fr;
 }

@@ -1,5 +1,5 @@
 // The Desgraciat's finale on the projector (apps/stage/model/finale.ts and its moments): the finalists on stage in
-// ascending order, a fall shown from its landing time, the fallen gone at the next Spin, «Salvats!» from the printed
+// entry order, a fall shown from its landing time, the fallen gone at the next Spin, «Salvats!» from the printed
 // cards, the row's layout, and the moments named as in ANIMATIONS.md › The finale on stage.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,11 +39,11 @@ test('the row: fewer ninos stand bigger and further apart (D184), centred, and m
   assert.deepEqual(finaleLayout(1), { xs: [720], scale: 1.3 });
 });
 
-test('the finalists on stage: ascending, each with their own look, none outside the finale', () => {
+test('the finalists on stage in entry order, each with their own look, none outside the finale', () => {
   assert.equal(finaleOf(FIXTURES.desgraciatFew(NOW).state), null);
   const f = finaleOf(FIXTURES.finale(NOW).state);
   assert.ok(f);
-  assert.deepEqual(f.ninos.map((n) => n.number), [34, 56, 57, 72, 81, 99, 140, 184]);
+  assert.deepEqual(f.ninos.map((n) => n.number), [99, 34, 140, 56, 57, 184, 72, 81]);
   assert.ok(f.ninos.every((n) => n.fate === 'up' && n.sinceMs === null));
   assert.equal(new Set(f.ninos.map((n) => `${n.pose}${n.hue}`)).size, 8);
   assert.equal(f.savedAtMs, null);
@@ -81,7 +81,7 @@ test('the moments: enter, fall at the landing, clear at the Spin, safe, win; a l
   const at = (state: FlowState, nowMs: number) => momentsOf(viewOf(state), inputs(nowMs));
   const before = at(FIXTURES.desgraciatFew(NOW).state, NOW);
   const start = at(FIXTURES.finale(NOW).state, NOW);
-  assert.deepEqual(finaleNames(diffMoments(before, start)), [{ name: 'finale-enter', numbers: [34, 56, 57, 72, 81, 99, 140, 184] }]);
+  assert.deepEqual(finaleNames(diffMoments(before, start)), [{ name: 'finale-enter', numbers: [99, 34, 140, 56, 57, 184, 72, 81] }]);
   assert.deepEqual(finaleNames(diffMoments(null, start)), [], 'mounting enters the scene only');
 
   const fall0 = at(FIXTURES.finaleFall(NOW).state, NOW);

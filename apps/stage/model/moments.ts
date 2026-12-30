@@ -107,8 +107,8 @@ export interface Moments {
   } | null;
   shuffle: { key: string; phase: ShufflePhase } | null;
   celebration: { key: string; kind: CelebrationLook } | null;
-  /** The finale on stage: each finalist's fate as shown now (by number), and the «Salvats!» landing once it has landed. */
-  finale: { key: string; fates: Readonly<Record<number, NinoFate>>; savedAtMs: number | null } | null;
+  /** The finale on stage: each finalist’s fate in stage order (a plain object sorts numeric keys), and the «Salvats!» landing once it has landed. */
+  finale: { key: string; fates: ReadonlyMap<number, NinoFate>; savedAtMs: number | null } | null;
   /** The Heat sample that has started (its `fromMs`). */
   heat: { fromMs: number } | null;
   /** The Interval's rough countdown: it ticks (`interval-rotate`) when what it says changes. */
@@ -153,7 +153,7 @@ export function momentsOf(view: StageView, { nowMs, heat, linkLost, checkMarkAt,
         const f = body.finale;
         moments.finale = {
           key: f.key,
-          fates: Object.fromEntries(f.ninos.map((n) => [n.number, fateAt(n, nowMs)])),
+          fates: new Map(f.ninos.map((n) => [n.number, fateAt(n, nowMs)])),
           savedAtMs: f.savedAtMs !== null && nowMs >= f.savedAtMs ? f.savedAtMs : null,
         };
       }
@@ -273,17 +273,17 @@ export function diffMoments(prev: Moments | null, next: Moments): AnimDetail[] {
 /** The finale's moments between two summaries of the same scene (a late join enters with none). */
 function finaleMoments(prev: Moments['finale'], next: Moments['finale']): AnimDetail[] {
   if (!next) return [];
-  const numbers = (f: Moments['finale'], fate?: NinoFate) => Object.entries(f?.fates ?? {}).filter(([, v]) => !fate || v === fate).map(([k]) => Number(k));
-  if (!prev || prev.key !== next.key) return [{ name: 'finale-enter', numbers: numbers(next) }];
+  const numbers = [...next.fates.keys()];
+  if (!prev || prev.key !== next.key) return [{ name: 'finale-enter', numbers }];
   const out: AnimDetail[] = [];
   const was = prev.fates;
   const is = next.fates;
-  const entered = numbers(next).filter((n) => !(n in was));
-  const fell = numbers(next, 'down').filter((n) => was[n] === 'up');
-  const back = numbers(next, 'up').filter((n) => was[n] === 'down');
+  const entered = numbers.filter(n => !was.has(n));
+  const fell = numbers.filter(n => is.get(n) === 'down' && was.get(n) === 'up');
+  const back = numbers.filter(n => is.get(n) === 'up' && was.get(n) === 'down');
   // The fallen leave at the next Spin; a finalist removed by hand leaves the same way.
-  const left = numbers(prev).filter((n) => !(n in is));
-  const won = numbers(next, 'win').find((n) => was[n] !== 'win');
+  const left = [...was.keys()].filter(n => !is.has(n));
+  const won = numbers.find(n => is.get(n) === 'win' && was.get(n) !== 'win');
   if (entered.length) out.push({ name: 'finale-enter', numbers: entered });
   if (fell.length) out.push({ name: 'finale-fall', numbers: fell });
   if (left.length) out.push({ name: 'finale-clear', numbers: left });

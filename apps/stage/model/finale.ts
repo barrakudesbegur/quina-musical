@@ -23,7 +23,7 @@ export interface FinaleNino {
 export interface FinaleView {
   /** The finale's identity on screen (its round). */
   key: string;
-  /** In ascending card order, as they line up on stage. */
+  /** In the order the presenters entered them. */
   ninos: FinaleNino[];
   /** «Salvats!» (D181): when the landing that saved them landed; null otherwise. */
   savedAtMs: number | null;

@@ -1,6 +1,6 @@
 // The Desgraciat's finale on stage, inside the play scene (board Projector-Desgraciat-Final ①–⑥; ANIMATIONS.md › The
 // finale on stage › Projector): a floor under the title, one nino per finalist with its spotlight cone and number plate,
-// in ascending order. Fates follow the show's clock (a fall shows from its landing, `fateAt`); the moments play the
+// in entry order. Fates follow the show's clock (a fall shows from its landing, `fateAt`); the moments play the
 // motion: `finale-enter` (ninos pop in), `finale-fall` (the ✗ stamps), `finale-clear` (the fallen leave, the rest close
 // up and grow), `finale-back`, `finale-win` (the party nino steps forward, gold) and `finale-safe` («Salvats!»: two
 // jumps, the ribbon, the light born from it, the phones' two spotlights and the slow paper confetti).
