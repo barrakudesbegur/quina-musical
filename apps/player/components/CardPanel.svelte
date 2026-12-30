@@ -29,7 +29,7 @@
     playing = null,
   }: {
     view: CardView;
-    onedit: (() => void) | null;
+    onedit: ((event: MouseEvent) => void) | null;
     catalog: Catalog | null;
     catalogFailed: boolean;
     fresh: ReadonlySet<string>;

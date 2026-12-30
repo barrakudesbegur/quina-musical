@@ -70,20 +70,40 @@ test('one card can be edited directly, revisited in Ajustos, and removed from th
   await expect(page.locator('.empty-cards__write').first()).toBeFocused();
 });
 
-test('a touch anywhere on the automatic preview first holds it for viewing', async ({ page }) => {
+for (const [width, height] of [[320, 568], [390, 844]]) {
+  test(`${width} × ${height} tapping where Edit will be first holds the preview`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, 'play&teach=peek');
+    await expect(page.locator('.card-pop__countdown')).toHaveCSS('opacity', '1');
+    const edit = page.locator('.player-card__edit');
+    await expect(edit).toBeHidden();
+    const spot = await edit.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    });
+    await page.touchscreen.tap(spot.x, spot.y);
+    await expect(edit).toBeVisible();
+    await expect(page.locator('.drawer--rename')).toHaveCount(0, { timeout: 1000 });
+    await edit.tap();
+    await expect(page.locator('.drawer--rename')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(edit).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  });
+}
+
+test('keyboard users can hold a preview, edit, then dismiss the editor and card separately', async ({ page }) => {
   await open(page, 'play&teach=peek');
   await expect(page.locator('.card-pop__countdown')).toHaveCSS('opacity', '1');
   const edit = page.locator('.player-card__edit');
-  await expect(edit).toBeHidden();
-  const spot = await edit.evaluate(el => {
-    const rect = el.getBoundingClientRect();
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  });
-  await page.touchscreen.tap(spot.x, spot.y);
-  await expect(edit).toBeVisible();
-  await expect(page.locator('.drawer--rename')).toHaveCount(0);
-  await edit.tap();
+  await page.keyboard.press('Tab');
+  await expect(edit).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('.drawer--rename')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(edit).toBeFocused();
+  // Back on a native modal uses the same cancel request as Escape.
+  await page.locator('.card-pop').evaluate(dialog => dialog.dispatchEvent(new Event('cancel', { cancelable: true })));
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 });

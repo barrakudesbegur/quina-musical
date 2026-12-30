@@ -103,7 +103,20 @@
     finish();
   }
 
-  /** A touch on the card stops the peek's countdown: the player is looking at it. */
+  // The compatibility click can hit the Edit button revealed by this very pointerdown.
+  // Only another press may activate it. Keyboard and assistive clicks have no press count.
+  let pressedToHold = false;
+  function press(): void {
+    pressedToHold = counting;
+    hold();
+  }
+
+  function edit(event: MouseEvent): void {
+    if (pressedToHold && event.detail > 0) return;
+    app.open({ kind: 'rename', cardId });
+  }
+
+  /** A touch or keyboard interaction stops the preview's countdown. */
   function hold(): void {
     if (!counting) return;
     clearTimeout(timer);
@@ -144,11 +157,17 @@
   <!-- Its way out for screen readers (the focus starts here); a tap outside, Esc and Back close it too. -->
   <button type="button" class="card-pop__close visually-hidden" onclick={() => void close(false)}>{S.closeCard}</button>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="card-pop__card" bind:this={card} tabindex="-1" onpointerdown={hold}>
+  <div
+    class="card-pop__card"
+    bind:this={card}
+    tabindex="-1"
+    onpointerdown={press}
+    onkeydown={e => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') hold(); }}
+  >
     {#if view}
       <CardPanel
         {view}
-        onedit={peek && !held ? null : () => app.open({ kind: 'rename', cardId })}
+        onedit={peek && !held ? null : edit}
         catalog={app.catalog}
         catalogFailed={app.catalogFailed}
         fresh={app.freshMarks}
