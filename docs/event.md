@@ -18,8 +18,8 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Barrakudes** is a group of young people from Begur who want to get young people active and involved in village life by organizing events and parties. They're volunteers.
 - The Quina is their own event: they prepare it, run it and clean up. The first edition was in 2024. 2026 is the third.
 - **Roles on the night:**
-  - **The presenters:** two members on stage all night, each with a microphone.
-    - They prepare their own notes: a document marking who says what, one colour per presenter, likely in parts (the intro, the prizes, notes for each Quina, the closing). They probably prefer it on paper.
+  - **The presenters** share the show. One stays on stage and the other takes the microphone and the trophy to the player during a check.
+    - In 2026 they followed the prepared cues in the left panel and improvised. They didn't need their own script.
   - **The bar:** drinks, snacks and the cards. At the start one to three people work the till. Later, whoever is free serves whoever comes to the bar.
   - **The tech** ("el tècnic"): one member who builds the software, prepares the songs and the cards, and runs the laptop. They sit near the laptop to fix problems and help the presenters.
   - **The others:** they sometimes walk between the tables to sell more cards, food or drinks.
@@ -57,12 +57,10 @@ This page explains the event: what happens on the night, who does what, and how 
     - tables and chairs for about 300 people; 2026's request asks for thin tables, trestles and chairs for 400;
     - bars, fridges and tents (2026: 4 wooden bars, 5 folding tables, 4 fridges and as many tents as there are);
     - power, extension leads and bins (2026: a power point, 4 extension leads, a plastic container, and bins for cardboard, glass and organic waste);
-    - two speakers and two microphones (2026: "powerful" speakers);
+    - two speakers and two microphones in the initial request (see the final setup below);
     - lighting on the square (asked for in 2026).
 - **Internet.** In 2026 the tent had no Wi-Fi or router. A phone supplied the local network and mobile data. When it moved away, the presenters lost control from their tablet during a claim. See [the setup lessons](ideas.md#keeping-control-from-the-stage).
-- **Sound:** two big speakers on stage and a simple mixing desk. There's no sound team.
-  - 2026: the staff pick the speakers up from the town hall.
-  - In 2024 the sound was too quiet at the back. We want a stronger system and a sound check beforehand.
+- **Sound.** In 2024 the back was too quiet. In 2026 two speakers at the front and a third by the entrance at the bar corner worked well. A fourth was available. Confirm what the council's sound contractor can provide for the next venue and [compare coverage there](ideas.md#a-room-with-more-space).
 - **Projection.** In 2026 the drum was visible on the tent wall. Supports obstructed part of the picture, and some players couldn't see the last three songs near the bottom. Check the picture from the back with people sitting in front.
 - **The tent:** a big tent put up on one of the town's squares (2026: already up on 17 December), about 10 × 25 m. The stage is on one short side and the bar on the other. Beside the tent, touching one long side, is another open area of about 10 × 25 m, not covered: people could stand there or use extra tables. The [final seating](ideas.md#a-room-with-more-space) extended beyond the ordering map. People there may play too, but they have the app. The tent is a metal frame wrapped in canvas, high, with walls that can be opened anywhere, and power can be brought to any spot.
 - **Distances:** the projector stands at its normal throw distance from the screen, under about 5 m (maybe a bit more). The stage is a little further than the screen: no more than about 6–7 m from the projector. The closest table is next to the projector. A long HDMI cable let the tech put the laptop out of sight beside the stage.
@@ -108,10 +106,10 @@ This page explains the event: what happens on the night, who does what, and how 
 - **Sales:**
   - Cards are sold only on the night, never before: at the bar, in cash or by card. There's a long queue at the start.
   - During the night, members also sell between the tables. In 2024, going round to sell special cards before the Quina Especial worked very well.
-  - **Never during a round of their own type** (**new rule in 2026**, D403). The user: "cards cannot be sold during rounds (exept if the card type is from a different round)". As read: while a round is played, the card type that plays it can't be sold, and another type can; between rounds, a type sells at the coming round's price. So special cards are off sale during the Desgraciat and the Especial, and normal cards during Quines 1–10.
+  - **Late arrivals.** In 2026 members sold paper cards during rounds so newcomers could catch up and play immediately. The original plan (D403) changed before the event. The [player app's purchase restrictions](requirements/songs-and-cards.md#prices) remained in place (D496). For the next edition the organizers want [mid-round app sales with a rule for completed Lines](ideas.md#buying-a-card-after-the-round-starts).
 - **Knowing which cards are sold:**
   - Cards are printed in stacks of 50. Sellers take cards in order, from one or two stacks, so the sold numbers form ranges.
-  - The tech updates the ranges during the night. It's reliable, but not exact: a range can contain unsold cards.
+  - In 2026 the tech entered ranges during the night. The final count found both unsold cards in the list and distributed cards missing from it. See [the proposal for next season](ideas.md#which-cards-are-in-play).
 - **Amounts:**
   - 2024: 250 of each type printed; 214 normal and 147 special sold.
   - 2025: about 250 cards in play expected; about 190 normal (#1 to about #190) and 151 special (#400–550) actually played.
@@ -297,9 +295,9 @@ Between two rounds comes the **Break** («Descans» on screen): relaxed music wh
   - when the round and the night should end, and how far ahead or behind they are;
   - on request, how close cards are to winning and who might win. It's hidden by default, so the presenters stay intrigued too.
 - **Their equipment:**
-  - **The shared tablet** (**new in 2026**). The presenters may not like it. Then the tech drives the show from the laptop, and they advance by hand.
-  - **The Wii remote** is the intended experience. It's fun, the presenters joke about it, and shaking it can start a Suspense. It needs a plan B: the tablet can do everything the remote does. In 2025 its range from the stage to the laptop was at the limit: it worked most of the time, but was unreliable at moments. It was paired with WiimotePair and read through WebHID in Chrome (natel97/wiimote-chrome). In 2026 the laptop sits at the tech's table, 6–7 m from the stage (D281), so the range test in the venue matters (night-runbook.md › The morning of the 27th). **The presenters look at the public, not at a screen,** so a physical remote is their main control. The Wii remote is fun and familiar to them, with many buttons, but its connection is outdated and unreliable: a reliable remote is the main problem to solve for 2026.
-- **The tech** can open the presenters' controls on a phone to help them. The tech wants to sit at a table with friends and family, not tied to the laptop, and still control the show from a phone or a second tablet.
+  - **The shared tablet** usually sat on a table in front of the stage. The presenter with the Wii drove the console. Sometimes the other presenter picked up the tablet and advanced the song while the first was speaking.
+  - **The Wii remote** let the presenter face the audience. Range had been a concern in 2025. With the Mac beside the stage in 2026, the presenters could rely on the remote during play, even when the tablet had trouble. They knew they could also use the Mac console.
+- **The tech** can open a second console. The presenters ran the show themselves in 2026, with help at the Desgraciat finale and occasional reminders to start an intro. The bar team needed more help than the stage.
 
 ## Fairness and trust
 

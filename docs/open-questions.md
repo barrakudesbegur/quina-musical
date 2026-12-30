@@ -226,6 +226,8 @@ Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper shee
 
 ## Tasks only the user can do
 
+**2026 follow-up for U250, U220 and U19.** The [venue and setup debrief](ideas.md#setting-up-and-recovering-the-show) records what the crew actually tested. The Wii worked from the stage throughout, including when the tablet lost contact. The drum was visible but the last songs could be hard to see. The spare Mac had an older installation and the swap went untested. Keep the device-specific checks below for the next rehearsal.
+
 - **U250 · The devices' facts for the night** (the night laptop is this MacBook Pro 16", M1 Pro, 16 GB, read from the Mac itself; still open, from the setup session's device map, temp/mac-app/device-map.md):** the spare laptop is a borrowed MacBook Air M2 (the user, 17 Dec; its memory and macOS version not known yet); which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
 
 ### U302 · The live Stripe keys in comandes production · before the night
@@ -237,9 +239,6 @@ System Settings can't pair it, and 2025's WiimotePair fails on macOS 26 and 27 (
 2. In the Mac app, with the show running: the buttons, rumble («Fes-lo vibrar»), the LED, the battery and the three strong shakes. Does macOS ask for permission to read it (Monitoratge de l'entrada)?
 3. Turn the remote off and on, then restart the Mac: does the app find it again by itself at a button press?
 Then the spare laptop, the same way. A Mayflash DolphinBar on a USB extension may fix both pairing and range, but nobody has confirmed it on a Mac: optional, never for the first time on the night.
-
-### U191 · Ask the presenters about a notebook on the tablet
-The idea is in [ideas.md](ideas.md): their own colour-coded notes, imported and shown as a draggable notebook over half the console. First, do they want it at all, or do they prefer paper?
 
 ### U126 · Check for lost Admin edits on quina-dev
 Backend found a bug (fixed in 5fdc2c9): the cloud didn't save a plan edit that phones don't see, like a later round's prizes or the cheat sheet, and the edit was lost when the cloud restarted. If you edited those in Admin on quina-dev, check that the edits are still there.
@@ -274,6 +273,10 @@ Items 5, 6 and 8, and the chime over the PA, need the venue's equipment: the run
 Only 3 Hold loops and 1 victory track exist, so they repeat a lot (`data/media/hold`, `data/media/celebration`). You'll add more.
 
 ## Answered
+
+### U191 · Ask the presenters about a notebook on the tablet
+
+**Answered for 2026 (D610).** The team improvised from the [left-panel prompts](ideas.md#presenting-from-the-tablet-and-the-wii) and never opened «Guió de la nit». They had no separate document to import. Keep the [notebook idea](ideas.md#the-presenters-notebook-on-the-tablet) for a future team that wants it.
 
 ### U50 · How the screens point to the right side
 
