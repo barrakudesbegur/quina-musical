@@ -72,6 +72,7 @@ const RULES = {
   setGame: 'any',
   setAutoSound: 'any',
   setVolume: 'any',
+  setLiveCards: 'any',
   setCardsInPlay: 'any',
   addCardsInPlay: 'any',
   removeCardsInPlay: 'any',

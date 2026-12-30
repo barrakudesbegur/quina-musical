@@ -8,6 +8,7 @@
 // restarts fresh. PRIVATE as a whole: it holds the Queues and the Winners' names.
 import { DEFAULT_SIDE, defaultCardType, type AutoSounds, type CheckOutcome, type ClimbTarget, type MusicSet, type RoundKind, type ShowScene, type SoundSettings, type WinKind } from './vocabulary.ts';
 import { addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from './winner-register.ts';
+import { includeFollowed } from './live-cards.ts';
 import type { GameSettings, WinnerInfo } from './events.ts';
 
 /**
@@ -135,6 +136,7 @@ export interface LineConfirmedEntry extends EntryBase {
 export interface CardsSetEntry extends EntryBase {
   kind: 'cards.set';
   ranges: string;
+  liveCards?: import('./live-cards.ts').LiveCards;
 }
 
 /** A setting changed. `settings` holds all of them, as they are now. */
@@ -290,6 +292,8 @@ export type JournalEntry =
   | LandingUndoneEntry
   | LineConfirmedEntry
   | CardsSetEntry
+  // Only previously unseen printed numbers, once per Game. Never a repeated snapshot per phone.
+  | (EntryBase & { kind: 'cards.followed'; cards: number[] })
   | SettingsChangedEntry
   | SceneChangedEntry
   | ClaimOpenedEntry
@@ -327,6 +331,8 @@ export interface LandedHook {
 
 /** The last round started, as the journal knows it (GameRecord.round): in play, or out of play the round before. */
 export interface RecordedRound {
+  /** The cards at the original Shuffle. Later observations never change its Queue or these ranges. */
+  cardsAtShuffle?: string;
   number: number;
   kind: RoundKind;
   /** The printed card type it plays. Optional in the type only: the reducer always fills it (defaultCardType(kind)
@@ -382,6 +388,7 @@ export interface GameRecord {
   /** The last entry's `seq` (0 for an empty journal). */
   seq: number;
   cardsInPlay: string;
+  liveCards?: import('./live-cards.ts').LiveCards;
   settings: JournalSettings | null;
   /** The last round started (`round.started`, `round.resumed`): the round in play, or out of play (F73: in a Break, at
    * the next round's intro, after the night) the round before. Null before the night's first Shuffle. */
@@ -570,6 +577,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       foldRecordHooks(record, entry.round);
       record.settings = { ...entry.settings };
       record.round = {
+        cardsAtShuffle: record.cardsInPlay,
         number: entry.round,
         kind: entry.roundKind,
         cardType: entry.cardType ?? defaultCardType(entry.roundKind),
@@ -640,8 +648,14 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       round.climbFrom = entry.fromPosition;
       return;
     }
+    case 'cards.followed':
+      if (!record.liveCards?.enabled) throw new JournalError(`entry ${entry.seq}: card detection is off`);
+      Object.assign(record, includeFollowed(record.liveCards, record.cardsInPlay, entry.cards));
+      return;
     case 'cards.set':
       record.cardsInPlay = entry.ranges;
+      if (entry.liveCards) record.liveCards = structuredClone(entry.liveCards);
+      else delete record.liveCards;
       return;
     case 'prizes.revealed':
       if (!record.prizesRevealed.some((r) => r.round === entry.round && r.by === entry.by)) record.prizesRevealed.push({ round: entry.round, by: entry.by });

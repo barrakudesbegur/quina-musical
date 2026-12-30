@@ -174,6 +174,9 @@ export interface GameSettings {
 }
 
 export interface CardsInfo {
+  /** Only the presenter console gets this. Absent on older shows and while rehearsing. */
+  liveGame?: string;
+  liveCards?: import('./live-cards.ts').LiveCards;
   /** The cards in play as entered, for example "1-180, 200-215". */
   inPlay: string;
   inPlayCount: number;

@@ -43,6 +43,8 @@ export interface Timers {
 export interface CloudFeedOptions {
   /** The feed's base URL, for example wss://quina.barrakudesbegur.org/feed. */
   url: string;
+  /** The edition these saved cards belong to. */
+  edition?: string;
   cards?: readonly number[];
   createSocket?: (url: string) => SocketLike;
   random?: () => number;
@@ -77,6 +79,8 @@ const browserTimers: Timers = {
 export class CloudFeed implements PlayerFeed {
   readonly kind = 'cloud' as const;
   private readonly base: string;
+  private readonly edition?: string;
+  private followed = false;
   private cards: readonly number[];
   private readonly createSocket: (url: string) => SocketLike;
   private readonly timers: Timers;
@@ -98,9 +102,10 @@ export class CloudFeed implements PlayerFeed {
   /** Reports waiting for a connection, with when each happened (local clock). */
   private outbox: { report: PhoneReport; atMs: number }[] = [];
 
-  constructor({ url, cards = [], createSocket, random = Math.random, timers = browserTimers, lineTimers = browserTimers, visibility = null, clock = Date.now, onBuild = () => {} }: CloudFeedOptions) {
+  constructor({ url, edition, cards = [], createSocket, random = Math.random, timers = browserTimers, lineTimers = browserTimers, visibility = null, clock = Date.now, onBuild = () => {} }: CloudFeedOptions) {
     this.onBuild = onBuild;
     this.base = url;
+    this.edition = edition;
     this.cards = [...cards];
     this.createSocket = createSocket ?? ((u) => new WebSocket(u) as unknown as SocketLike);
     this.random = random;
@@ -182,6 +187,7 @@ export class CloudFeed implements PlayerFeed {
     this.drop();
     const socket = this.createSocket(this.url);
     this.socket = socket;
+    this.followed = false;
     this.sync = feedClock();
     this.line.opening();
     socket.onmessage = (event) => {
@@ -223,6 +229,18 @@ export class CloudFeed implements PlayerFeed {
     if (result !== 'ok') return;
     this.backoff.up(this.clockNow());
     this.connection.set(true);
+    // Name the Game only after seeing it, including a phone already waiting when the Game starts.
+    // Once per connection. Changing cards or reconnecting opens a fresh socket. No IDs in the message.
+    const state = this.follower.state;
+    if (!this.followed && this.cards.length && state?.gameId && state.scene !== 'after' &&
+        state.edition === this.edition && this.socket?.readyState === OPEN) {
+      try {
+        this.socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'phone.following', edition: this.edition, gameId: state.gameId }));
+        this.followed = true;
+      } catch {
+        // A reconnect gets a fresh snapshot and tries again.
+      }
+    }
     this.flush();
     const sentMs = this.clockNow();
     if (this.follower.state?.link.online && this.socket?.readyState === OPEN && !this.visibility?.hidden && startProbe(this.sync, sentMs)) {

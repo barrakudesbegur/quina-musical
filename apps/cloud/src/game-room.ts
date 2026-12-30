@@ -3,7 +3,7 @@
 // the show laptop's uploads, and feeds the players' phones. I/O only: what to accept and what phones may see
 // is decided by the pure modules in domain/ and feed/.
 //
-// WebSockets use the Hibernation API, so idle phones cost nothing. Phones send only a `phone.qrOpened` when one opens a
+// WebSockets use the Hibernation API, so idle phones cost nothing. Phones confirm the Game they follow and send a `phone.qrOpened` when one opens a
 // printed QR (protocol phone.ts: one activity row each, U303); the laptop sends its
 // journal, a few live events and a keepalive. An alarm notices a laptop that went silent. Consoles (C2) speak the
 // relay protocol on /ws/console: their commands go to the laptop link, the show's events come back to them. The online
@@ -236,6 +236,9 @@ interface RoomSnapshot {
   schema: typeof SCHEMA_VERSION;
   /** The current Game's record, or null before the laptop's first Game. */
   game: GameRecord | null;
+  /** Anonymous numbers while opted in. Kept apart from the public feed and the game's own journal
+   * so phones can leave before the laptop comes back. Only the laptop can put a card in play. */
+  followed?: number[];
   /** The public state and its feed position. */
   feed: { seq: number; state: PublicState };
   /**
@@ -277,6 +280,7 @@ interface ConsoleAttachment {
 
 interface PhoneAttachment {
   role: 'phone';
+  followingGame?: string;
   cards: number[];
   connectedAtMs: number;
   /** Its `phone.qrOpened` messages so far (at most PHONE_MESSAGES.qrOpenedPerConnection are kept). */
@@ -741,6 +745,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     this.reply(ws, this.screensMessage(null));
     this.reply(ws, { type: 'cloud.plan', plan: this.room.plan ?? null, savedAtMs: this.planSavedAtMs() });
     this.reply(ws, { type: 'cloud.notice', ...this.playerSettings() });
+    if (hello.gameId === this.room.game?.gameId) this.sendFollowed(ws);
   }
 
   /** The phones' «Avís» from a console on the laptop's relay: as Admin's PUT; setNotice answers it (cloud.notice). */
@@ -779,6 +784,18 @@ export class GameRoom extends DurableObject<RoomEnv> {
         }
       }
       const next: RoomSnapshot = { ...this.room, ...folded, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
+      const live = result.record.liveCards;
+      if (live?.since !== game.liveCards?.since) {
+        delete next.followed;
+        if (live?.enabled && live.edition === this.env.EDITION && result.record.scene !== 'after') {
+          const ids = new Set<number>();
+          for (const phone of this.sockets('phone')) {
+            const attached = phone.deserializeAttachment() as PhoneAttachment;
+            if (attached.followingGame === game.gameId) for (const id of attached.cards) ids.add(id);
+          }
+          next.followed = [...ids];
+        }
+      }
       // Memory follows SQLite: the room changes only once the entries and its snapshot are committed. When the commit
       // fails (writes refused), both roll back and the cloud still stands where it last acked, so there is no ack: the
       // link sends the same upload again after its ack timeout, and it is taken then (never an ack from memory followed
@@ -811,6 +828,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
     const gameId = upload.gameId;
     this.reply(ws, { type: 'cloud.ack', gameId, ackSeq: result.record.seq });
+    if (result.record.liveCards?.since !== game.liveCards?.since) this.sendFollowed(ws);
     const stop = result.stop;
     if (!stop) return;
     switch (stop.kind) {
@@ -1124,7 +1142,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     if (interval) state = applyPublic(state, [{ kind: 'interval', interval }]);
     // Another Game reveals its own rounds: phones see only what this Game revealed.
     state = { ...state, plan: this.publicPlanFor(this.room.plan ?? null, record) };
-    this.commit({ ...this.room, game: record, feed: { seq: this.room.feed.seq + 1, state } });
+    this.commit({ ...this.room, game: record, followed: [], feed: { seq: this.room.feed.seq + 1, state } });
     this.broadcast(this.snapshotMessage());
     this.ordering.gameSwitched(from, gameId);
   }
@@ -1502,6 +1520,37 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { ok: true, gameId, seq, laptopOnline: Boolean(show) };
   }
 
+  /** The set belongs to this Game's current activation only. It can be sent again safely. */
+  private sendFollowed(ws: WebSocket): void {
+    const { game, followed } = this.room;
+    const live = game?.liveCards;
+    if (!game || !live?.enabled || game.scene === 'after' || live.edition !== this.env.EDITION || !followed?.length) return;
+    this.reply(ws, { type: 'cloud.followed', gameId: game.gameId, edition: live.edition, since: live.since, cards: followed });
+  }
+
+  private following(ws: WebSocket, attachment: PhoneAttachment, body: unknown): void {
+    const game = this.room.game;
+    if (attachment.followingGame || !attachment.cards.length || !game || game.scene === 'after') return;
+    const m = body as Record<string, unknown> | null;
+    if (m?.v !== PROTOCOL_VERSION || m.type !== 'phone.following' || m.edition !== this.env.EDITION || m.gameId !== game.gameId) return;
+    ws.serializeAttachment({ ...attachment, followingGame: game.gameId } satisfies PhoneAttachment);
+    if (!game.liveCards?.enabled || game.liveCards.edition !== this.env.EDITION) return;
+    // Trust only the bounded, parsed subscription on this socket. A message cannot add its own IDs.
+    const ids = new Set(this.room.followed);
+    const before = ids.size;
+    for (const id of attachment.cards) ids.add(id);
+    if (ids.size === before) return;
+    try {
+      this.commitFeed({ ...this.room, followed: [...ids] });
+    } catch (error) {
+      this.logEvery('phone cards', `could not save phone cards: ${errorText(error)}`);
+      // A fresh subscription will retry. Failure must not stop other phones or the show.
+      ws.close(TRY_AGAIN_CLOSE, 'retry the feed');
+      return;
+    }
+    for (const show of this.sockets('show')) this.sendFollowed(show);
+  }
+
   // ---- what Admin sees of the phones, and says to them ------------------------------------------------------
   phonesNow(): PhonesNow {
     this.counted();
@@ -1696,6 +1745,15 @@ export class GameRoom extends DurableObject<RoomEnv> {
    * (none while tripped, at most its rows a minute in all, none past the day's warning share). QR reports get no answer.
    */
   private onPhoneMessage(ws: WebSocket, attachment: PhoneAttachment, message: string | ArrayBuffer, now: number): void {
+    if (typeof message === 'string' && message.length <= PHONE_MESSAGES.maxBytes && message.includes('phone.following')) {
+      let body: unknown;
+      try {
+        body = JSON.parse(message);
+      } catch {
+        return;
+      }
+      return this.following(ws, attachment, body);
+    }
     // A public clock reply names only the cloud time. It neither discloses a laptop clock nor advances the feed.
     if (typeof message === 'string' && message.length <= PHONE_MESSAGES.maxBytes && message.includes('clock.ping')) {
       let ping;

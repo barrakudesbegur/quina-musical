@@ -29,11 +29,16 @@ export interface FlaggedDecision {
  */
 export function flaggedDecisions(entries: readonly JournalEntry[]): FlaggedDecision[] {
   const opened = new Map<string, { cardId: number; kind: WinKind }>();
+  let excluded = new Set<number>();
   let inPlay: Set<number> | null = null;
   const flagged: FlaggedDecision[] = [];
   for (const entry of entries) {
-    if (entry.kind === 'cards.set') inPlay = cardsInPlay(entry.ranges);
-    else if (entry.kind === 'claim.opened') opened.set(entry.claimId, { cardId: entry.cardId, kind: entry.winKind });
+    if (entry.kind === 'cards.set') {
+      inPlay = cardsInPlay(entry.ranges);
+      excluded = new Set(entry.liveCards?.excluded);
+    } else if (entry.kind === 'cards.followed') {
+      for (const id of entry.cards) if (!excluded.has(id)) inPlay?.add(id);
+    } else if (entry.kind === 'claim.opened') opened.set(entry.claimId, { cardId: entry.cardId, kind: entry.winKind });
     else if (entry.kind === 'claim.decided' && entry.verdict === 'valid') {
       const claim = opened.get(entry.claimId);
       if (!claim) continue;

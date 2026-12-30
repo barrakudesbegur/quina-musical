@@ -14,9 +14,11 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
+import { includeFollowed, PUBLIC_FEED, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
 import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, FADER_MAX_PERCENT, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
+  FollowedCards,
+  LiveCards,
   AutoSound,
   LandedHook,
   AutoSounds,
@@ -970,6 +972,9 @@ export class Show {
   readonly cardTypes: readonly CardTypeSides[];
   /** The edition's Game plan (setPlan), or null: only the Schedule and the Interval's countdown read it. */
   plan: GamePlan | null = null;
+  liveCards?: LiveCards;
+  cardsAtShuffle?: string;
+  rehearsal = false;
   cardsInPlayText = '';
   cardsInPlay: number[] = [];
   /** The last `addCardsInPlay` taken (D234): the state's `cards.lastAdd`. Not journaled. */
@@ -1224,6 +1229,8 @@ export class Show {
     this.env = env;
     if (restore) for (const entry of restoreJournal ?? []) this.night.observe(entry);
     this.allCards = cards;
+    this.liveCards = restore?.liveCards;
+    this.cardsAtShuffle = restore?.round?.cardsAtShuffle;
     this.cardTypes = cardTypes;
     this.gameId = restore?.gameId || gameId || newGameId(env);
     this.catalog = new Map(songs.map((s) => [s.id, s]));
@@ -1374,10 +1381,29 @@ export class Show {
         if (this.round.kind === 'desgraciat') this.reject(reqId, c.cmd, 'invalid', 'the Desgraciat round has no Line');
         else this.confirmLine();
         break;
+      case 'setLiveCards': {
+        const edition = this.plan?.edition;
+        if (this.rehearsal || this.scene === 'after' || c.targetGame !== this.gameId ||
+            !edition || (this.liveCards && this.liveCards.edition !== edition)) {
+          this.reject(reqId, c.cmd, 'invalid', 'live cards require the current Game and edition');
+        } else if (c.on !== (this.liveCards?.enabled ?? false)) {
+          this.liveCards = {
+            edition, enabled: c.on, since: this.journalSeq + 1,
+            seen: this.liveCards?.seen ?? [], excluded: this.liveCards?.excluded ?? [],
+          };
+          this.saveCards();
+        }
+        break;
+      }
       case 'setCardsInPlay': {
         try {
+          const previous = this.cardsInPlay;
           this.setCards(c.ranges);
-          this.journal({ kind: 'cards.set', ranges: c.ranges });
+          if (this.liveCards) {
+            const kept = new Set(this.cardsInPlay);
+            this.excludeCards([...this.liveCards.excluded, ...previous].filter((id) => !kept.has(id)));
+          }
+          this.saveCards();
           this.cardsChanged();
         } catch (error) {
           this.reject(reqId, c.cmd, 'invalid', error instanceof Error ? error.message : String(error));
@@ -2151,6 +2177,7 @@ export class Show {
       gameId: this.gameId,
       seq: this.journalSeq,
       cardsInPlay: this.cardsInPlayText,
+      ...(this.liveCards ? { liveCards: this.liveCards } : {}),
       settings: this.settingsInJournal ? this.recordSettings() : null,
       scene: this.scene,
       sceneSinceMs: this.sceneSinceMs,
@@ -2172,6 +2199,7 @@ export class Show {
       ...(this.hooksBefore.length ? { hooksBefore: this.hooksBefore.map((h) => ({ ...h })) } : {}),
       ...(Object.keys(this.musicNext).length ? { musicNext: { ...this.musicNext } } : {}),
       round: !this.roundInJournal ? null : {
+        ...(this.cardsAtShuffle !== undefined ? { cardsAtShuffle: this.cardsAtShuffle } : {}),
         number: this.round.number,
         kind: this.round.kind,
         cardType: this.round.cardType,
@@ -2432,9 +2460,45 @@ export class Show {
     this.night.observe(entry);
     if ('settings' in body && body.settings?.volumes) this.journaledVolumes = { ...body.settings.volumes };
     if ('settings' in body) this.settingsInJournal = true;
-    if (body.kind === 'round.started' || body.kind === 'round.resumed') this.roundInJournal = true;
+    if (body.kind === 'round.started' || body.kind === 'round.resumed') {
+      this.roundInJournal = true;
+      this.cardsAtShuffle = body.kind === 'round.started' ? this.cardsInPlayText : undefined;
+    }
     this.out.push({ type: 'journal', entry });
     this.emit({ type: 'journal.entry', entry });
+  }
+
+  private saveCards() {
+    this.journal({ kind: 'cards.set', ranges: this.cardsInPlayText, ...(this.liveCards ? { liveCards: this.liveCards } : {}) });
+  }
+
+  private excludeCards(ids: number[]) {
+    if (!this.liveCards) return;
+    const excluded = [...new Set(ids)].filter((id) => id > 0 && id <= PUBLIC_FEED.maxCardNumber).sort((a, b) => a - b);
+    this.liveCards = { ...this.liveCards, excluded };
+  }
+
+  /** The link can replay the whole observation set. Only printed numbers enter the journal. This
+   * updates the cards used by future landings, never runs a Check or draws another Queue. */
+  followCards(message: FollowedCards): Effect[] {
+    const live = this.liveCards;
+    if (!live?.enabled || this.rehearsal || this.scene === 'after' || message.gameId !== this.gameId ||
+        message.since !== live.since || message.edition !== live.edition || message.edition !== this.plan?.edition) return [];
+    const seen = new Set(live.seen);
+    const printed = new Set(this.allCards.map((card) => card.id));
+    const cards = [...new Set(message.cards)].filter((id) => !seen.has(id) && printed.has(id));
+    if (!cards.length) return [];
+    const next = includeFollowed(live, this.cardsInPlayText, cards);
+    if (next.cardsInPlay.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
+      return [{ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' }];
+    }
+    const joined = next.cardsInPlay !== this.cardsInPlayText;
+    this.liveCards = next.liveCards;
+    if (joined) this.setCards(next.cardsInPlay);
+    this.journal({ kind: 'cards.followed', cards });
+    if (joined) this.cardsChanged();
+    this.emitState();
+    return this.flush();
   }
 
   /**
@@ -2455,7 +2519,8 @@ export class Show {
     this.cardsLastAdd = { reqId, added: formatCardRanges(added), alreadyIn: formatCardRanges(ids.filter((id) => have.has(id))) };
     if (!added.length) return;
     this.setCards(merged);
-    this.journal({ kind: 'cards.set', ranges: merged });
+    if (this.liveCards) this.excludeCards(this.liveCards.excluded.filter((id) => !ids.includes(id)));
+    this.saveCards();
     this.cardsChanged();
   }
 
@@ -2477,10 +2542,15 @@ export class Show {
       return this.reject(reqId, 'removeCardsInPlay', 'invalid', `the cards in play would no longer fit in ${COMMANDS.setCardsInPlay.ranges.maxLength} characters`);
     }
     this.cardsLastRemove = { reqId, removed: formatCardRanges(removed), notIn: formatCardRanges(ids.filter((id) => !have.has(id))) };
-    if (!removed.length) return;
-    this.setCards(left);
-    this.journal({ kind: 'cards.set', ranges: left });
-    this.cardsChanged();
+    if (this.liveCards) {
+      const exclude = this.liveCards.enabled ? ids : removed;
+      const before = this.liveCards.excluded;
+      this.excludeCards([...before, ...exclude]);
+      if (!removed.length && before.length === this.liveCards.excluded.length) return;
+    } else if (!removed.length) return;
+    if (removed.length) this.setCards(left);
+    this.saveCards();
+    if (removed.length) this.cardsChanged();
   }
 
   /** The cards an add or a remove names, sorted; null once it is refused `invalid`: ranges that can't be read, none, or
@@ -6277,6 +6347,8 @@ export class Show {
       phase: this.phaseName(),
       heat: this.heatNow(),
       cards: {
+        ...(this.plan && !this.rehearsal && this.scene !== 'after' ? { liveGame: this.gameId } : {}),
+        ...(this.liveCards ? { liveCards: this.liveCards } : {}),
         inPlay: this.cardsInPlayText,
         inPlayCount: this.cardsInPlay.length,
         validCount: out ? (coming ? this.validCountFor(coming) : 0) : this.phaseModel.valid.length,

@@ -517,6 +517,13 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         rememberRemote(peer, self.clientId, report);
         return;
       }
+      // Observations are never console commands. Only the laptop's link can deliver them, to
+      // the engine alone. The engine checks game, edition, activation and printed card IDs.
+      if (message.type === 'cloud.followed') {
+        if (self.role !== 'cloud' || TEST_MODE) return;
+        for (const [other, info] of clients) if (info.role === 'show' && other.open) other.send(JSON.stringify(message));
+        return;
+      }
       // The consoles connected to the cloud (D234's lock through it): kept per link socket, sent out in relay.clients.
       if (message.type === CLOUD_CONSOLES_TYPE) {
         if (self.role !== 'cloud') return;

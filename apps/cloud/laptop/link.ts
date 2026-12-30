@@ -119,6 +119,8 @@ export class CloudLink {
   private readonly options: Required<LinkOptions>;
   private relay: WebSocket | null = null;
   private cloud: WebSocket | null = null;
+  /** Latest cumulative set, also delivered if the show reconnects while the cloud socket stays up. */
+  private followed: Extract<CloudMessage, { type: 'cloud.followed' }> | null = null;
   private cloudState: LinkStatus['cloud'] = 'offline';
   private cloudAttempt = 0;
   /** This link's connections to the cloud, counted, so that one it gave up on can't replace a later one (LINK_ATTEMPT_HEADER). */
@@ -364,7 +366,10 @@ export class CloudLink {
       case 'relay.clients': {
         // The show page (re)connected: it may have journalled while this link wasn't listening.
         const show = message.clients.some((c) => c.role === 'show');
-        if (show && !this.showConnected) this.requestJournal(this.nextWanted());
+        if (show && !this.showConnected) {
+          this.requestJournal(this.nextWanted());
+          this.sendFollowed();
+        }
         if (show !== this.showConnected) this.spotify.listen(show && this.spotifyWanted);
         this.showConnected = show;
         this.latest.clients = message;
@@ -543,7 +548,11 @@ export class CloudLink {
     if (this.copying) return this.onCopyMessage(this.copying, message);
     const now = this.options.now();
     switch (message.type) {
+      case 'cloud.followed':
+        this.followed = message;
+        return this.sendFollowed();
       case 'cloud.welcome':
+        this.followed = null;
         this.log(`cloud: edition ${message.edition}, Game ${message.gameId ?? '(none)'} at entry ${message.ackSeq}`);
         this.sendUpload(this.uploader.welcome(message.gameId, message.ackSeq, now));
         this.fetchIfBehind(message.gameId, message.current);
@@ -625,6 +634,10 @@ export class CloudLink {
     this.consoleIds = [...ids];
     this.tabletIds = [...tablets];
     this.sendConsoleIds();
+  }
+
+  private sendFollowed(): void {
+    if (this.followed && this.relay?.readyState === WebSocket.OPEN) this.relay.send(JSON.stringify(this.followed));
   }
 
   private sendConsoleIds(): void {
