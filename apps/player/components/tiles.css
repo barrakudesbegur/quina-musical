@@ -104,8 +104,45 @@
   opacity: 0;
 }
 
+/* The tile's squares cover the artwork until the grid opens. Keep the existing live marks
+   and playing rings in front so a new landing never has to replace a snapshot. */
+@property --card-detail {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 .card-pop__card {
   transform-origin: 0 0;
+  --card-detail: 1;
+}
+
+.card-pop .card-cell__art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: var(--line-width-bold) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  opacity: calc(1 - var(--card-detail));
+}
+
+.card-pop .is-marked .card-cell__art::before {
+  background: color-mix(in srgb, var(--card-tint) 45%, var(--color-white));
+}
+
+.card-pop .card-cell__run {
+  z-index: 1;
+}
+
+.card-pop .card-grid__kernel {
+  scale: calc(0.78 + 0.22 * var(--card-detail));
+}
+
+.card-pop .player-card__name + .player-card__number,
+.card-pop .player-card__count-ring {
+  opacity: var(--card-detail);
 }
 
 .card-pop__card:focus-visible {
