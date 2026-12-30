@@ -44,6 +44,7 @@ import { ShowStates } from './show-states.ts';
 import { LatestDrum } from './drum-snapshot.ts';
 import { hearsScreens, ScreensHub } from './screens.ts';
 import { clockPong, relayClockMs } from './clock-ping.ts';
+import { watchTablet } from './tablet-heartbeat.ts';
 import { Faults } from './faults.ts';
 import { RelayActivity } from './activity.ts';
 import type { ActivitySink } from '../engine/src/runtime/activity.ts';
@@ -417,6 +418,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   //   that engine leaves the listeners get the remaining one's (or it is asked for it), and with none left, no state.
   // - So is its latest `drum` snapshot (relay/drum-snapshot.ts, D348): a hello hears it after the state; it goes with it.
   interface Client {
+    local: boolean;
     role: Role | 'unknown';
     clientId: string;
     /** The link's latest `cloud.consoles` (only on the `cloud` socket): they leave with its socket. */
@@ -455,6 +457,8 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     wss.handleUpgrade(req, socket, head, (ws) => {
       const peer: Peer = { get open() { return ws.readyState === ws.OPEN; }, send: (text) => ws.send(text) };
       const connection = attach(peer, isThisMachine(req.socket.remoteAddress));
+      watchTablet(ws, () => clients.get(peer)?.role === 'tablet');
+      ws.on('error', () => ws.terminate());
       ws.on('message', (data) => connection.message(String(data)));
       ws.on('close', () => connection.close());
     });
@@ -463,7 +467,7 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
 
   /** A new connection to the hub; `local` when it comes from this laptop. */
   function attach(peer: Peer, local: boolean): { message(text: string): void; close(): void } {
-    const self: Client = { role: 'unknown', clientId: '', cloudConsoles: [], cloudTablets: [], linkCloud: null };
+    const self: Client = { local, role: 'unknown', clientId: '', cloudConsoles: [], cloudTablets: [], linkCloud: null };
     clients.set(peer, self);
     const message = (data: string): void => {
       let message: Record<string, unknown>;
@@ -684,7 +688,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
   /** Who is connected: every socket, plus the consoles each cloud link reports (role `console`, `cloud:<id>`). */
   function clientList(): RelayClients {
     const all = [...clients.values()];
-    const own = all.map(({ role, clientId }) => ({ role, clientId }));
+    const own = all.map(({ role, clientId, local }) => ({
+      role, clientId, ...(!local && role === 'tablet' && { remoteTablet: true as const }),
+    }));
     const links = all.filter(c => c.role === 'cloud');
     const connected = withCloudConsoles(own, links.flatMap(c => c.cloudConsoles), links.flatMap(c => c.cloudTablets));
     return { v: PROTOCOL_VERSION, type: 'relay.clients', clients: connected };

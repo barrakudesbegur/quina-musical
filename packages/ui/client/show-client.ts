@@ -6,6 +6,7 @@ import { Bus, type Transport, type TransportHandlers } from '../../../apps/show/
 import { WebSocketTransport } from '../../../apps/show/engine/src/net/websocket.ts';
 import {
   PROTOCOL_VERSION,
+  tabletClientId,
   isEvent,
   newReqId,
   readLinkCloud,
@@ -37,6 +38,22 @@ export interface ShowClientOptions {
 }
 
 const randomSuffix = () => Math.random().toString(36).slice(2, 6);
+
+// A reload gets a new page ID but keeps its tab. A new tab, even a duplicate
+// with a copy of sessionStorage, starts fresh. Private browsing may refuse storage.
+function tabletPage(label: string): string {
+  const page = randomSuffix();
+  const key = 'quina.console.tab';
+  try {
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const saved = navigation?.type === 'reload' ? sessionStorage.getItem(key) : null;
+    const tab = saved && /^[a-z0-9]{8}$/.test(saved) ? saved : randomSuffix() + randomSuffix();
+    sessionStorage.setItem(key, tab);
+    return tabletClientId(label, tab, page);
+  } catch {
+    return `${label}-${page}`;
+  }
+}
 
 /** Wraps a transport to report connection changes (the Bus itself does not). */
 class ObservedTransport implements Transport {
@@ -106,7 +123,8 @@ export class ShowClient {
     const tag = label ? labelForId(label) : null;
     this.reqPrefix = tag ?? 'r';
     this.token = token;
-    this.bus = new Bus<unknown>({ role, token, clientId: clientId ?? (tag ? `${tag}-${randomSuffix()}` : undefined) });
+    const tablet = !clientId && !transport && role === 'tablet' ? tabletPage(tag ?? role) : undefined;
+    this.bus = new Bus<unknown>({ role, token, clientId: clientId ?? tablet ?? (tag ? `${tag}-${randomSuffix()}` : undefined) });
     // The relay's socket only when no transport is given (a test's or the demo's never opens one).
     const inner = transport ?? (typeof location === 'undefined' ? new WebSocketTransport() : new WebSocketTransport(controlSocketUrl(location.href, role), controlSocketReconnect(location.href), controlSocketLine(location.href, role)));
     this.transport = new ObservedTransport(inner, () => {

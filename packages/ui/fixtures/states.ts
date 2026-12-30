@@ -785,6 +785,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     };
   },
   play: (now) => ({ state: baseState(now) }),
+  waitingForTablet: (now) => ({ state: { ...baseState(now), autoAtMs: null, autoFromMs: null, waitingForTablet: 'line' } }),
   // ---- The night's Schedule on the console (the approved round 13, 19 Dec 2026: temp/schedule-forecast-2026-12-18/
   // console/options-13.html). Shot with the clock at 8:31 pm on 27 Dec (the Break at 8:47 pm), so the target end reads
   // 9:52 pm. Auto at its exact Pace (14 s × 0.94 = 13,2 s), by hand on a stop and a sub-step, the Especial, «Avança

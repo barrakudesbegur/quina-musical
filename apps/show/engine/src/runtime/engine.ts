@@ -334,9 +334,10 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
       if (!local && isRecord(message) && message.type === 'cmd' && testToolAllowed(message.cmd)) command(created, message);
       // Who is connected: a two-level button held on a console that left is let go (D234).
       if (!local && isRecord(message) && message.type === 'relay.clients' && Array.isArray(message.clients)) {
-        const clients = message.clients.flatMap((c: unknown) => isRecord(c) && typeof c.clientId === 'string' ? [{ id: c.clientId, role: c.role, presenter: c.presenter === true }] : []);
+        const clients = message.clients.flatMap((c: unknown) => isRecord(c) && typeof c.clientId === 'string' ? [{ id: c.clientId, role: c.role, presenter: c.presenter === true, remoteTablet: c.remoteTablet === true }] : []);
         const presenters = clients.filter(c => c.id && (c.role === 'tablet' || (c.role === 'console' && c.presenter)));
-        core.run(created.clientsChanged(clients.map(c => c.id), presenters.map(c => c.id)));
+        const remote = presenters.filter(c => c.role === 'console' || c.remoteTablet);
+        core.run(created.clientsChanged(clients.map(c => c.id), presenters.map(c => c.id), remote.map(c => c.id)));
       }
       // The edition's plan, pushed by the relay: the Schedule and the Interval's countdown follow it.
       if (!local && isRecord(message) && message.type === 'relay.plan') {

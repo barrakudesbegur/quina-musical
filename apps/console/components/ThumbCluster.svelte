@@ -78,6 +78,9 @@
   const interval = $derived(model.show.flow.interval);
   const introIsDefault = $derived(model.defaultAction?.control === 'roundIntro');
   const snap = $derived(model.show.state);
+  const wait = $derived(snap?.waitingForTablet);
+  const nextNote = $derived(model.padOpenBy !== null ? S.cluster.padOpenElsewhere(model.padOpenBy)
+    : wait ? `Possible ${wait === 'line' ? 'línia' : 'quina'}. Esperant la tauleta.` : null);
   const slot = $derived(model.show.flow.scene === 'play' ? finaleSlot(snap, CONSOLE.finale.sizes) : null);
   const finale = $derived(snap?.finale ?? null);
   /** One finalist left and no cue yet: Següent's place is «Celebrem!». */
@@ -177,7 +180,7 @@
       />
     {:else if layout.big === 'next'}
       <!-- Q33: greyed while another console has its claim pad or finalists' pad open, which says where. -->
-      <Button {...asDefault(ACTIONS.next, nextIsDefault)} corner={snap ? advanceSwitch : null} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
+      <Button {...asDefault(ACTIONS.next, nextIsDefault)} corner={snap ? advanceSwitch : null} note={nextNote} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
     {:else if layout.big === 'shuffle'}
       <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.pressBig(() => model.act('newRound'))} />
     {:else if layout.big === 'toPrizes'}
