@@ -8,7 +8,7 @@ What worked on the night and what to consider next time. The proposals here stil
 
 The tent drew a big crowd. The planned 5 × 5 layout grew to [six columns of different lengths](../data/editions/2026.qr.json). The map stops there. The team added a row near the stage, tables facing it and seats at the projector table. A separate table on the left used an «Exterior» sticker and two tables stood outside by the bar. People still sat too close together to be comfortable.
 
-Ask the town council early for a venue with more room between tables and better temperature control. Our first choice is the Pavelló Municipal. In December 2026 the organizers reported that the council had declined to approve the pavilion for a crowd this size over concerns about the emergency exits and was working to resolve them. Follow up on progress and ask about other venues if the pavilion is still unavailable.
+Ask the town council early for a venue with more room between tables, capacity for the crowd and reliable heating. Our first choice is the Pavelló Municipal. In December 2026 the organizers reported that the council had declined to approve the pavilion for a crowd this size over concerns about the emergency exits and was working to resolve them. Follow up on progress and ask about other venues if the pavilion is still unavailable.
 
 If the room allows it, try a suggestion from the audience. Ask arriving groups how many seats they need and guide them to a suitable table. See whether this reduces single empty seats without slowing entry. Keep it optional. Walk the final layout with the bar team and check where each QR sends a delivery.
 
@@ -17,6 +17,12 @@ If the room allows it, try a suggestion from the audience. Ask arriving groups h
 Numbering from the bar worked. People extended the rows naturally towards the stage. For a different room, check the directions in which seating might grow. If tables could appear before row 1 or to the left of A, leave spare positive numbers and letters there, or start a separate named area. Avoid renumbering occupied tables.
 
 **Projection.** The drum was visible, but tent supports cut across the image and people further back could miss the last three songs. The beam took up seating space and shone into one seat. Try a large, raised screen with the projector aligned to it. Check the bottom row over seated heads, the beam at eye level and the shape of the picture before filling the room.
+
+**Sound.** Two speakers at the front and one by the entrance at the bar corner worked well. Confirm whether the council's sound contractor can set up the PA and bring a fourth speaker. Choose the arrangement after walking the actual room. Aim for clear speech at every table without having to turn up the front.
+
+Start with the front pair and add a speaker where coverage drops. Compare one and two fills at a comfortable listening level. Ask the technician to aim each fill and set its level and delay separately. A nearby speaker can make the voice seem to come from the bar if its sound arrives first or overpowers the stage. See [Shure on alignment, figure 1-18](https://content-files.shure.com/Pubs/asp-selection-and-operation-of-audio-signal-processors/us_pro_audiosignalprocessor_ea.pdf#page=17) and [the effect of level on perceived direction](https://pubmed.ncbi.nlm.nih.gov/26520291/).
+
+Have one presenter read unfamiliar card numbers while the other walks with the microphone. Check the front, middle, sides, entrance and busy bar. Can people repeat the numbers, hear a single beat and tell who is speaking? Listen again with people in the room. Keep three if the fourth adds no useful coverage.
 
 ### Playing on paper and on a phone
 
@@ -63,6 +69,16 @@ When the phone providing the hotspot moved away, the presenters lost their link 
 
 The switch to Spotify at closing needed a brief stop. Test the handover at the end of a rehearsal using the actual mixer. Keep the system audio on the Mac speakers and select the wired mixer in Quina. Have a separate playback input ready if available. See [Spotify Connect](../apps/show/night/spotify/README.md).
 
+### Setting up and recovering the show
+
+Setup took longer than expected. Rehearsal started about an hour late and there was just time for one round with the presenters. The bar team had no practice in the venue and the spare Mac had an older installation. Give bar training and a recovery drill their own time before event day. Leave an hour of margin on site and reserve a short check with each team on the equipment they will use.
+
+**Mac setup.** Keep the automatic checks and leave the console open once configured. It was easy to take over from there. The menu bar made it hard to tell status from actions. Some [alert rows open a pane](../apps/mac/supervisor/view.ts). Make their destination clear and keep passive information visually distinct. Try a short setup checklist with the projector, presenter console and private Admin links together, labelled by role. See if another organizer can open each on the right screen without help.
+
+**Spare Mac.** Nobody recorded the codes. The [console already caches the latest one](../apps/console/model.svelte.ts) in its own browser while a round is live. It can be stale if the tablet lost contact, and [the cache clears between rounds](../packages/rules/resume.ts). Practise [taking over](night-runbook.md#swap-to-the-spare-laptop) with the same app, edition and media on the spare.
+
+**Proposed automatic backup.** Try a private copy on the spare over the local network. Show the last checkpoint verified by that device and flag a failed or stale copy. Keep the card set used at «Barreja» separate from later changes. Test an undo, a confirmed Line and a break without bringing a completed round back. A restricted Drive copy is another option when online. The code can reveal the draw order. Keep it away from public screens, ordinary shared files and logs.
+
 ### Presenting from the tablet and the Wii
 
 The presenters liked seeing the next title. Keep the option to hide it. They followed the prompts in the left panel and improvised without opening «Guió de la nit». Prepare short cues there for the next team. Include how to match the «GOMET» sticker to the phone icon and a timely reminder that people can order from «Barra».
@@ -106,7 +122,7 @@ The team used «Vehicle autoritzat». The separate «Aparcament reservat» sign 
 
 Ordering from the tables worked well. The bar team managed with the tablet and raised few complaints, but an organizer noticed confusion and felt that one person had to watch the tablet full time. Members didn't use their phones to manage orders.
 
-The bar team had little hands-on practice and needed the tech for stock changes. Before the next event, have the actual team rehearse on the bar tablets. Include correcting an existing count, replacing a sold-out item and checking the customer menu. Verify what a member can do on the installed version and who can approve the rest.
+The team needed help with stock and the tech had no prepared introduction. Start with [a 20-minute Comandes rehearsal](https://github.com/barrakudesbegur/comandes/pull/23) in an isolated test event with payments disabled. Practise assigning one delivery, undoing a mistake and correcting a count. Have a second member take over without prompting. Verify permissions on the installed version. Quina’s «Mode proves» alone does not isolate a linked ordering service.
 
 Before changing the tablet view, walk through a rush with the team. How do they want to split preparation and handover? Can someone step in and see what needs doing without a dedicated tablet operator? See the [Comandes planning notes](https://github.com/barrakudesbegur/comandes/blob/main/docs/plan.md#later).
 

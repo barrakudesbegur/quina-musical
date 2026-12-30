@@ -57,12 +57,10 @@ This page explains the event: what happens on the night, who does what, and how 
     - tables and chairs for about 300 people; 2026's request asks for thin tables, trestles and chairs for 400;
     - bars, fridges and tents (2026: 4 wooden bars, 5 folding tables, 4 fridges and as many tents as there are);
     - power, extension leads and bins (2026: a power point, 4 extension leads, a plastic container, and bins for cardboard, glass and organic waste);
-    - two speakers and two microphones (2026: "powerful" speakers);
+    - two speakers and two microphones in the initial request (see the final setup below);
     - lighting on the square (asked for in 2026).
 - **Internet.** In 2026 the tent had no Wi-Fi or router. A phone supplied the local network and mobile data. When it moved away, the presenters lost control from their tablet during a claim. See [the setup lessons](ideas.md#keeping-control-from-the-stage).
-- **Sound:** two big speakers on stage and a simple mixing desk. There's no sound team.
-  - 2026: the staff pick the speakers up from the town hall.
-  - In 2024 the sound was too quiet at the back. We want a stronger system and a sound check beforehand.
+- **Sound.** In 2024 the back was too quiet. In 2026 two speakers at the front and a third by the entrance at the bar corner worked well. A fourth was available. Confirm what the council's sound contractor can provide for the next venue and [compare coverage there](ideas.md#a-room-with-more-space).
 - **Projection.** In 2026 the drum was visible on the tent wall. Supports obstructed part of the picture, and some players couldn't see the last three songs near the bottom. Check the picture from the back with people sitting in front.
 - **The tent:** a big tent put up on one of the town's squares (2026: already up on 17 December), about 10 × 25 m. The stage is on one short side and the bar on the other. Beside the tent, touching one long side, is another open area of about 10 × 25 m, not covered: people could stand there or use extra tables. The [final seating](ideas.md#a-room-with-more-space) extended beyond the ordering map. People there may play too, but they have the app. The tent is a metal frame wrapped in canvas, high, with walls that can be opened anywhere, and power can be brought to any spot.
 - **Distances:** the projector stands at its normal throw distance from the screen, under about 5 m (maybe a bit more). The stage is a little further than the screen: no more than about 6–7 m from the projector. The closest table is next to the projector. A long HDMI cable let the tech put the laptop out of sight beside the stage.

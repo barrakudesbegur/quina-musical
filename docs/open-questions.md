@@ -226,6 +226,8 @@ Asked in chat on 2026-11-25 after checking event.md against the 2025 hamper shee
 
 ## Tasks only the user can do
 
+**2026 follow-up for U250, U220 and U19.** The [venue and setup debrief](ideas.md#setting-up-and-recovering-the-show) records what the crew actually tested. The Wii worked from the stage throughout, including when the tablet lost contact. The drum was visible but the last songs could be hard to see. The spare Mac had an older installation and the swap went untested. Keep the device-specific checks below for the next rehearsal.
+
 - **U250 · The devices' facts for the night** (the night laptop is this MacBook Pro 16", M1 Pro, 16 GB, read from the Mac itself; still open, from the setup session's device map, temp/mac-app/device-map.md):** the spare laptop is a borrowed MacBook Air M2 (the user, 17 Dec; its memory and macOS version not known yet); which phones A and B are (iPhone or Android decides whether the tablet reaches the laptop over the hotspot with USB tethering), the tablet's model, who holds it and how it charges for 5 hours, the cable from the tech's table to the stage, projector A's owner and model, the hotspot on 5 GHz. The backup remote: nothing to build until it's bought; the app's media keys (D356) also catch Bluetooth media remotes.
 
 ### U302 · The live Stripe keys in comandes production · before the night

@@ -2,9 +2,11 @@
 
 For the organizers, next to the cheat sheet. **The night: Sunday 27 December 2026.** Print this page.
 
+**Before reusing this schedule**, see the [setup debrief](ideas.md#setting-up-and-recovering-the-show). The planned checks below include a live order and refund. For [bar training](https://github.com/barrakudesbegur/comandes/pull/23), use an isolated environment with payments disabled. «Mode proves» applies to Quina.
+
 - The show runs on the **show laptop**, in the Mac app **Quina Musical**. The app plays the music, opens the projector's picture, talks to the cloud, keeps the Mac awake and checks everything. There are no terminals and no commands.
 - The Mac keeps playing if the internet fails. The presenters' local console still needs a working network between the tablet and the Mac. Players' phones and remote consoles depend on the cloud.
-- The app's window has six panes: **Estat**, **Pantalles**, **Adreces**, **Comandament**, **So** and **Comprovacions**. Closing the window stops nothing: open it again from its icon in the menu bar (**Obre Quina Musical**).
+- For setup, use **Estat**, **Pantalles**, **Adreces**, **Comandament**, **So** and **Comprovacions**. The show continues with the window closed. Reopen it from the menu bar (**Obre Quina Musical**).
 - A light or a row says **OK**, **AVÍS** (read it) or **FALLA** (fix it). When something is wrong, a banner in Estat says what happened and what to do.
 - «☰» is the console's menu. Words in bold or «quotes» are what you see on screen.
 - The bar and the orders have their own runbook, in comandes.
@@ -132,7 +134,7 @@ The prizes can change until the night starts. None of this needs a new version o
 11. **The phones.** With an iPhone and an Android, on their own data:
     - scan a printed card: it opens that card;
     - scan a table's QR: «Barra» opens with that table. «No trobem aquesta taula» means the link still names the wrong event (step 10);
-    - make one small order, pay for it, and refund it in comandes;
+    - the 2026 live integration plan included one small order, payment and refund in Comandes. Skip this during staff practice.
     - then, in comandes, a manager **pauses the customers' orders** with the message «Encara no hem obert», so nobody orders before the doors. Phones show that message. Don't close the event: it can't be opened again as it was.
 12. **The rehearsal, with the presenters.** Console: enter some cards in ☰ → «Cartrons venuts», then **Començar la nit** (the welcome), **Premis de la Quina 1**, **Barreja**, a few songs, «Parlem», a claim and its Check. From the back of the tent, can you read the songs and the Check? The presenters do it themselves, with the tablet and then the Wii remote: a round's introduction and its prizes, a Line, a Quina and its Break. Then jump to the Desgraciat and the Especial in ☰ → **Proves**. The orders stay paused (step 11).
 13. **Break it on purpose.**
@@ -164,7 +166,7 @@ To go back before the first **Barreja**, hold **Enrere**: from the prizes to the
 ## During the night
 
 - **Before each «Barreja»,** enter the cards sold so far: ☰ → «Cartrons venuts» → the range → **Afegeix**. Normal cards are 1–450; add the special ones (500–847) before the Desgraciat and the Especial. Without them the show can't know how close a win is, and a resume code can't rebuild the round.
-- **After each «Barreja»,** write down the round's **resume code**: ☰ → «Recuperar el show» → **Mostra els codis**. Keep it like the box of cards: never on a screen, never in a photo.
+- **At each «Barreja»**, keep a private paper record of the exact card ranges used for that shuffle. After it, open ☰ → «Cartrons venuts» and write down **Codi de recuperació**. Record any later range changes separately. Keep the code off the projector and out of photos.
 - **A claim:** someone shouts. Press «Parlem» if you need to talk, open the claim pad and type the number: no song lands while the pad is open. **Ask «Algú més?» out loud** before «Comprovar». Each extra number goes in with **↵**, and they're all checked for one prize.
 - **Phone A** stays on its charger, next to the laptop.
 - **The tablet** starts the night at 100 %: charge it again after the morning's tests. In each Break, plug it into the power bank or the charger, above all in the long one after the Desgraciat.
@@ -227,7 +229,9 @@ For a fault in the app itself that the table above doesn't solve. The ordinary r
 
 ## Swap to the spare laptop
 
-Never done for real yet: try it in the morning (step 13).
+Practise this before event day, then repeat it on site. Prepare the spare with the same version, edition and media. Check the sound, projector and controls after the swap.
+
+**Before changing the tablet’s address**, leave its original console open. During a round, look under ☰ → «Cartrons venuts» for «Últim codi desat» if the link went down. «Codi desat» can take you there from a connection warning. Keep it private. A disconnected tablet may have missed songs or an undo. Check the round and last confirmed song with the presenters. A different browser or address may have no copy.
 
 **With internet:**
 1. If the old laptop still works, unplug it. Plug the sound and the projector into the spare, and join phone A's hotspot.
@@ -236,11 +240,11 @@ Never done for real yet: try it in the morning (step 13).
 4. If the spare started an empty game, stop the show. Click the disco-ball icon in the Mac menu bar → **Engegar amb opcions…**. Identify the correct game by its last round and time, select it from the cloud games or **Continua la partida** if already listed there, then press **Engegar**.
 5. On the tablet, scan the spare's QR. Press a button on the Wii remote if it's paired with the spare.
 
-**Without internet** (or if the above fails), use the round's resume code on paper.
+**Without internet** (or if the above fails), use the most recent verified code for this round from the tablet or your paper record.
 
 1. With the show stopped, click the disco-ball icon → **Engegar amb opcions…** → **Recupera amb el codi**. Enter the code and press **Engegar**.
-2. If Estat says the cards are missing, enter the exact cards sold before that round’s «Barreja» on the console under ☰ → **Cartrons venuts**. Then click **Torna a provar el codi** in Estat on the Mac.
-3. Check the recovered round and song count in Estat. Press **Següent** through any songs that landed after the code was written down.
+2. If Estat says the cards are missing, enter the exact ranges in play at that round’s «Barreja» on the console under ☰ → **Cartrons venuts**. Then click **Torna a provar el codi** in Estat on the Mac.
+3. Check the recovered round, song count, last song and Line. Advance only through confirmed missing songs in order. Resolve discrepancies before resuming. Reconcile any changes to the cards made after the shuffle.
 
 The code only exists while a round is being played. In a Break without internet, a new laptop can only start from Quina 1.
 
