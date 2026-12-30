@@ -174,8 +174,9 @@ export class FinaleStage {
         detail.numbers.forEach((n, order) => {
           const slot = this.slots.get(n);
           if (!slot) return;
-          // The ninos entering together pop in one after another, in row order.
-          setVar(slot.root, '--enter-i', String(order));
+          // Keep the stagger for up to eight arrivals. Larger rows finish within the same seven delays.
+          const step = 7 / Math.max(7, detail.numbers.length - 1);
+          setVar(slot.root, '--enter-i', String(order * step));
           playAnim(slot.root, detail.name);
         });
         break;
