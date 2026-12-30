@@ -146,13 +146,13 @@ export interface Completion {
 }
 
 /** When `card` completes its first Line or its Quina with the known order; null when it never does this round. */
-export function completionOf(card: PlayerCard, songs: RoundSongs, kind: 'line' | 'bingo'): Completion | null {
+export function completionOf(card: PlayerCard, songs: RoundSongs, kind: 'line' | 'bingo', excluded: readonly number[] = []): Completion | null {
   const at = (n: number | null): number | null => (n === null || songs.upcoming === null || n === 0 ? null : (songs.upcoming[n - 1] ?? null));
   if (kind === 'bingo') {
     const n = songsUntil(songs, card.lines.flat());
     return n === null ? null : { n, rows: [], songId: at(n) };
   }
-  const byRow = card.lines.map((line) => songsUntil(songs, line));
+  const byRow = card.lines.map((line, i) => excluded.includes(i) ? null : songsUntil(songs, line));
   const reached = byRow.filter((n): n is number => n !== null);
   if (!reached.length) return null;
   const n = Math.min(...reached);
@@ -185,11 +185,12 @@ export function forecastWins(
   inPlay: CardsInPlay,
   songs: RoundSongs,
   lineConfirmed: boolean,
+  excluded?: ReadonlyMap<number, readonly number[]>,
 ): { line: WinForecast | null; bingo: WinForecast | null } | null {
   if (songs.upcoming === null) return null;
   const forecast = (kind: 'line' | 'bingo'): WinForecast | null => {
     const done = cards.flatMap((card) => {
-      const c = completionOf(card, songs, kind);
+      const c = completionOf(card, songs, kind, excluded?.get(card.id));
       return c ? [{ card, c, notSold: isNotSold(card.id, inPlay) }] : [];
     });
     const sold = done.filter((d) => !d.notSold).map((d) => d.c.n);

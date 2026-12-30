@@ -236,9 +236,12 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await openMenu(page, `${base}?demo=play&${hint()}`);
         const section = page.locator('.menu__section').filter({ has: page.getByTestId('menu-handover') });
         await expect(section).toContainText('Pots jugar la Quina 3 quan rebis el cartró.');
-        await expect(section).toContainText('Des de la Quina 4');
+        await expect(section).toContainText('Preu de la Quina 4');
         await section.getByRole('button', { name: 'Afegir Cartró normal' }).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 1050));
+        await section.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(700);
+        await shot(page, 'active-card-full');
         await section.screenshot({ path: path.join(SHOTS, `f-${String(size.width)}-active-card.png`), animations: 'disabled' });
       });
 

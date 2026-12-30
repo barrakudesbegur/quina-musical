@@ -29,6 +29,7 @@
   const BAR_OUT_MS = 220;
 
   const sections = $derived(store.menu === null ? [] : menuSections(store.menu));
+  const activeCard = $derived(typeof host.activeCardRound === 'string' && !store.block ? store.config.cardEntries.normal : null);
   const closed = $derived(store.block?.kind === 'eventNotOpen');
   const pastOrder = $derived(lastPastOrder(store.pastOrders));
 
@@ -159,12 +160,12 @@
     {#each sections as section (section.category.id)}
       <section class="menu__section" id={sectionId(section.category.id)} data-category={section.category.id} aria-labelledby="{sectionId(section.category.id)}-title">
         <SectionTitle class="menu__category" id="{sectionId(section.category.id)}-title" label={section.category.name} />
-        {#if host.activeCardRound && !store.block && section.entries.some((entry) => entry.id === store.config.cardEntries.normal && !rowFaded(rowState(entry)))}
+        {#if typeof host.activeCardRound === 'string' && section.entries.some((entry) => entry.id === activeCard && !rowFaded(rowState(entry)))}
           <p class="menu__handover" data-testid="menu-handover">{O.cardHandover(host.activeCardRound)}</p>
         {/if}
         <ul class="menu__rows">
           {#each section.entries as entry (entry.id)}
-            <ProductRow {store} {nav} {host} {entry} {closed} card={store.cardEntryIds.includes(entry.id)} />
+            <ProductRow activeCard={entry.id === activeCard} {store} {nav} {host} {entry} {closed} card={store.cardEntryIds.includes(entry.id)} />
           {/each}
         </ul>
         {#if section.adultsNote}<p class="menu__adults" data-testid="menu-adults"><AdultsMark decorative />{O.adults}</p>{/if}

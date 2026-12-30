@@ -132,3 +132,15 @@ test("the lists' titles and artists: the printed cards', then the songs to come,
   assert.equal(index.get(3)?.title, 'Titanium');
   assert.equal(songIndex(null, null, null).size, 0);
 });
+
+test('lookup and forecasts skip the row already complete at issue, keeping its marks and the Bingo', () => {
+  const songs = { ...songsOf(), played: new Map([[1, 0], [2, 1], [3, 2], [4, 3]]), position: 3, nowId: 4 };
+  const forecast = forecastWins(CARDS, SOLD, songs, false, new Map([[1, [0]]]));
+  assert.equal(forecast?.line?.n, 5);
+  const p = ok(peek(1, { songs, forecast, excluded: [0] }));
+  assert.equal(p.played, 4);
+  assert.deepEqual(p.line, { missing: 4, rows: [2, 3] });
+  assert.equal(p.bingo.missing, 8);
+  assert.equal(p.chance?.canWin, true);
+  assert.equal(p.chance?.canWin && p.chance.kind, 'bingo');
+});

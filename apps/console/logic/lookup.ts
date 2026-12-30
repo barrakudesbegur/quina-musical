@@ -96,13 +96,14 @@ export interface PeekInput {
   inPlay: CardsInPlay;
   songs: RoundSongs;
   lineConfirmed: boolean;
+  excluded?: readonly number[];
   /** The round's first Line and Quina (forecastWins), or null without the order. */
   forecast: { line: WinForecast | null; bingo: WinForecast | null } | null;
   /** The Desgraciat round: the engine's standing cards when it lists them (null: count from the card's songs). */
   standing: { cardIds: readonly number[] | null } | null;
 }
 
-export function peekCard({ printed, cardId, cardType, side, inPlay, songs, lineConfirmed, forecast, standing }: PeekInput): CardPeek {
+export function peekCard({ printed, cardId, cardType, side, inPlay, songs, lineConfirmed, forecast, standing, excluded = [] }: PeekInput): CardPeek {
   if (!printed) return { status: 'noCards' };
   const printedCard = printed.get(cardId);
   if (!printedCard) return { status: 'unknown', cardId };
@@ -111,7 +112,8 @@ export function peekCard({ printed, cardId, cardType, side, inPlay, songs, lineC
 
   const cells = card.lines.flatMap((line, r) => line.map((songId) => ({ songId, row: r + 1, status: songStatus(songs, songId) })));
   const landed = new Set(cells.filter((c) => hasPlayed(c.status)).map((c) => c.songId));
-  const lineMissing = missingOf(card, landed, 'line');
+  const misses = card.lines.map((row, i) => excluded.includes(i) ? Infinity : row.filter(id => !landed.has(id)).length);
+  const lineMissing = Math.min(...misses);
   const base = {
     status: 'ok' as const,
     cardId,
@@ -119,7 +121,7 @@ export function peekCard({ printed, cardId, cardType, side, inPlay, songs, lineC
     notSold: isNotSold(cardId, inPlay),
     cells,
     played: landed.size,
-    line: lineConfirmed ? null : { missing: lineMissing, rows: card.lines.flatMap((l, i) => (l.filter((id) => !landed.has(id)).length === lineMissing ? [i + 1] : [])) },
+    line: lineConfirmed || !Number.isFinite(lineMissing) ? null : { missing: lineMissing, rows: misses.flatMap((n, i) => n === lineMissing ? [i + 1] : []) },
     bingo: { missing: missingOf(card, landed, 'bingo') },
   };
   if (standing) {
@@ -129,20 +131,20 @@ export function peekCard({ printed, cardId, cardType, side, inPlay, songs, lineC
     const n = firstSong.length ? Math.min(...firstSong) : null;
     return { ...base, chance: null, standing: { fallen, fallsAt: fallen || n === null ? null : { n, rows: [], songId: songs.upcoming![n - 1] } } };
   }
-  return { ...base, chance: forecast ? chanceOf(card, songs, forecast, base.line?.missing ?? 0) : null, standing: null };
+  return { ...base, chance: forecast ? chanceOf(card, songs, forecast, base.line?.missing ?? null, excluded) : null, standing: null };
 }
 
 /** The card's chance against the round's first wins. A Line counts only while none is confirmed (`forecast.line` is
  * null then); nothing counts after the round's Quina. */
-function chanceOf(card: PlayerCard, songs: RoundSongs, forecast: { line: WinForecast | null; bingo: WinForecast | null }, lineMissing: number): CardChance {
+function chanceOf(card: PlayerCard, songs: RoundSongs, forecast: { line: WinForecast | null; bingo: WinForecast | null }, lineMissing: number | null, excluded: readonly number[]): CardChance {
   const end = forecast.bingo?.n ?? null;
-  const line = forecast.line ? completionOf(card, songs, 'line') : null;
+  const line = forecast.line ? completionOf(card, songs, 'line', excluded) : null;
   const bingo = completionOf(card, songs, 'bingo');
   if (forecast.line && line && line.n <= forecast.line.n) return { canWin: true, kind: 'line', at: line };
   if (bingo && (end === null || bingo.n <= end)) return { canWin: true, kind: 'bingo', at: bingo };
   return {
     canWin: false,
-    line: forecast.line ? { missing: lineMissing, at: line?.n ?? null, first: forecast.line.n } : null,
+    line: forecast.line && lineMissing != null ? { missing: lineMissing, at: line?.n ?? null, first: forecast.line.n } : null,
     bingo: { at: bingo?.n ?? null, first: end },
   };
 }

@@ -66,6 +66,7 @@
           inPlay: model.inPlay,
           songs,
           lineConfirmed: snap.round.lineConfirmed,
+          excluded: model.excludedLines.get(search.cardId),
           forecast: snap.round.kind === 'desgraciat' ? null : model.forecast,
           standing: snap.round.kind === 'desgraciat' ? { cardIds: snap.standing?.cardIds ?? null } : null,
         })
