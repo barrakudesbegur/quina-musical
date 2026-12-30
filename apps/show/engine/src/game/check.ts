@@ -21,7 +21,7 @@
 //     (`fallen`). In a standing Check `landed` means counted against the card: a landing that didn't count shows as
 //     not landed. There is never a shared win.
 import type { CheckOutcome, ClaimWarning, WinKind } from '@quina/protocol';
-import { cardFace, cardSongIds, completionIndex, queuePositions, standingRun, type PrintedCard } from './cards.ts';
+import { cardFace, cardSongIds, completionIndex, queuePositions, standingRun, type LineEligible, type PrintedCard } from './cards.ts';
 
 export interface CheckInput {
   /** Every generated card (cards.json), not only the cards in play. */
@@ -34,6 +34,7 @@ export interface CheckInput {
   side?: number;
   /** The cards in play (ids). */
   cardsInPlay: ReadonlySet<number>;
+  lineEligible?: LineEligible;
   /** The round's Queue and the Queue index of the last counted landing: queue[0..position] have landed. */
   queue: readonly number[];
   position: number;
@@ -109,7 +110,7 @@ export function suspenseSteps(result: CheckResult, kind: WinKind, queue: readonl
   return chosen.sort((a, b) => a - b);
 }
 
-export function computeCheck({ allCards, cardId, kind, cardType, side = 1, cardsInPlay, queue, position }: CheckInput): CheckResult {
+export function computeCheck({ allCards, cardId, kind, cardType, side = 1, cardsInPlay, queue, position, lineEligible }: CheckInput): CheckResult {
   const printed = allCards.find((c) => c.id === cardId);
   const none = { row: null, otherRows: [], steps: [], revealUntil: null, markedCard: [], completeSince: null };
   if (!printed) return { outcome: 'unknownCard', ...none, warnings: [] };
@@ -147,20 +148,22 @@ export function computeCheck({ allCards, cardId, kind, cardType, side = 1, cards
   }
   const rowEnd = (row: number[]) => Math.max(...row.map((id) => landedAt.get(id) ?? Infinity));
   const ends = rows.map(rowEnd);
-  const since = completionIndex(card, landedAt, kind);
+  const since = completionIndex(card, landedAt, kind, lineEligible);
   const completeSince = Number.isFinite(since) ? since : null;
   const outcome: CheckOutcome = completeSince == null ? 'incomplete' : 'complete';
 
   if (kind === 'bingo') return { outcome, row: null, otherRows: [], steps: markedCard, revealUntil: until(markedCard, true), markedCard, completeSince, warnings };
 
-  const completed = rows.map((_, i) => i).filter((i) => Number.isFinite(ends[i]));
+  const eligible = rows.map((_, i) => i).filter((i) => !lineEligible || lineEligible(cardId, i));
+  if (!eligible.length) return { ...none, outcome, markedCard, warnings };
+  const completed = eligible.filter((i) => Number.isFinite(ends[i]));
   let row: number;
   if (completed.length) {
     // The row that completed first; the top one when two completed on the same landing.
     row = completed.reduce((best, i) => (ends[i] < ends[best] ? i : best));
   } else {
     const landedCount = rows.map((r) => r.filter((id) => landedAt.has(id)).length);
-    row = landedCount.reduce((best, n, i) => (n > landedCount[best] ? i : best), 0);
+    row = eligible.reduce((best, i) => (landedCount[i] > landedCount[best] ? i : best));
   }
   const shown = steps(rows[row]);
   return { outcome, row, otherRows: completed.filter((i) => i !== row), steps: shown, revealUntil: until(shown, true), markedCard, completeSince, warnings };

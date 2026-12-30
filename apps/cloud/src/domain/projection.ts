@@ -151,6 +151,7 @@ export function projectEntry(state: PublicState, entry: JournalEntry, record: Ga
       // Only the phone settings. Pace, auto-advance and the Phase placeholder would hint at the Phase.
       return phoneSettingsChanges(state, entry.settings);
     case 'prizes.revealed': // the GameRoom publishes the plan again, with this round's prizes (it holds the full plan)
+    case 'line.issue': // a private handover, independent of the public song history
     case 'winner.added':
     case 'winner.archived':
     case 'winner.noted': // names and notes are private

@@ -1154,6 +1154,7 @@ export const S = {
     sfx: 'So',
     roundIntro: 'Començar quina',
     claim: 'Comprovar cartró',
+    setLineIssue: 'Lliurament del cartró',
     checkStart: 'Comprovar',
     checkNext: 'Destapa',
     checkBack: 'Enrere',

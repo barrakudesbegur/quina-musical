@@ -17,7 +17,7 @@
   import MenuSkeleton from '../components/MenuSkeleton.svelte';
   import ProductRow from '../components/ProductRow.svelte';
   import ReorderStrip from '../components/ReorderStrip.svelte';
-  import { lastPastOrder, menuNotice, menuSections } from '../logic/menu-rows.ts';
+  import { lastPastOrder, menuNotice, menuSections, rowFaded, rowState } from '../logic/menu-rows.ts';
   import { O } from '../strings.ts';
   import type { ScreenProps } from './types.ts';
 
@@ -159,8 +159,8 @@
     {#each sections as section (section.category.id)}
       <section class="menu__section" id={sectionId(section.category.id)} data-category={section.category.id} aria-labelledby="{sectionId(section.category.id)}-title">
         <SectionTitle class="menu__category" id="{sectionId(section.category.id)}-title" label={section.category.name} />
-        {#if section.entries.some((entry) => store.cardEntryIds.includes(entry.id))}
-          <p class="menu__handover" data-testid="menu-handover">{O.cardHandover}</p>
+        {#if host.activeCardRound && !store.block && section.entries.some((entry) => entry.id === store.config.cardEntries.normal && !rowFaded(rowState(entry)))}
+          <p class="menu__handover" data-testid="menu-handover">{O.cardHandover(host.activeCardRound)}</p>
         {/if}
         <ul class="menu__rows">
           {#each section.entries as entry (entry.id)}

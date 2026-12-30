@@ -29,7 +29,7 @@ export const O = {
   from: (x: string) => `des de ${x}`,
   left: (c: number) => `Queden ${String(c)}`,
   unavailable: 'Ara no es ven',
-  cardHandover: 'Si reps el cartró a mitja quina, les files que ja estaven completes no valen per al premi de línia.',
+  cardHandover: (round: string) => `Pots jugar la ${round} quan rebis el cartró. Les línies que ja estiguin fetes no compten.`,
   cardBackSoon: 'Es torna a vendre quan s’acabi la quina.',
   addLabel: (name: string) => `Afegir ${name}`,
   lessLabel: (name: string) => `Treure ${name}`,

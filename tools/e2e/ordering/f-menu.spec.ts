@@ -230,15 +230,15 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         const card = SEED.cards.normal;
         await control(`entries/${card.entryId}`, {
           availability: { kind: 'available' },
-          prices: { variants: [{ variantId: card.variantId, priceCents: 1350 }] },
-          priceLabel: 'Des de la Quina 2',
+          prices: { variants: [{ variantId: card.variantId, priceCents: 1050 }] },
+          priceLabel: 'Des de la Quina 4',
         });
         await openMenu(page, `${base}?demo=play&${hint()}`);
         const section = page.locator('.menu__section').filter({ has: page.getByTestId('menu-handover') });
-        await expect(section).toContainText('les files que ja estaven completes');
-        await expect(section).toContainText('Des de la Quina 2');
+        await expect(section).toContainText('Pots jugar la Quina 3 quan rebis el cartró.');
+        await expect(section).toContainText('Des de la Quina 4');
         await section.getByRole('button', { name: 'Afegir Cartró normal' }).click();
-        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 1350));
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 1050));
         await section.screenshot({ path: path.join(SHOTS, `f-${String(size.width)}-active-card.png`), animations: 'disabled' });
       });
 
@@ -254,6 +254,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await control(`entries/${card.entryId}`, { availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } });
         const cardRow = page.locator(`[data-testid="product-row"][data-entry="${card.entryId}"]`);
         await expect(cardRow).toContainText('Durant la quina');
+        await expect(page.getByTestId('menu-handover')).toHaveCount(0);
         await expect(cardRow).not.toContainText('Esgotat');
         await expect(cardRow).toHaveAttribute('data-faded', 'true');
         // aria-disabled: Playwright waits for an enabled control unless forced; the phone's tap lands all the same.

@@ -33,6 +33,7 @@ import { DEFAULT_CARD_TYPE, DEFAULT_SIDE, isCardTypeId, type WinKind } from '@qu
 
 export type { WinKind } from '@quina/protocol';
 /** What a card completes: a Line or its Bingo (the Desgraciat round's 'standing' is the opposite: nothing lands). */
+export type LineEligible = (cardId: number, row: number) => boolean;
 export type CompletionKind = Exclude<WinKind, 'standing'>;
 
 /** A song on a printed card. */
@@ -147,14 +148,15 @@ export function cardStatus(card: Card, landed: LandedSongs): CardStatus {
  * @param cards  The cards valid for the round.
  * @returns Sorted by card id.
  */
-export function possibleWinners(cards: ReadonlyArray<Card>, landed: LandedSongs, kind: CompletionKind = 'line'): PossibleWinner[] {
+export function possibleWinners(cards: ReadonlyArray<Card>, landed: LandedSongs, kind: CompletionKind = 'line', eligible?: LineEligible): PossibleWinner[] {
   const order = Array.isArray(landed) ? new Map(landed.map((id, i) => [id, i])) : null;
   const set = asSet(landed);
   const out: PossibleWinner[] = [];
   for (const card of cards) {
     const status = cardStatus(card, set);
     if (kind === 'bingo' ? !status.bingo : status.lineCount === 0) continue;
-    const lines = status.lines.flatMap((done, i) => (done ? [i] : []));
+    const lines = status.lines.flatMap((done, i) => done && (kind === 'bingo' || !eligible || eligible(card.id, i)) ? [i] : []);
+    if (!lines.length) continue;
     let completedBy: number | null = null;
     if (order) {
       const rows = cardSongIds(card);
@@ -185,8 +187,8 @@ const lineEnd = (line: number[], queuePos: ReadonlyMap<number, number>): number 
  * @param queuePos  From queuePositions(queue). A song missing from the queue never lands.
  * @returns Infinity if it never does.
  */
-export function completionIndex(card: Card, queuePos: ReadonlyMap<number, number>, kind: CompletionKind = 'line'): number {
-  const ends = cardSongIds(card).map((line) => lineEnd(line, queuePos));
+export function completionIndex(card: Card, queuePos: ReadonlyMap<number, number>, kind: CompletionKind = 'line', eligible?: LineEligible): number {
+  const ends = cardSongIds(card).map((line, i) => kind === 'line' && eligible && !eligible(card.id, i) ? Infinity : lineEnd(line, queuePos));
   return kind === 'bingo' ? Math.max(...ends) : Math.min(...ends);
 }
 
@@ -196,13 +198,13 @@ export function completionIndex(card: Card, queuePos: ReadonlyMap<number, number
  * @param from  First queue index to consider.
  * @returns Sorted by index, then card id.
  */
-export function completions(cards: ReadonlyArray<Card>, queue: ReadonlyArray<number>, kind: CompletionKind = 'line', from: number = 0): Completion[] {
+export function completions(cards: ReadonlyArray<Card>, queue: ReadonlyArray<number>, kind: CompletionKind = 'line', from: number = 0, eligible?: LineEligible): Completion[] {
   const pos = queuePositions(queue);
   const out: Completion[] = [];
   for (const card of cards) {
-    const index = completionIndex(card, pos, kind);
+    const index = completionIndex(card, pos, kind, eligible);
     if (!Number.isFinite(index) || index < from) continue;
-    const lines = cardSongIds(card).flatMap((line, i) => (lineEnd(line, pos) <= index ? [i] : []));
+    const lines = cardSongIds(card).flatMap((line, i) => (lineEnd(line, pos) <= index && (kind === 'bingo' || !eligible || eligible(card.id, i)) ? [i] : []));
     out.push({ cardId: card.id, index, lines });
   }
   return out.sort((a, b) => a.index - b.index || a.cardId - b.cardId);
@@ -213,8 +215,8 @@ export function completions(cards: ReadonlyArray<Card>, queue: ReadonlyArray<num
  * or after `from`, and the cards it completes.
  * @returns null if no card ever completes.
  */
-export function firstWinAt(cards: ReadonlyArray<Card>, queue: ReadonlyArray<number>, kind: CompletionKind = 'line', from: number = 0): FirstWin | null {
-  const all = completions(cards, queue, kind, from);
+export function firstWinAt(cards: ReadonlyArray<Card>, queue: ReadonlyArray<number>, kind: CompletionKind = 'line', from: number = 0, eligible?: LineEligible): FirstWin | null {
+  const all = completions(cards, queue, kind, from, eligible);
   if (!all.length) return null;
   const index = all[0].index;
   return { index, songId: queue[index], cardIds: all.filter((c) => c.index === index).map((c) => c.cardId) };
@@ -231,7 +233,7 @@ export interface CardCounts {
 }
 
 /** How far the cards are from a Line and a Bingo, and how many songs each has marked, as histograms. */
-export function cardCounts(cards: ReadonlyArray<Card>, landed: LandedSongs): CardCounts {
+export function cardCounts(cards: ReadonlyArray<Card>, landed: LandedSongs, eligible?: LineEligible): CardCounts {
   const set = asSet(landed);
   const toLine: number[] = [];
   const toBingo: number[] = [];
@@ -243,7 +245,8 @@ export function cardCounts(cards: ReadonlyArray<Card>, landed: LandedSongs): Car
   for (const card of cards) {
     const status = cardStatus(card, set);
     const songs = cardSongIds(card).flat().length;
-    add(toLine, Math.min(...status.missingByLine.map((m) => m.length)));
+    const closest = Math.min(...status.missingByLine.map((m, i) => eligible && !eligible(card.id, i) ? Infinity : m.length));
+    if (Number.isFinite(closest)) add(toLine, closest);
     add(toBingo, status.missing.length);
     add(marked, songs - status.missing.length);
   }
