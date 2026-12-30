@@ -159,6 +159,9 @@
     {#each sections as section (section.category.id)}
       <section class="menu__section" id={sectionId(section.category.id)} data-category={section.category.id} aria-labelledby="{sectionId(section.category.id)}-title">
         <SectionTitle class="menu__category" id="{sectionId(section.category.id)}-title" label={section.category.name} />
+        {#if section.entries.some((entry) => store.cardEntryIds.includes(entry.id))}
+          <p class="menu__handover" data-testid="menu-handover">{O.cardHandover}</p>
+        {/if}
         <ul class="menu__rows">
           {#each section.entries as entry (entry.id)}
             <ProductRow {store} {nav} {host} {entry} {closed} card={store.cardEntryIds.includes(entry.id)} />
@@ -215,6 +218,7 @@
       gap: var(--space-2);
     }
 
+    .menu__handover,
     .menu__adults,
     .menu__empty {
       margin: 0;

@@ -171,15 +171,26 @@ describe('the cloud against the local comandes', () => {
       assert.deepEqual(doors.problems, []);
       assert.deepEqual(await cardEntries(), { normal: '1500 available', especial: '500 available' });
 
-      // Quina 1's Intro: normal cards off sale (its price already the next round's), the especial untouched.
-      await laptop.upload(builder.entries.slice(at.get('doors'), at.get('intro 1')));
-      await until('normal cards off sale at the mock', async () => ((await cardEntries()).normal.includes('unavailable') ? true : null));
+      // A phone can order the active type at the next round's price, before Bingo.
+      await laptop.upload(builder.entries.slice(at.get('doors'), at.get('play 1')));
+      await until('new price at the mock', async () => ((await cardEntries()).normal === '1350 available' ? true : null));
       await synced();
-      assert.deepEqual(await cardEntries(), { normal: '1350 unavailable (players): Durant la quina', especial: '500 available' });
+      assert.deepEqual(await cardEntries(), { normal: '1350 available', especial: '500 available' });
+      const { entryId, variantId } = SEED.cards.normal;
+      const placed = await client().createOrder({
+        eventId: SEED.eventId,
+        idempotencyKey: crypto.randomUUID(),
+        order: {
+          lines: [{ kind: 'menuEntry', menuEntryId: entryId, variantId, optionIds: [], quantity: 1, expectedPriceLabel: 'Des de la Quina 2' }],
+          handover: { kind: 'pickup' },
+          paymentChoice: 'atHandover',
+          expectedTotalCents: 1350,
+        },
+      });
+      assert.ok(placed.ok, 'the mock accepts a customer order during play');
+      await mock.webhooksIdle();
 
-      // Its Bingo: on sale again, at the next price.
-      await laptop.upload(builder.entries.slice(at.get('intro 1'), at.get('won 1')));
-      await until('normal cards on sale again at the mock', async () => ((await cardEntries()).normal === '1350 available' ? true : null));
+      await laptop.upload(builder.entries.slice(at.get('play 1'), at.get('won 1')));
       const won = await synced();
       assert.deepEqual(won.windows?.moment, { kind: 'between', comingRound: 2 });
       assert.deepEqual(await cardEntries(), { normal: '1350 available', especial: '500 available' });
@@ -194,6 +205,7 @@ describe('the cloud against the local comandes', () => {
     const water = menu.value.entries.find((e) => e.name === 'Aigua');
     const variant = water?.variants[0];
     assert.ok(water !== undefined && variant !== undefined, 'the mock sells water');
+    const before = answers.length;
     const placed = await client().createOrder({
       eventId: SEED.eventId,
       idempotencyKey: crypto.randomUUID(),
@@ -216,7 +228,7 @@ describe('the cloud against the local comandes', () => {
     assert.ok(answers.some((a) => a.type === 'menu.entry_updated' && a.status === 200 && JSON.stringify(a.body) === JSON.stringify({ ok: true, environment: 'staging', ignored: 'menu.entry_updated' })));
     // The order: taken, and nothing decided, as no phone follows its customer.
     assert.deepEqual(
-      answers.filter((a) => a.type.startsWith('order.')).map((a) => [a.type, a.status, a.body]),
+      answers.slice(before).filter((a) => a.type.startsWith('order.')).map((a) => [a.type, a.status, a.body]),
       [
         ['order.placed', 200, { ok: true, environment: 'staging', push: null }],
         ['order.ready', 200, { ok: true, environment: 'staging', push: null }],

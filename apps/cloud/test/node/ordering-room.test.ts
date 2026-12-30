@@ -250,7 +250,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     assert.deepEqual(room.comandes.reads.filter((url) => url.endsWith('/menu')), [`https://comandes-staging.barrakudesbegur.org/v1/events/${IDS.assaig}/menu`]);
   });
 
-  it('a whole night: one PATCH per entry whose window changed, one row per change, no alarm; about 25 rows a Game', async () => {
+  it('a whole night: one PATCH per entry whose window changed, one row per change, no alarm; 15 rows a Game', async () => {
     const room = fakeRoom();
     const { builder, at } = nightJournal('g-night');
     room.setRecord(replayJournal([], 'g-night'));
@@ -265,30 +265,27 @@ describe('the card entries’ PATCHes (D403)', () => {
       await room.settle();
     }
     const bodies = (entryId: string) => patchFor(room, entryId).map((p) => p.body);
-    // While a round of its type is on, off sale to the players only (D496: the staff sell it); in its last round and for
-    // good, to everyone (`cents` null: no price left to send).
     const body = (variantId: string) => (cents: number | null, reason: string | null, label: number | string | null = null) => ({
       ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] }, priceLabel: typeof label === 'number' ? `Des de la Quina ${String(label)}` : label }),
-      availability: reason === null ? { kind: 'available' } : reason === SALE_REASONS.playing && cents !== null ? { kind: 'unavailable', reason, audience: 'customers' } : { kind: 'unavailable', reason },
+      availability: reason === null ? { kind: 'available' } : { kind: 'unavailable', reason },
     });
     const normal = body(IDS.normalVariant);
     const especial = body(IDS.especialVariant);
     const during = SALE_REASONS.playing;
-    // The normal card's label is the Quina its price starts from: while Quina n plays (off sale) and after it, Quina
+    // The normal card's label is the Quina its price starts from: while Quina n plays and after it, Quina
     // n + 1's. After Quina 5 the Desgraciat (round 6) is no Quina, so Quina 6 is round 7: the label didn't change with it.
     assert.deepEqual(bodies(IDS.normal), [
       normal(1500, null, 1),
-      ...[1350, 1200, 1050, 900, 750].flatMap((c, i) => [normal(c, during, i + 2), normal(c, null, i + 2)]),
-      ...[600, 450, 300, 150].flatMap((c, i) => [normal(c, during, i + 7), normal(c, null, i + 7)]),
+      ...[1350, 1200, 1050, 900, 750].map((c, i) => normal(c, null, i + 2)),
+      ...[600, 450, 300, 150].map((c, i) => normal(c, null, i + 7)),
       normal(null, during),
       normal(null, SALE_REASONS.offSale),
     ]);
     const both = 'Desgraciat i Quina Especial';
     const only = 'Només la Quina Especial';
-    assert.deepEqual(bodies(IDS.especial), [especial(500, null, both), especial(500, during, only), especial(500, null, only), especial(null, during), especial(null, SALE_REASONS.offSale)]);
-    // Rows: the link, then one `sync` row per change (25: the doors, each round's Intro and Bingo, the Desgraciat's and
-    // the Especial's only for their card). No retry, so no alarm.
-    assert.equal(room.writes.filter((k) => k === 'sync').length, 25);
+    assert.deepEqual(bodies(IDS.especial), [especial(500, null, both), especial(500, null, only), especial(null, during), especial(null, SALE_REASONS.offSale)]);
+    // One sync per change. A Bingo no longer reopens a card entry after a regular round.
+    assert.equal(room.writes.filter((k) => k === 'sync').length, 15);
     assert.deepEqual(room.writes.filter((k) => k !== 'sync'), ['link:g-night']);
     assert.deepEqual(room.alarms, []);
   });
@@ -349,9 +346,13 @@ describe('the card entries’ PATCHes (D403)', () => {
     room.ordering.planChanged();
     await room.settle();
     assert.equal(room.comandes.patches().length, 2);
-    // The Bingo: normal cards on sale again, sent at once (the especial, still owed, goes with it).
+    // The Bingo no longer changes availability. The next Intro changes the price.
     room.setRecord(replayJournal(builder.entries.slice(0, at.get('won 1')), 'g-outage'));
     room.ordering.journalled(builder.entries.slice(at.get('check 1'), at.get('won 1')));
+    await room.settle();
+    assert.equal(room.comandes.patches().length, 2);
+    room.setRecord(replayJournal(builder.entries.slice(0, at.get('intro 2')), 'g-outage'));
+    room.ordering.journalled(builder.entries.slice(at.get('won 1'), at.get('intro 2')));
     await room.settle();
     assert.equal(room.comandes.patches().length, 4);
     assert.equal((await room.ordering.status()).retry?.attempt, 2);
@@ -429,7 +430,7 @@ describe('the card entries’ PATCHes (D403)', () => {
     await new Promise((resolve) => setImmediate(resolve));
     for (const r of release.splice(0)) r();
     await room.settle();
-    // The doors' two, then only the latest (Quina 1 won: 13.50 € on sale); the Intro's values were never sent.
+    // The doors' two, then only the latest (Quina 1 won: 13.50 € on sale); the Intro and the win have the same values.
     const normal = patchFor(room, IDS.normal).map((p) => p.body);
     assert.deepEqual(normal, [
       { prices: { variants: [{ variantId: IDS.normalVariant, priceCents: 1500 }] }, priceLabel: 'Des de la Quina 1', availability: { kind: 'available' } },

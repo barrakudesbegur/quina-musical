@@ -69,8 +69,7 @@ const lastBody = (entryId: string) => comandes.patches.filter((p) => p.url.endsW
 /** A card entry's PATCH body: its variant's price when known, with its label (comandes ADR 0013), and its availability. */
 const body = (variantId: string, cents: number | null, reason: string | null, label: string | null = null) => ({
   ...(cents === null ? {} : { prices: { variants: [{ variantId, priceCents: cents }] }, priceLabel: label }),
-  // «Durant la quina» is off sale to the players only (D496); «Ja no es ven» to everyone.
-  availability: reason === null ? { kind: 'available' } : reason === 'Durant la quina' ? { kind: 'unavailable', reason, audience: 'customers' } : { kind: 'unavailable', reason },
+  availability: reason === null ? { kind: 'available' } : { kind: 'unavailable', reason },
 });
 
 /**
@@ -170,7 +169,7 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     await savePlan();
   });
 
-  it('follows the laptop’s journal: a round’s Intro takes normal cards off sale, its Bingo puts them back at the next price', async () => {
+  it('follows the laptop’s journal: the Intro updates the price while normal cards stay on sale through Bingo', async () => {
     const { builder, at } = nightJournal('g-patches');
     const { client } = await laptop('g-patches');
     await upload(client, 'g-patches', builder.entries.slice(0, at.get('doors')));
@@ -188,15 +187,15 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
     expect(patch?.headers.get('authorization')).toBe('Bearer csk_test_vitest');
     expect(patch?.headers.get('comandes-client')).toBe(IDS.clientKey);
     expect(patch?.headers.get('content-type')).toBe('application/json');
-    expect(patch?.body).toEqual(body(IDS.normalVariant, 1350, 'Durant la quina', 'Des de la Quina 2'));
+    expect(patch?.body).toEqual(body(IDS.normalVariant, 1350, null, 'Des de la Quina 2'));
 
-    // Landings and a Check inside the round send nothing; its Bingo does.
+    // Landings and a Check and the Bingo send no duplicate price changes.
     await upload(client, 'g-patches', builder.entries.slice(at.get('intro 1'), at.get('check 1')));
     await synced();
     expect(comandes.patches).toHaveLength(1);
     await upload(client, 'g-patches', builder.entries.slice(at.get('check 1'), at.get('won 1')));
     const now = await synced();
-    expect(comandes.patches).toHaveLength(2);
+    expect(comandes.patches).toHaveLength(1);
     expect(lastBody(IDS.normal)).toEqual(body(IDS.normalVariant, 1350, null, 'Des de la Quina 2'));
     expect(now.windows?.moment).toEqual({ kind: 'between', comingRound: 2 });
     expect(now.entries.map((e) => [e.cardType, e.last?.ok])).toEqual([['normal', true], ['especial', true]]);
@@ -296,8 +295,8 @@ describe('the card entries’ PATCHes from the GameRoom (D403)', () => {
       await upload(client, 'g-rows', builder.entries.slice(0, at.get(name)));
       await synced();
     }
-    // The link (1), the doors' sync (1), Quina 1's Intro (1) and its Bingo (1); the laptop's alarm was already set.
-    expect(rows.read()).toEqual({ ordering: 4, alarms: 0 });
+    // The link (1), the doors' sync (1), Quina 1's Intro (1) and no change at Bingo; the laptop's alarm was already set.
+    expect(rows.read()).toEqual({ ordering: 3, alarms: 0 });
     await rows.undo();
     client.ws.close();
   });

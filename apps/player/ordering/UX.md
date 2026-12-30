@@ -296,26 +296,19 @@ The app's own connection strip («Sense connexió · reconnectant…», `offline
 | **Not open yet** | Normal | «La barra encara no ha obert.» The menu is readable; «+» is disabled | Empty | — |
 | **Closed** | Normal while this phone has orders from tonight, else gone | «La barra ha tancat. Gràcies!» | Tonight's orders, read-only («Lliurada», with comandes's `autoClosed` shown the same) | — |
 
-### 3.11 A card entry unavailable «Durant la quina» (D403, D496)
+### 3.11 Card sales during play
 
-The cloud sets each card entry («Cartró normal», «Cartró especial») in the same PATCH as its price and label:
-- while a round of its type is played (from its Intro to its confirmed win, D429): `unavailable` «Durant la quina»
-  **to the players only** (`audience: 'customers'`, comandes 18b3e12; the user, 4 Dec: "the cards should not be
-  available during the round to buy from the player app … the staff can sell it any moment", D496): a phone's order
-  for it is refused (`unavailable`), the members' apps sell it as available, while a later round of its type remains;
-  in the **last round of its kind** (Quina 10 for the normal card, the Quina Especial for the special one) «Durant la
-  quina» goes to **everyone**: a card sold then plays nothing more (the lead's call, 4 Dec);
-- once no round of its type is left (normal cards after Quina 10, the special card after the Quina Especial, both at
-  the end screen): `unavailable` «Ja no es ven» to **everyone**, staff included ("of course, after the last round of
-  its kind": a card is useless then);
-- otherwise `available`, at the coming round's price.
+The cloud updates each card entry’s availability, price and label together. Players and staff can buy the active
+type while a later round still uses it. At each Intro the price moves to the coming round as before. The last
+round of each type closes sales to everyone at its Intro. After that round and at the end of the night, the
+entry reads «Ja no es ven». The menu explains that rows already complete at physical handover cannot win a Line.
 
 | The 2026 plan | Cartró normal | Cartró especial |
 |---|---|---|
 | The doors | 15,00 € «Des de la Quina 1» | 5,00 € «Desgraciat i Quina Especial» |
-| Quina N (1–5) on | «Durant la quina» (players), its price and label Quina N+1's | on sale, «Desgraciat i Quina Especial» |
+| Quina N (1–5) on | on sale at Quina N+1's price and label | on sale, «Desgraciat i Quina Especial» |
 | After Quina N's Bingo, its Break | Quina N+1's price and label | the same |
-| The Desgraciat on | 7,50 € «Des de la Quina 6» | «Durant la quina» (players), «Només la Quina Especial» |
+| The Desgraciat on | 7,50 € «Des de la Quina 6» | 5,00 € «Només la Quina Especial» |
 | From its last standing, the Descans | 7,50 € «Des de la Quina 6» | 5,00 € «Només la Quina Especial» |
 | Quines 6–9 | as Quines 1–5 | 5,00 € «Només la Quina Especial» |
 | Quina 10 on | «Durant la quina» (everyone: its last round); price and label not sent (comandes keeps 1,50 € «Des de la Quina 10») | on sale |
@@ -327,12 +320,10 @@ The cloud sets each card entry («Cartró normal», «Cartró especial») in the
   «Menjar», «Cartrons», in that order (D495; the user, 4 Dec: "in barra menu, the category pills should be: Begudes,
   Menjar, Cartrons"), and the pills and the sections follow comandes's order (the phone no longer puts the cards
   first). An unavailable entry shows its reason as a slate chip, «Durant la quina» or «Ja no es ven» (never
-  «Esgotat»), its price faded, and its «+» disabled. A tap on it shakes (`refused-tap`); only one off sale to the
-  players for the round (it comes back) shows a one-line note under the row for 3 s: «Es torna a vendre quan s'acabi
+  «Esgotat»), its price faded, and its «+» disabled. A tap on it shakes (`refused-tap`); only an older D496
+  players-only restriction shows a one-line note under the row for 3 s: «Es torna a vendre quan s'acabi
   la quina.»
-- **It changes live:** when the round ends, the menu stream's `menu.entry_updated` makes it available again with the
-  coming round's price. The chip fades out, the price ticks to the new one (`total-tick`), and the «+» comes back with
-  a pop.
+- **It changes live:** the menu stream's `menu.entry_updated` applies the new price and availability.
 - **In the cart when it turns unavailable:** the line greys with «Ara no es ven: treu-ho per demanar» and a one-tap
   «Treu-ho». The button disables until it's gone: «Treu el cartró per demanar».
 - **Its price label:** each card entry carries «Des de la Quina N» (comandes ADR 0013; the user's words, 3 Dec), N the

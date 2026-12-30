@@ -226,6 +226,22 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await shot(page, 'c2-reordered');
       });
 
+      test('3.11: order a card while its round is in play', async ({ page }) => {
+        const card = SEED.cards.normal;
+        await control(`entries/${card.entryId}`, {
+          availability: { kind: 'available' },
+          prices: { variants: [{ variantId: card.variantId, priceCents: 1350 }] },
+          priceLabel: 'Des de la Quina 2',
+        });
+        await openMenu(page, `${base}?demo=play&${hint()}`);
+        const section = page.locator('.menu__section').filter({ has: page.getByTestId('menu-handover') });
+        await expect(section).toContainText('les files que ja estaven completes');
+        await expect(section).toContainText('Des de la Quina 2');
+        await section.getByRole('button', { name: 'Afegir Cartró normal' }).click();
+        await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 1350));
+        await section.screenshot({ path: path.join(SHOTS, `f-${String(size.width)}-active-card.png`), animations: 'disabled' });
+      });
+
       test('3.11 and live changes: a card «Durant la quina» refuses with its reason, then comes back at the new price; a price and a sell-out reach the rows and the bar', async ({ page }) => {
         const card = SEED.cards.normal;
         await openMenu(page, `${base}?demo=play&${hint()}`);
@@ -234,7 +250,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(2, 400));
         await page.waitForTimeout(700);
 
-        // As the cloud sends it during a round of the card's type: off sale to the players only (D496).
+        // Still respect a previous cloud version's players-only block (D496).
         await control(`entries/${card.entryId}`, { availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } });
         const cardRow = page.locator(`[data-testid="product-row"][data-entry="${card.entryId}"]`);
         await expect(cardRow).toContainText('Durant la quina');
