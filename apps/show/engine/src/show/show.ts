@@ -1870,8 +1870,9 @@ export class Show {
       return refuse('Els cartrons de recuperació no corresponen a aquest codi o a aquesta edició.');
     }
     // A code cannot repopulate a deliberately cleared ledger on a running game.
-    const restoreCards = !this.roundInJournal && !this.liveCards && !this.cardsInPlay.length && saved?.current;
-    if (this.allCards.length && !this.cardsInPlay.length && !restoreCards) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
+    // On a fresh spare, an empty string is an explicit list. Only a bare code lacks one.
+    const restoreCards = !this.roundInJournal && !this.liveCards && !this.cardsInPlay.length ? saved?.current : undefined;
+    if (this.allCards.length && !this.cardsInPlay.length && restoreCards === undefined) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
     const cardType = c.cardType ?? defaultCardType(c.kind);
     const side = c.side ?? DEFAULT_SIDE;
     const pool = this.roundPool(cardType, side);
@@ -1897,7 +1898,7 @@ export class Show {
     }
     if (lineFrom != null && lineFrom > c.position + 1) return refuse(`la línia no es pot haver confirmat a la cançó ${lineFrom + 1}: encara no ha sonat`);
     // Commit neither list until the seed, draw number, position and counted song have checked out.
-    if (restoreCards) {
+    if (restoreCards !== undefined) {
       this.setCards(restoreCards);
       this.saveCards();
     }

@@ -218,3 +218,35 @@ test('Plan B uses the actual draw at home and on a fresh spare after a late foll
   assert.deepEqual(manual.send('resumeAt', command).filter(e => e.type === 'reject'), []);
   assert.deepEqual(manual.show.queue, original);
 });
+
+test('Plan B distinguishes an explicitly empty live list from a bare code on a fresh spare', () => {
+  for (const original of ['', '1']) {
+    const shuffled = { ...options, fixedQueue: null };
+    const h = setup(shuffled);
+    h.show.setPlan(SAMPLE_PLAN);
+    h.send('unlock');
+    toggle(h);
+    if (original) observe(h, [1]);
+    h.send('roundIntro');
+    h.send('newRound');
+    h.until(() => h.show.scene === 'play');
+    if (original) h.send('removeCardsInPlay', { ranges: original });
+    const token = h.show.snapshot().resume!;
+    const saved = nextSavedCode(null, token)!;
+    assert.equal(saved, token.text + '|' + original + '|');
+    const spare = setup(shuffled);
+    const bare = resumeCommand(readResume(token.text).point!);
+    assert.ok(spare.send('resumeAt', bare).some(e => e.type === 'reject' && e.reason === 'noCardsInPlay'));
+    const pasted = resumeCommand(readResume(saved).point!);
+    assert.ok(spare.send('resumeAt', { ...pasted, shuffleAttempts: 1 }).some(e => e.type === 'reject'));
+    assert.equal(spare.show.journalSeq, 0);
+    assert.deepEqual(spare.send('resumeAt', pasted).filter(e => e.type === 'reject'), []);
+    assert.deepEqual(spare.show.queue, h.show.queue);
+    assert.equal(spare.show.cardsAtShuffle, original);
+    assert.equal(spare.show.cardsInPlayText, '');
+    assert.deepEqual(replayJournal(entries(spare)), spare.show.record());
+    const manual = setup({ ...shuffled, cardsInPlay: '6' });
+    assert.deepEqual(manual.send('resumeAt', pasted).filter(e => e.type === 'reject'), []);
+    assert.equal(manual.show.cardsInPlayText, '6');
+  }
+});
