@@ -108,7 +108,7 @@ import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam }
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource, type LoopKind } from '../plan/beat.ts';
 import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { freshPossibleWin } from '../game/presenter.ts';
-import { reqIdVia, sameTablet } from '@quina/protocol';
+import { isCloudConsoleId, reqIdVia, sameTablet } from '@quina/protocol';
 import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
@@ -1200,6 +1200,7 @@ export class Show {
   // which remote actually ran the round, even when it disappears from the relay.
   private remoteTablets: readonly string[] = [];
   private activeTablet: string | null = null;
+  private tabletChosenByAction = false;
   private waitingForTablet: 'line' | 'bingo' | null = null;
   private resumeAfterTablet: number | null = null;
   /** A console's open pad (Q33, the state's `padOpen`); `until`: when it clears unless its console says it again (audio
@@ -1622,7 +1623,10 @@ export class Show {
     // A read-only watcher, a refreshed label or a Wii action is not a presenter handoff.
     if (c.from && this.remoteTablets.includes(c.from) && reqIdVia(c.reqId) !== 'wii' &&
         ['roundIntro', 'newRound', 'next', 'hold', 'pause', 'suspense', 'claim', 'checkNext'].includes(c.cmd) &&
-        !this.out.some((e) => e.type === 'reject')) this.activeTablet = c.from;
+        !this.out.some((e) => e.type === 'reject')) {
+      this.activeTablet = c.from;
+      this.tabletChosenByAction = true;
+    }
     this.maybeAutoCheck();
     this.emitState();
     return this.flush();
@@ -1673,7 +1677,7 @@ export class Show {
     this.tickLoop(now);
     const cur = this.current;
     if (this.status === 'playing' && !this.transition && !this.pending && !this.waitingForTablet &&
-        (this.resumeAfterTablet === null || now >= this.resumeAfterTablet)) {
+        (this.resumeAfterTablet === null || (!this.padOpen && now >= this.resumeAfterTablet))) {
       const due = this.timers.autoAt != null && now >= this.timers.autoAt;
       if (due || (cur && this.autoAdvanceAllowed() && now >= this.runOutAt(cur, 0, 0) - this.spin().dTarget - 1)) {
         // Both the scheduled press and the song-end fallback must pass the same last check.
@@ -1697,7 +1701,12 @@ export class Show {
     this.remoteTablets = remoteTablets;
     // On a Wii-led night the only remote may never send an action. Once chosen,
     // a passive second screen cannot take its place just by staying connected.
-    if (!this.activeTablet && remoteTablets.length === 1) this.activeTablet = remoteTablets[0];
+    if (!this.tabletChosenByAction && (!this.activeTablet || isCloudConsoleId(this.activeTablet))) {
+      // Prefer the direct stage connection over an idle cloud page, regardless of join order.
+      const direct = remoteTablets.filter((id) => !isCloudConsoleId(id));
+      if (direct.length === 1) this.activeTablet = direct[0];
+      else if (!this.activeTablet && remoteTablets.length === 1) this.activeTablet = remoteTablets[0];
+    }
     this.tablets = tablets;
     if (this.presenter && !tablets.includes(this.presenter)) this.presenter = null;
     const held = this.twoLevelHeld;

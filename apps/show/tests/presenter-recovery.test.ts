@@ -179,3 +179,22 @@ dataTest('a Wii-only round protects a sole remote, and its reload can recover al
   next(h, mac);
   assert.ok(h.show.transition);
 });
+
+dataTest('a passive cloud viewer joining before the stage does not make an internet outage a tablet loss', () => {
+  const h = setup({ cards: [winner], cardsInPlay: String(winner.id), fixedQueue: queue });
+  h.send('unlock');
+  clients(h, 'cloud:observer');
+  clients(h, 'cloud:observer', tablet);
+  for (let i = 0; i < 4; i++) {
+    next(h, mac, 'wii');
+    h.until(() => h.show.position === i);
+  }
+  clients(h, tablet);
+  assert.equal(h.show.snapshot().waitingForTablet, undefined);
+  clients(h);
+  assert.equal(h.show.snapshot().waitingForTablet, 'line');
+  clients(h, tablet);
+  h.send('padOpen', { pad: 'claim' });
+  h.advance(PACE.minAfterHoldSec + 1);
+  assert.equal(h.show.transition, null);
+});
