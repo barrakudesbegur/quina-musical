@@ -234,8 +234,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
           priceLabel: 'Des de la Quina 4',
         });
         await openMenu(page, `${base}?demo=play&${hint()}`);
-        const section = page.locator('.menu__section').filter({ has: page.getByTestId('menu-handover') });
-        await expect(section).toContainText('Pots jugar la Quina 3 quan rebis el cartró.');
+        const section = page.locator('.menu__section').filter({ has: row(page, 'Cartró normal') });
         await expect(section).toContainText('Preu de la Quina 4');
         await section.getByRole('button', { name: 'Afegir Cartró normal' }).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 1050));
@@ -257,7 +256,6 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await control(`entries/${card.entryId}`, { availability: { kind: 'unavailable', reason: 'Durant la quina', audience: 'customers' } });
         const cardRow = page.locator(`[data-testid="product-row"][data-entry="${card.entryId}"]`);
         await expect(cardRow).toContainText('Durant la quina');
-        await expect(page.getByTestId('menu-handover')).toHaveCount(0);
         await expect(cardRow).not.toContainText('Esgotat');
         await expect(cardRow).toHaveAttribute('data-faded', 'true');
         // aria-disabled: Playwright waits for an enabled control unless forced; the phone's tap lands all the same.

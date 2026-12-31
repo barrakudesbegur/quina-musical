@@ -26,8 +26,8 @@ export interface BarNavigator {
 
 /** What the screens use of the player app around them. */
 export interface OrderingHost {
-  /** The current regular round, if normal cards still have another round to play. */
-  readonly activeCardRound?: string | null;
+  /** Regular cards can be used immediately, even when priced for the next round. */
+  readonly normalCardsInPlay?: boolean;
   /** An ordering cue (it waits for the game's quiet: device/sounds.ts). */
   readonly cue: (cue: OrderCue) => void;
   /** Ajustos › «Sons». */

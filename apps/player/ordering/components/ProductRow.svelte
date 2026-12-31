@@ -38,12 +38,11 @@
     entry: MenuEntry;
     /** A card entry («Cartró normal», «Cartró especial»): its own words off sale (D403). */
     card: boolean;
-    activeCard: boolean;
     /** The event isn't open: nothing can go in. */
     closed: boolean;
   }
 
-  let { store, nav, host, entry, card, activeCard, closed }: Props = $props();
+  let { store, nav, host, entry, card, closed }: Props = $props();
 
   /** How long the card's «Es torna a vendre…» stays under the row. */
   const NOTE_MS = 3000;
@@ -54,10 +53,9 @@
   const faded = $derived(rowFaded(availability));
   const refuses = $derived(rowRefuses(availability, closed));
   const priceText = $derived(price.from ? O.from(euro(price.cents)) : euro(price.cents));
-  // The label stays intact on the order. Here it explains the rate, not when this card can start playing.
-  const title = $derived(entryTitle(activeCard && !faded && entry.priceLabel !== undefined
-    ? { ...entry, priceLabel: O.cardRate(entry.priceLabel) }
-    : entry));
+  // Keep the original label on the order. The menu names the rate because the card can play immediately.
+  const showRate = $derived(host.normalCardsInPlay && entry.id === store.config.cardEntries.normal && !faded && !store.block);
+  const title = $derived(entryTitle(showRate && entry.priceLabel ? { name: entry.name, priceLabel: O.cardRate(entry.priceLabel) } : entry));
   const offSale = $derived(availability.kind === 'unavailable' ? (availability.reason ?? O.unavailable) : null);
 
   const uid = $props.id();

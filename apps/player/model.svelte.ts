@@ -1,7 +1,7 @@
 // The player app's model: Svelte 5 runes over the pure logic. It holds what came in (the feed, the player's
 // saved data, the catalogue, the clock) and derives everything the components show, so components stay thin.
 // Side effects (storage, sounds, vibration, the feed's cards) happen here, never in components.
-import { roundCardType, roundTitle } from '../../packages/ui/plan.ts';
+import { roundCardType } from '../../packages/ui/plan.ts';
 import type { Catalog } from '../../packages/ui/data/catalog.ts';
 import { knownCardTypes } from '../../packages/ui/data/card-types.ts';
 import { touchRelease, touchTap } from '../../packages/ui/sounds/touch.ts';
@@ -640,11 +640,11 @@ export class PlayerApp {
     const app = this;
     return {
       cue: (cue) => app.cue(cue),
-      get activeCardRound() {
-        const { round, scene, plan } = app;
-        if (!round || round.ended || round.kind !== 'normal' || roundCardType(round) !== 'normal') return null;
-        if (scene !== 'play' && scene !== 'check' && scene !== 'celebration') return null;
-        return plan?.rounds.some(r => r.number > round.number && roundCardType(r) === 'normal') ? roundTitle(round, plan) : null;
+      get normalCardsInPlay() {
+        const { scene, round, state } = app;
+        if (scene !== 'roundStart' && scene !== 'play' && scene !== 'check' && scene !== 'celebration') return false;
+        const active = state?.intro ?? (round?.ended ? null : round);
+        return active?.kind === 'normal' && roundCardType(active) === 'normal';
       },
       get soundsOn() {
         return app.soundsOn;

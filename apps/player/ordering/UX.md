@@ -301,7 +301,7 @@ The app's own connection strip («Sense connexió · reconnectant…», `offline
 The cloud updates each card entry’s availability, price and label together. Players and staff can buy the active
 type while a later round still uses it. At each Intro the price moves to the coming round as before. The last
 round of each type closes sales to everyone at its Intro. After that round and at the end of the night, the
-entry reads «Ja no es ven». The menu explains that rows already complete at physical handover cannot win a Line.
+entry reads «Ja no es ven». During a regular round the menu shows «Preu de la Quina N» for the active card’s rate.
 
 | The 2026 plan | Cartró normal | Cartró especial |
 |---|---|---|
@@ -327,14 +327,14 @@ entry reads «Ja no es ven». The menu explains that rows already complete at ph
 - **In the cart when it turns unavailable:** the line greys with «Ara no es ven: treu-ho per demanar» and a one-tap
   «Treu-ho». The button disables until it's gone: «Treu el cartró per demanar».
 - **Its price label:** each card entry carries «Des de la Quina N» (comandes ADR 0013; the user's words, 3 Dec), N the
-  first regular Quina the card plays, set by the cloud in the same PATCH as its price; the special card (D81: one card
+  first regular Quina included in the price, set by the cloud in the same PATCH as its price; the special card (D81: one card
   plays the Desgraciat and the Quina Especial; 5 € fixed) names the rounds it still plays, by their screen names
   (GLOSSARY): «Desgraciat i Quina Especial» before the Desgraciat, «Només la Quina Especial» from its Intro on. The Menú row, the product page, the Cistella line and the Order page show it after the
   card's name, quiet: «Cartró normal · Des de la Quina 3». Each order line sends the label it showed
   (`expectedPriceLabel`), so a label that changed since is refused, never sold at the wrong one (§ 3.4).
 - **A card left in the cart carries on** (the user, 3 Dec: it "carries on to the next Quinas with the new label and
-  lower price"): during the Quina it stays «Ara no es ven» (above); once the Quina is over its line orders again with
-  the new label and price: the old price struck, the new one, an orange edge, and under its name «El teu cartró ara és
+  lower price"): while a later round uses the card, its line can be ordered at the new price as soon as the Intro starts.
+  The cart shows the old price struck, the new one, an orange edge, and under its name «El teu cartró ara és
   des de la Quina 4, i costa menys.» («…, i costa més.» or no price words when it didn't drop; `role="status"`). The
   line glows orange and fades back over 4 s (`card-carried-on`: a colour, so it runs with reduced motion too). The
   note stays until the player orders; no red Notice for it (it's good news). Any other line whose price changed still

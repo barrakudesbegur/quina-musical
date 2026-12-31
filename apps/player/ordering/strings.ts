@@ -30,7 +30,6 @@ export const O = {
   left: (c: number) => `Queden ${String(c)}`,
   unavailable: 'Ara no es ven',
   cardRate: (label: string) => label.replace(/^Des de la Quina (\d+)$/, 'Preu de la Quina $1'),
-  cardHandover: (round: string) => `Pots jugar la ${round} quan rebis el cartró. Les línies que ja estiguin fetes no compten.`,
   cardBackSoon: 'Es torna a vendre quan s’acabi la quina.',
   addLabel: (name: string) => `Afegir ${name}`,
   lessLabel: (name: string) => `Treure ${name}`,

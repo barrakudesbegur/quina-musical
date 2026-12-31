@@ -851,20 +851,6 @@ export const S = {
   },
 
   /** The claim pad (D110, D126; boards Consola-Comprovacio-Ritme ①, -Casos ⑤). */
-  lineIssue: {
-    now: 'Lliurat ara',
-    after: (position: number) => position < 0 ? 'Lliurat abans de començar' : `Lliurat · cançó ${position + 1}`,
-    paper: 'Lliurament verificat en paper',
-    changed: 'S’ha desfet una cançó. Revisa les files.',
-    excluded: (rows: string) => `No compta per a línia · ${rows}`,
-    blocked: 'Encara no té cap altra línia.',
-    correct: 'Corregeix',
-    clear: 'Esborra el lliurament',
-    cancel: 'Cancel·la',
-    ask: (id: number) => `El #${id} ja tenia línia en rebre’l?`,
-    verify: (id: number) => `Verifica amb qui el va lliurar quina va ser l’última fila completada abans de rebre el #${id}.`,
-    row: (number: number) => `Fila ${number}`,
-  },
   numpad: {
     label: 'Cantar cartrons',
     /** What's claimed: the show knows it, so the pad doesn't ask (F13). */
@@ -1168,7 +1154,6 @@ export const S = {
     sfx: 'So',
     roundIntro: 'Començar quina',
     claim: 'Comprovar cartró',
-    setLineIssue: 'Lliurament del cartró',
     checkStart: 'Comprovar',
     checkNext: 'Destapa',
     checkBack: 'Enrere',

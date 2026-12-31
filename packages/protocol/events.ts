@@ -785,11 +785,6 @@ export interface ShowState {
   heat: number | null;
   cards: CardsInfo;
   possibleWinners: PossibleWinners;
-  /** PRIVATE. Rows already complete on physical handover, indexed like the Check (zero-based). */
-  lineIssues?: {
-    revision: string;
-    entries: { cardId: number; position: number; paper: boolean; changed: boolean; excluded: number[]; blocked: boolean }[];
-  };
   /** PRIVATE: the console's Futur tab; absent without cards in play or from an older engine. */
   future?: FutureInfo | null;
   /** PRIVATE (console only): in a Desgraciat round, the cards still standing; null otherwise or without cards in play. */

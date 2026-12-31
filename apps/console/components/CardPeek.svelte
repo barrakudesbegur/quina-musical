@@ -16,7 +16,6 @@
   import { S } from '../strings.ts';
   import Chip from '../../../packages/ui/components/Chip.svelte';
   import Cover from './Cover.svelte';
-  import LineIssue from './LineIssue.svelte';
   import Icon from './Icon.svelte';
 
   type Shown = Extract<CardPeek, { status: 'ok' }>;
@@ -38,13 +37,11 @@
 
 <div class="card-peek" data-future={future || undefined} data-testid="card-peek" data-card-id={peek.cardId}>
   <div class="card-peek__side">
-    <div class="card-peek__chips">
+    <p class="card-peek__chips">
       {#if chip}<Chip class="card-type-chip" color="cyan" icon={chip.special ? 'star' : null} label={chip.label} />{/if}
       {#if peek.notSold}<span class="candidate-list__warn" title={S.future.notSoldLong}>{S.cerca.notSold}</span>{/if}
-      {#if !standing && !future && model.claimKind === 'line'}
-        {#key peek.cardId}<LineIssue cardId={peek.cardId} />{/key}
-      {/if}
-    </div>
+    </p>
+
     {#if standing}
       <p class="card-peek__headline">{standing.fallen ? S.cerca.fallen : S.cerca.standing}</p>
       <p class="card-peek__line">{S.cerca.playedOf(peek.played, peek.cells.length)}</p>

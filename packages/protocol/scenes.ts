@@ -54,7 +54,7 @@ const PAUSED_OK: readonly CommandName[] = ['next', 'intervalSkip', 'intervalBack
  * builds out of Pausa, which brings Pausa back, so without this nothing could be sent from the pad during a resumed
  * round's first Spin. In a Check or a Celebration the presenters end Pausa first.
  */
-const PAUSED_PLAY_OK: readonly CommandName[] = ['claim', 'setLineIssue', 'finale', 'toggleClaimPad'];
+const PAUSED_PLAY_OK: readonly CommandName[] = ['claim', 'finale', 'toggleClaimPad'];
 /** Where Parlem acts (`hold`). */
 const PARLEM: readonly ShowScene[] = ['play', 'check', 'celebration', 'interval', 'before', 'after'];
 const celebratingLine = (c: SceneContext) => c.scene === 'celebration' && c.celebrating === 'line';
@@ -102,7 +102,6 @@ const RULES = {
   // From the Welcome, on to round 1's prizes.
   roundIntro: (c) => c.scene === 'before' || (c.scene === 'roundStart' && c.introWelcome === true) || c.scene === 'interval' || c.scene === 'after' || (celebratingBingo(c) && c.lastRound !== true),
   claim: ['play', 'check', 'celebration'],
-  setLineIssue: (c) => c.scene === 'play' || c.scene === 'check' || celebratingLine(c),
   checkStart: ['check'],
   // The presenter-paced Check (D107–D110). A Claim under review waits in its Check scene with whatever was playing
   // (D118–D121), until reviewEnd; a Pausa there is only by hand, as anywhere.

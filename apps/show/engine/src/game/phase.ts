@@ -39,7 +39,7 @@
 import { cardSongIds, completions, queuePositions, standingCourse } from './cards.ts';
 import { seededRandom } from '../rng.ts';
 import { HEAT_BANDS, type PhaseName } from '@quina/protocol';
-import type { Card, CompletionKind, LineEligible } from './cards.ts';
+import type { Card, CompletionKind } from './cards.ts';
 
 /** What the Line/Bingo model climbs towards (the Desgraciat round has its own: standingPlan). */
 export type WinKind = CompletionKind;
@@ -92,8 +92,6 @@ export interface PhasePlanOptions {
   cards: ReadonlyArray<Card>;
   queue: ReadonlyArray<number>;
   kind: WinKind;
-  /** Same per-row rule as the Check. Never affects a full card. */
-  lineEligible?: LineEligible;
   startPosition?: number;
   seed?: number;
   random?: () => number;
@@ -219,7 +217,6 @@ export interface WinChanceOptions {
   cards: ReadonlyArray<Card>;
   queue: ReadonlyArray<number>;
   kind: WinKind;
-  lineEligible?: LineEligible;
   /** Songs in the window. */
   within?: number;
   /** Chance that a card in play is live (sold and claimed in time). */
@@ -236,7 +233,6 @@ export function winChanceSeries({
   cards,
   queue,
   kind,
-  lineEligible,
   from = 0,
   to = queue.length,
   within = PHASE_MODEL_DEFAULTS.chanceWindowSongs,
@@ -256,8 +252,6 @@ export function winChanceSeries({
   cards.forEach((card, c) => {
     missing.push(
       cardSongIds(card).map((line, l) => {
-        // A pre-existing row cannot complete a Line or disqualify another row as already won.
-        if (kind === 'line' && lineEligible && !lineEligible(card.id, l)) return Infinity;
         let m = 0;
         for (const id of line) {
           const i = pos.get(id);
@@ -291,11 +285,11 @@ export function winChanceSeries({
 }
 
 /** The public chance of a win within the next `within` songs, at one position. See winChanceSeries. */
-export function winChance({ cards, queue, position, kind, lineEligible, within, live }: WinChanceOptions & {
+export function winChance({ cards, queue, position, kind, within, live }: WinChanceOptions & {
   /** Songs before this queue index have landed. */
   position: number;
 }): number {
-  return winChanceSeries({ cards, queue, kind, lineEligible, from: position, to: position + 1, within, live })[0] ?? 0;
+  return winChanceSeries({ cards, queue, kind, from: position, to: position + 1, within, live })[0] ?? 0;
 }
 
 /**
@@ -322,7 +316,7 @@ export function midThresholdFor(kind: WinKind, cardsInPlayCount: number, config?
  * The Phase and Heat for every queue position from `startPosition` to the end of the queue. plan[i] is
  * for queue index startPosition + i. The same options and seed always give the same plan.
  */
-export function phasePlan({ cards, queue, kind, lineEligible, startPosition = 0, seed = 0, random, cardsInPlayCount, config }: PhasePlanOptions): PhaseStep[] {
+export function phasePlan({ cards, queue, kind, startPosition = 0, seed = 0, random, cardsInPlayCount, config }: PhasePlanOptions): PhaseStep[] {
   const cfg = resolvePhaseConfig(config);
   const rand = random ?? seededRandom(seed);
   const start = Math.max(0, Math.min(queue.length, Math.floor(startPosition)));
@@ -330,14 +324,14 @@ export function phasePlan({ cards, queue, kind, lineEligible, startPosition = 0,
   const cardCount = cardsInPlayCount ?? cards.length;
 
   // 1. The known future: every completion, and the distinct positions where a win is possible.
-  const all = completions(cards, queue, kind, 0, lineEligible);
+  const all = completions(cards, queue, kind, 0);
   const completesAt = new Map<number, number>();
   for (const c of all) completesAt.set(c.index, (completesAt.get(c.index) ?? 0) + 1);
   const targetPositions = [...completesAt.keys()].filter((i) => i >= start).sort((a, b) => a - b);
   const passedBeforeStart = [...completesAt.keys()].filter((i) => i < start);
 
   // 2. The public chance and the mid threshold.
-  const chance = winChanceSeries({ cards, queue, kind, lineEligible, from: start, within: cfg.chanceWindowSongs, live: cfg.liveCardProbability });
+  const chance = winChanceSeries({ cards, queue, kind, from: start, within: cfg.chanceWindowSongs, live: cfg.liveCardProbability });
   const threshold = midThresholdFor(kind, cardCount, cfg);
   const crossingOffset = chance.findIndex((p) => p >= threshold);
   const crossing = crossingOffset < 0 ? Infinity : start + crossingOffset;

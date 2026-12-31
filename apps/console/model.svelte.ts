@@ -31,7 +31,6 @@ import type { ConsoleMoment } from './logic/update-holds.ts';
 import { NO_PAD_OPEN, NO_PAD_PRESSES, ownPad, padElsewhere, padOpenStep, padPressStep, type OwnPad, type PadOpenMemory, type PadPressesSeen } from './logic/pad-open.ts';
 import {
   addTyped,
-  claimedCards,
   NO_PAD_HOLD,
   openPad,
   PAD_HOLD,
@@ -256,19 +255,8 @@ export class ConsoleModel {
   });
   /** What a Claim is now (F13: the pad never asks; show-data.ts claimKind). */
   readonly claimKind = $derived(claimKind(this.show.state));
-  readonly padDraft = $derived(this.pad ? padClaim(this.pad, this.padRules, this.claimKind) : null);
-  reviewingIssue = $state<number | null>(null);
-  /** Suppress the default action (including Wii) during paper review and for ineligible Lines. */
-  readonly padClaim = $derived.by(() => {
-    const draft = this.padDraft;
-    if (draft?.kind !== 'line') return draft;
-    const entries = this.show.state?.lineIssues?.entries ?? [];
-    const blocked = claimedCards(draft).some(id => {
-      const issue = entries.find(e => e.cardId === id);
-      return issue?.blocked || (this.reviewingIssue === id && !issue);
-    });
-    return blocked ? null : draft;
-  });
+  /** What the pad's «Comprovar» would claim now, or null. */
+  readonly padClaim = $derived(this.pad ? padClaim(this.pad, this.padRules, this.claimKind) : null);
   /** What the finalists' pad's big button would send now, or null. */
   readonly finaleCommand = $derived(this.finalePad ? finalePadCommand(this.finalePad, CONSOLE.finale.minFinalists) : null);
   /** "Go ahead" here: the control drawn as primary, and what the Wii's A sends (logic/default-action.ts); with a pad open
@@ -312,9 +300,8 @@ export class ConsoleModel {
   });
   /** The round's first Line and Quina, and who gets them, once the cards and the songs to come are known (Futur,
    * Cerca's card). */
-  readonly excludedLines = $derived(new Map(this.show.state?.lineIssues?.entries.map(issue => [issue.cardId, issue.excluded])));
   readonly forecast = $derived(
-    this.show.state && this.roundSongs && this.roundCards.length ? forecastWins(this.roundCards, this.inPlay, this.roundSongs, this.show.state.round.lineConfirmed, this.excludedLines) : null,
+    this.show.state && this.roundSongs && this.roundCards.length ? forecastWins(this.roundCards, this.inPlay, this.roundSongs, this.show.state.round.lineConfirmed) : null,
   );
   /** No valid cards in play for the round in play or about to be shuffled (D335): the alert banner opens the menu's
    * «Cartrons venuts». */
@@ -500,7 +487,6 @@ export class ConsoleModel {
 
   /** Open the claim pad: from now until it closes, no song lands (F8). */
   openPad(): void {
-    this.reviewingIssue = null;
     this.pad = openPad();
     this.padHold = NO_PAD_HOLD;
     this.padTalk = null;
@@ -569,7 +555,6 @@ export class ConsoleModel {
   }
 
   padPress(key: PadKey): void {
-    this.reviewingIssue = null;
     if (this.pad) this.pad = padKey(this.pad, key, this.padRules);
   }
 
@@ -582,7 +567,6 @@ export class ConsoleModel {
   }
 
   padRemove(cardId: number): void {
-    this.reviewingIssue = null;
     if (this.pad) this.pad = removeChip(this.pad, cardId);
   }
 
@@ -591,7 +575,6 @@ export class ConsoleModel {
     if (!this.pad) return null;
     const claim = this.padClaim;
     if (!claim) {
-      if (this.padDraft) return null;
       this.padAdd();
       return null;
     }

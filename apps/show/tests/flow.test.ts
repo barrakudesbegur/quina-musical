@@ -87,30 +87,30 @@ test('the scene rules: what each scene accepts (the agreed table; `before`, the 
     ['roundStart, introduced after a Break', { scene: 'roundStart', introduced: true, introAfterBreak: true }, ['newRound', 'back']],
     // Barreja only once a round is introduced (2.4): never twice, never from play.
     ['roundStart, shuffled', { scene: 'roundStart' }, ['next']],
-    ['play', { scene: 'play' }, [...PLAY, 'claim', 'setLineIssue', 'finale', 'finaleCue']],
+    ['play', { scene: 'play' }, [...PLAY, 'claim', 'finale', 'finaleCue']],
     // The corn-seed storm in the night's last round too (D155).
-    ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'setLineIssue', 'finale', 'finaleCue', 'storm']],
+    ['play, the last round', { scene: 'play', lastRound: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'storm']],
     // The Check's own Parlem through the whole Check (D368).
-    ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'hold', 'claim', 'setLineIssue', ...CHECK, 'celebrationMusic', 'storm']],
+    ['check, the last round', { scene: 'check', lastRound: true }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic', 'storm']],
     ['interval after the last round', { scene: 'interval', lastRound: true }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'intervalEnd', 'throw']],
-    ['check', { scene: 'check' }, ['back', 'hold', 'claim', 'setLineIssue', ...CHECK, 'celebrationMusic']],
+    ['check', { scene: 'check' }, ['back', 'hold', 'claim', ...CHECK, 'celebrationMusic']],
     // Parlem in every Celebration (D117).
-    ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'setLineIssue', 'celebrationMusic']],
+    ['celebration (Line)', { scene: 'celebration', celebrating: 'line' }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic']],
     ['celebration (Bingo)', { scene: 'celebration', celebrating: 'bingo' }, ['hold', 'confirmLine', 'roundIntro', 'claim', 'celebrationMusic', 'interval']],
     // After the night's last round comes only the end of the night (whats-left 1.2): no Interval, no next round's intro.
     // The corn-seed storm in the last round's Celebrations too (D642): right after its last Bingo, as usual.
     ['celebration (Bingo), the last round', { scene: 'celebration', celebrating: 'bingo', lastRound: true }, ['hold', 'confirmLine', 'claim', 'celebrationMusic', 'storm']],
-    ['celebration (Line), the last round', { scene: 'celebration', celebrating: 'line', lastRound: true }, ['next', 'hold', 'confirmLine', 'claim', 'setLineIssue', 'celebrationMusic', 'storm']],
+    ['celebration (Line), the last round', { scene: 'celebration', celebrating: 'line', lastRound: true }, ['next', 'hold', 'confirmLine', 'claim', 'celebrationMusic', 'storm']],
     // Parlem ducks the Break's music (F32).
     ['interval', { scene: 'interval' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'intervalEnd', 'throw']],
     // Parlem ducks the end's music too (Q13).
     ['after', { scene: 'after' }, ['hold', 'roundIntro', 'resumeAt', 'intervalSkip', 'intervalBack', 'intervalSet', 'storm']],
     ['roundStart with a set still on', { scene: 'roundStart', intervalMusic: true }, ['next', 'intervalSkip', 'intervalBack']],
-    ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'setLineIssue', 'finale', 'finaleCue', 'intervalSkip', 'intervalBack']],
+    ['play with the breaks\' set still on', { scene: 'play', intervalMusic: true }, [...PLAY, 'claim', 'finale', 'finaleCue', 'intervalSkip', 'intervalBack']],
     // Pausa (D128): Next ends it with a transition; the Pausa set can be skipped, and go back a track.
     // In a round in play the pads' claim and finalists go through too: a pad's Aguanta brings Pausa back in a resumed
     // round's first Spin. In a Check or a Celebration the presenters end Pausa first.
-    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet', 'claim', 'setLineIssue', 'finale', 'toggleClaimPad']],
+    ['paused in play', { scene: 'play', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet', 'claim', 'finale', 'toggleClaimPad']],
     ['paused in a Celebration', { scene: 'celebration', celebrating: 'line', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet']],
     ['paused at a round\'s start', { scene: 'roundStart', paused: true }, ['next', 'intervalSkip', 'intervalBack', 'intervalSet']],
     ['paused in the Break', { scene: 'interval', paused: true }, ['intervalSkip', 'intervalBack', 'intervalSet']],

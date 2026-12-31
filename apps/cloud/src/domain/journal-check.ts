@@ -142,7 +142,6 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   },
   'song.landed': { round, position, songId: integer(0) },
   'landing.undone': { round, position, songId: integer(0) },
-  'line.issue': { round, cardId: integer(1, 99_999), landing: nullable(integer(-1)), row: optional(integer(0, 2)) },
   'line.confirmed': { round, fromPosition: integer(-1, 4999) },
   'cards.set': { ranges: text(2000, true) },
   // `targetEndMs`: the round's target set again («Auto» picked during a round, Q35); absent otherwise.

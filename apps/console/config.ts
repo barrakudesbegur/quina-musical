@@ -118,7 +118,7 @@ export const DEFAULT_THEME: Theme = 'auto';
 /** Every command the console sends (its toasts name each one; strings.ts labels them all). */
 export const CONSOLE_COMMANDS = [
   'next', 'back', 'hold', 'suspense', 'setPace', 'setGame', 'confirmLine', 'newRound', 'panic', 'sfx',
-  'roundIntro', 'claim', 'setLineIssue', 'checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd', 'winnerInfo', 'winnerAdd', 'winnerArchive',
+  'roundIntro', 'claim', 'checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd', 'winnerInfo', 'winnerAdd', 'winnerArchive',
   'celebrationMusic', 'interval', 'endGame', 'pause',
   'intervalSkip', 'resumeAt', 'revealPrizes', 'setVolume', 'throw', 'storm', 'finale', 'finaleCue', 'getUpcoming',
   'intervalSet', 'intervalEnd', 'setAutoSound', 'soundTest', 'addCardsInPlay', 'removeCardsInPlay', 'twoLevelHold', 'padOpen', 'padPress', 'toggleClaimPad', 'testReset', 'testJump', 'testPreview',

@@ -288,7 +288,6 @@ export type JournalEntry =
   | RoundResumedEntry
   | SongLandedEntry
   | LandingUndoneEntry
-  | (EntryBase & { kind: 'line.issue'; round: number; cardId: number; landing: number | null; row?: number })
   | LineConfirmedEntry
   | CardsSetEntry
   | SettingsChangedEntry
@@ -320,26 +319,6 @@ export interface RecordedLanding {
   hookId?: string;
 }
 
-/** Private proof of a numbered handover. Index into the append-only landings, including undos.
- * A row identifies the last already-complete row verified on paper instead of a live handover. */
-export interface LineIssue {
-  cardId: number;
-  landing: number;
-  row?: number;
-}
-
-export interface LineIssues {
-  version: number;
-  entries: LineIssue[];
-}
-
-/** One deliberate correction at a time. A clear still advances the version for stale tablets. */
-export function updateLineIssues(current: LineIssues | undefined, edit: { cardId: number; landing: number | null; row?: number }): LineIssues {
-  const entries = current?.entries.filter(issue => issue.cardId !== edit.cardId) ?? [];
-  if (edit.landing !== null) entries.push({ cardId: edit.cardId, landing: edit.landing, ...(edit.row !== undefined ? { row: edit.row } : {}) });
-  return { version: (current?.version ?? 0) + 1, entries };
-}
-
 /** A hook a song landed on (D643). */
 export interface LandedHook {
   songId: number;
@@ -365,7 +344,6 @@ export interface RecordedRound {
   climbingTo: ClimbTarget;
   climbFrom: number;
   landings: RecordedLanding[];
-  lineIssues?: LineIssues;
   shuffleSeed: number;
   shuffleAttempts: number;
   /** The drum's tile order (D237); absent in an older journal. */
@@ -654,14 +632,6 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       const landing = round.landings.findLast((l) => !l.undone && l.position === entry.position);
       if (landing) landing.undone = true;
       round.position = entry.position - 1;
-      return;
-    }
-    case 'line.issue': {
-      const round = currentRound(record, entry);
-      if (round.kind === 'desgraciat' || (entry.landing !== null && entry.landing !== -1 && round.landings[entry.landing]?.undone !== false)) {
-        throw new JournalError(`entry ${entry.seq}: invalid handover landing`);
-      }
-      round.lineIssues = updateLineIssues(round.lineIssues, entry);
       return;
     }
     case 'line.confirmed': {

@@ -303,13 +303,6 @@ export const COMMANDS = Object.freeze({
    * fanfare and no failure music: the next Claim's Check, else the round in Parlem (Hold reason `discarded`).
    */
   reviewEnd: { claimId: { type: 'string', maxLength: 40 }, outcome: { type: 'string', oneOf: REVIEW_OUTCOMES } },
-  /** A physical handover, a verified row on paper, or a correction. The show owns the landing boundary. */
-  setLineIssue: {
-    revision: { type: 'string', maxLength: 200 },
-    cardId: { type: 'integer', min: 1, max: 99999 },
-    action: { type: 'string', oneOf: ['now', 'paper', 'clear'] },
-    row: { type: 'integer', min: 0, max: 2, optional: true },
-  },
   /** Set or edit a Winner's name and notes (PRIVATE), at any time. An empty string clears one. */
   winnerAdd: {
     targetGame: { type: 'string', maxLength: 100 },
@@ -531,7 +524,6 @@ const REFINE: Partial<Record<CommandName, (message: Record<string, unknown>) => 
   testJump: (m) => m.preview !== undefined && m.songs === undefined ? 'only a song jump uses a preview'
     : (m.check === undefined) !== (m.cardId === undefined) || (m.check !== undefined && m.songs !== undefined)
     ? 'testJump needs both check and cardId instead of songs' : null,
-  setLineIssue: (m) => (m.action === 'paper') !== (m.row !== undefined) ? 'only a paper check needs a row' : null,
   claim: (m) => ((m.cardId === undefined) === (m.cardIds === undefined) ? 'claim needs exactly one of cardId and cardIds' : null),
   setPace: (m) => (m.auto === true && (m.pace !== undefined || m.delta !== undefined) ? 'setPace: auto takes no pace or delta' : null),
   // Each slider's own highest percent (D157).

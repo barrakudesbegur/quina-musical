@@ -66,7 +66,6 @@
           inPlay: model.inPlay,
           songs,
           lineConfirmed: snap.round.lineConfirmed,
-          excluded: model.excludedLines.get(search.cardId),
           forecast: snap.round.kind === 'desgraciat' ? null : model.forecast,
           standing: snap.round.kind === 'desgraciat' ? { cardIds: snap.standing?.cardIds ?? null } : null,
         })
@@ -181,7 +180,7 @@
             {/if}
           </div>
           {#if peek?.status === 'ok'}
-            <Switch layout="inline" class="search-tab__future" icon="eye" label={S.cerca.showFuture} checked={search.cardFuture} onchange={(on) => (search.cardFuture = on)} />
+            <Switch layout="track" class="search-tab__future" icon="crystal-ball" label={S.cerca.showFuture} checked={search.cardFuture} onchange={(on) => (search.cardFuture = on)} />
           {/if}
         </div>
       </div>

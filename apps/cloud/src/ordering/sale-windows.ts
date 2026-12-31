@@ -3,8 +3,7 @@
 // reading of the rule: room.ts sends what it gives to comandes's card entries (D401), so cards ordered from a phone, sold
 // at the bar and sold between the tables all follow it (D403: "it covers every sale").
 //
-// Players and staff can buy a card during play while a later round still uses it. Its price drops at the Intro
-// exactly as it did for the staff. Handing out a printed number is a separate, local show action.
+// Players and staff can buy a card during play while a later round still uses it. The price still updates at the Intro.
 // - the final round of a type (Quina 10, the Quina Especial) still takes it off sale to everyone at its Intro;
 // - otherwise a type sells at the coming round's price (D61, protocol roundCardPrice); before the night, Quina 1's;
 // - a type no round from the coming one on plays is off sale: normal cards after Quina 10, the especial card once the

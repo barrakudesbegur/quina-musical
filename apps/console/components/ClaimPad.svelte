@@ -32,7 +32,6 @@
   import NumberPad from '../../../packages/ui/components/NumberPad.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
   import NowLine from './NowLine.svelte';
-  import LineIssue from './LineIssue.svelte';
   import { touchPress, touchTap } from '../../../packages/ui/sounds/touch.ts';
 
   const model = getConsole();
@@ -46,7 +45,7 @@
   const pad = $derived(model.pad);
   const kind = $derived(model.claimKind);
   const claim = $derived(model.padClaim);
-  const ids = $derived(model.padDraft ? claimedCards(model.padDraft) : (pad?.chips.map((c) => c.cardId) ?? []));
+  const ids = $derived(claim ? claimedCards(claim) : (pad?.chips.map((c) => c.cardId) ?? []));
   const isDefault = $derived(model.defaultAction?.control === 'claimPad');
   const full = $derived(pad !== null && pad.chips.length >= model.padRules.maxCards);
   /** The digits that can still lead to a printed card's number (F43: the others are disabled, as on the phone). */
@@ -82,8 +81,7 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
-    if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('.line-issue')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       model.closePad();
@@ -164,11 +162,6 @@
       <div class="claim-pad__talk">
         <HoldModeButton mode="talk" active={talkMode(model.show.state)} enabled={model.controls.hold.enabled} />
       </div>
-      {#if kind === 'line' && model.show.state?.lineIssues && ids.length}
-        <div class="claim-issues">
-          {#each ids as cardId (cardId)}<LineIssue {cardId} claim />{/each}
-        </div>
-      {/if}
       <Button
         {...asDefault(ACTIONS.padSubmit, isDefault)}
         class="claim-pad__submit"
@@ -180,45 +173,3 @@
     </div>
   </section>
 {/if}
-
-<style>
-  @layer app {
-    .claim-issues {
-      grid-column: 1 / -1;
-      display: grid;
-      gap: var(--space-2);
-      max-block-size: 8rem;
-      overflow: auto;
-      padding: var(--space-1);
-    }
-
-    .claim-issues:empty {
-      display: none;
-    }
-
-    @media (orientation: landscape) and (min-width: 48rem) {
-      .claim-pad__actions:has(.claim-issues:not(:empty)) {
-        grid-template-rows: auto minmax(9rem, 1.25fr) auto minmax(6rem, 1.35fr);
-      }
-
-      /* Keep the last keypad row accessible when several candidates wrap on a short tablet. */
-      .claim-pad__entry {
-        overflow-y: auto;
-      }
-
-      @media (max-height: 46rem) {
-        .claim-pad__entry {
-          gap: var(--space-1);
-        }
-
-        .claim-pad__entry :global(.numpad__key) {
-          --key-height: 48px;
-        }
-
-        .claim-pad__actions:has(.claim-issues:not(:empty)) .claim-pad__cancel {
-          --button-min-height: 4rem;
-        }
-      }
-    }
-  }
-</style>

@@ -87,9 +87,7 @@ import type {
   NightSchedule,
 } from '@quina/protocol';
 import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, TRIO, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
-import { issueLanding, resolveIssue } from '../game/line-issues.ts';
-import { updateLineIssues, type LineIssues } from '@quina/protocol';
-import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type LineEligible, type PrintedCard } from '../game/cards.ts';
+import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { suspenseTiming } from '../plan/check-suspense.ts';
 import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -1026,8 +1024,6 @@ export class Show {
   /** This round's landings as the planner remembers them (its rotation memory); the state shows their HistoryEntry part. */
   history: (HistoryEntry & PlanMemory)[] = [];
   landings: Landing[] = [];
-  private lineIssues?: LineIssues;
-  private resolvedIssues = new Map<number, ReturnType<typeof resolveIssue>>();
   nudge = 1;
   /** Auto's second gear on the late and final Phases' songs (plan/night.ts lateFactor); 1: none. */
   late = 1;
@@ -1420,9 +1416,6 @@ export class Show {
         else this.roundIntro(number, kind, cardType, side, { welcome: c.welcome });
         break;
       }
-      case 'setLineIssue':
-        this.setLineIssue(reqId, c);
-        break;
       case 'claim': {
         const kind = c.kind ?? this.phaseModel.kind;
         // Several numbers from the claim pad: one Claim each, checked in turn (D110). checkCommand lets exactly one of the two through.
@@ -1432,7 +1425,6 @@ export class Show {
         // A number that isn't printed refuses the whole claim, privately (D126): the presenter retypes it.
         // `detail`: the unknown numbers, comma-separated, so the claim pad marks the wrong chip and keeps the others.
         else if (unknown.length) this.reject(reqId, c.cmd, 'unknownCard', unknown.join(','));
-        else if (kind === 'line' && cardIds.some(id => this.blockedLine(id))) this.reject(reqId, c.cmd, 'invalid', 'La línia ja estava feta en rebre el cartró.');
         else for (const cardId of cardIds) this.claim(cardId, kind);
         break;
       }
@@ -1475,10 +1467,6 @@ export class Show {
             break;
           }
           this.journal({ kind: 'winner.archived', claimId: c.claimId, remove: c.remove }, atMs);
-          break;
-        }
-        if (c.round === this.round.number && c.kind === 'line' && this.blockedLine(c.cardId)) {
-          this.reject(reqId, c.cmd, 'invalid', 'La línia ja estava feta en rebre el cartró.');
           break;
         }
         const planned = roundPlan(this.plan, c.round);
@@ -1776,7 +1764,6 @@ export class Show {
     this.position = -1;
     this.resetLive({ keepMusic });
     this.landings = [];
-    this.refreshIssues(undefined);
     // The round's Claims, Check, Celebration and Interval end with it; the Winners stay with the Game.
     this.claims = [];
     this.reviewMarks.clear();
@@ -1887,7 +1874,6 @@ export class Show {
     this.position = position;
     const now = this.env.now();
     const nowMs = this.env.nowMs();
-    this.refreshIssues(undefined);
     this.landings = this.queue.slice(0, position + 1).map((songId, p) => ({ songId, position: p, atMs: nowMs, undone: false, T: now }));
     this.claims = [];
     this.reviewMarks.clear();
@@ -2065,7 +2051,6 @@ export class Show {
       number: round.number, kind: round.kind, cardType, side, pool: this.roundPool(cardType, side) ?? DEFAULT_POOL,
       startedAtMs: round.startedAtMs, targetEndMs: round.targetEndMs, lineConfirmed: round.climbingTo === 'bingo',
     };
-    this.refreshIssues(round.lineIssues);
     this.phaseModel = { kind: round.climbingTo, start: round.climbFrom, seed: round.phaseSeed, valid: [], plan: null };
     this.shuffleSeed = round.shuffleSeed;
     this.shuffleAttempts = round.shuffleAttempts;
@@ -2198,7 +2183,6 @@ export class Show {
         position: this.position,
         climbingTo: this.phaseModel.kind,
         climbFrom: this.phaseModel.start,
-        ...(this.lineIssues ? { lineIssues: structuredClone(this.lineIssues) } : {}),
         landings: this.landings.map(({ position, songId, atMs, undone, hookId }) => ({ position, songId, atMs, undone, ...(hookId != null ? { hookId } : {}) })),
         shuffleSeed: this.shuffleSeed,
         shuffleAttempts: this.shuffleAttempts,
@@ -3014,7 +2998,7 @@ export class Show {
     this.emit({ type: 'transition.landed', id: t.id, songId: t.songId, position: t.targetPos, atMs: this.env.toEpochMs(t.T) });
     this.scheduleHeatSample(t.T, t.targetPos);
     this.updateNudge({ landing: true });
-    this.aimedSlotSec = slotSec(this.landingTiming(completes));
+    this.aimedSlotSec = slotSec({ pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 });
     if (t.afterLanding === 'back') this.undo();
     else if (t.afterLanding === 'hold' || t.afterLanding === 'claim') this.enterHold(t.afterLanding);
     // A Suspense pressed in the Spin's last moment (D177): B is held, so the new song goes into Aguanta.
@@ -3023,11 +3007,6 @@ export class Show {
     // The song two ahead decodes once the landing is past (ENGINE.decodeAfterLandingSec).
     this.prefetch(t.T + ENGINE.decodeAfterLandingSec);
     this.emitState();
-  }
-
-  /** Auto and the slot remembered for the next journal entry use the same completion rule. */
-  private landingTiming(completes: number) {
-    return { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 };
   }
 
   /** `completes`: cards this landing probably completes. */
@@ -3041,7 +3020,7 @@ export class Show {
    * boundary nearest the slot (pace.ts alignedPress), else one slot after the landing. Never before `earliest`.
    */
   autoPressAfter(landedAt: number, completes: number, earliest: number): number {
-    const timing = this.landingTiming(completes);
+    const timing = { pace: this.songPace(), phase: this.phaseName(), nudge: this.nudge, late: this.late, minStretch: completes > 0 ? PACE.completionStretch : 1 };
     const slot = slotSec(timing);
     // A slot stretched for a Claim is a minimum: the landing never comes sooner.
     const aligned = this.phrasePress(landedAt + slot, slot, Math.max(earliest, landedAt + PACE.minSoloSec), completes > 0 ? 1 : undefined);
@@ -3373,11 +3352,6 @@ export class Show {
     const landing = [...this.landings].reverse().find((l) => !l.undone && l.position === this.position);
     if (landing) landing.undone = true;
     this.position -= 1;
-    if (this.lineIssues?.entries.length) {
-      this.refreshIssues(this.lineIssues);
-      // A replay of this landing can now win. Back itself ends in Hold.
-      if (this.phaseModel.kind === 'line') this.rebuildPhase({ songsMove: 'none' });
-    }
     this.journal({ kind: 'landing.undone', round: this.round.number, position: this.position + 1, songId: undoneId });
     this.heatSample = null;
     // Undecided Claims survive a Back; their Checks are out of date and wait to be run again.
@@ -3649,7 +3623,7 @@ export class Show {
     // Before the cards change: a round that gains or loses its valid cards changes its slots' gaps too (gapsOf).
     const before = this.roundSlotsSec();
     m.valid = validCards(this.allCards, this.cardsInPlay, this.round.cardType, this.round.side);
-    m.plan = this.phasesFor(m, this.queue, this.lineEligible);
+    m.plan = this.phasesFor(m, this.queue);
     const end = !m.valid.length || !this.queue.length ? null
       : this.round.kind === 'desgraciat' ? standingCourse(m.valid, this.queue).lastStandingAt
       : firstWinAt(m.valid, this.queue, 'bingo')?.index ?? null;
@@ -3760,57 +3734,6 @@ export class Show {
     if (changed) this.emitState();
   }
 
-  // Physical handovers. Neither a sale nor a phone observation identifies this boundary.
-  private get issueRevision(): string {
-    return [this.gameId, this.round.number, this.round.startedAtMs, this.landings.length, this.position, this.lineIssues?.version ?? 0].join('/');
-  }
-
-  private issueCard(cardId: number) {
-    const card = this.allCards.find(c => c.id === cardId && c.type === this.round.cardType);
-    return card && cardFace(card, this.round.side ?? DEFAULT_SIDE);
-  }
-
-  private refreshIssues(issues: LineIssues | undefined) {
-    this.lineIssues = issues;
-    this.resolvedIssues.clear();
-    if (!issues?.entries.length) return;
-    const positions = queuePositions(this.queue);
-    for (const issue of issues.entries) {
-      const card = this.issueCard(issue.cardId);
-      if (card) this.resolvedIssues.set(card.id, resolveIssue(issue, card, this.landings, positions));
-    }
-  }
-
-  readonly lineEligible = (cardId: number, row: number): boolean => !this.resolvedIssues.get(cardId)?.excluded.includes(row);
-
-  private blockedLine(cardId: number): boolean {
-    const issue = this.resolvedIssues.get(cardId);
-    return !!issue?.excluded.length && issue.eligibleAt > this.position;
-  }
-
-  private setLineIssue(reqId: string | null, { cardId, revision, action, row }: CommandFields['setLineIssue']) {
-    const refuse = (detail: string) => this.reject(reqId, 'setLineIssue', 'invalid', detail);
-    const card = this.issueCard(cardId);
-    if (revision !== this.issueRevision) return refuse('La partida ha canviat. Revisa les cançons i el lliurament.');
-    if (!card || this.round.kind === 'desgraciat' || this.roundEnded()) return refuse('Aquest cartró no juga la línia ara.');
-    if (this.claims.some(c => c.cardId === cardId && c.kind === 'line' && (!settled(c) || c.status === 'valid'))) {
-      return refuse('Aquest cartró ja té una línia en comprovació o premiada.');
-    }
-    if (this.resolvedIssues.has(cardId) !== (action === 'clear')) return refuse('Revisa el lliurament del cartró.');
-    const landing = action === 'clear' ? null : issueLanding(card, this.landings, row);
-    if (action !== 'clear' && landing === null) return refuse('Aquesta fila encara no està completa.');
-    const edit = { cardId, landing, ...(row !== undefined ? { row } : {}) };
-    const before = this.resolvedIssues.get(cardId)?.excluded.length ?? 0;
-    this.refreshIssues(updateLineIssues(this.lineIssues, edit));
-    this.journal({ kind: 'line.issue', round: this.round.number, ...edit });
-    // Edits can only add or clear a record. Leave Auto untouched when no playing row changed.
-    const after = this.resolvedIssues.get(cardId)?.excluded.length ?? 0;
-    if (before !== after && this.phaseModel.kind === 'line' && this.cardsInPlay.includes(cardId)) {
-      this.cardsChanged();
-      if (this.status === 'playing') this.aimedSlotSec = slotSec(this.landingTiming(this.phaseStep(this.position)?.completes ?? 0));
-    }
-  }
-
   // ---------------------------------------------------------------------------------- Claims and the Check
   /**
    * A Claim: the round stops like a Hold, the Claim queues, and its Check comes on screen when nothing is in the way
@@ -3919,7 +3842,7 @@ export class Show {
   cardResult(claim: ClaimInfo): CheckResult {
     return computeCheck({
       allCards: this.allCards, cardId: claim.cardId, kind: claim.kind, cardType: this.round.cardType, side: this.round.side,
-      cardsInPlay: new Set(this.cardsInPlay), queue: this.queue, position: this.position, lineEligible: this.lineEligible,
+      cardsInPlay: new Set(this.cardsInPlay), queue: this.queue, position: this.position,
     });
   }
 
@@ -4407,9 +4330,6 @@ export class Show {
       return;
     }
     const win = outcome === 'win';
-    if (win && claim.kind === 'line' && this.blockedLine(claim.cardId)) {
-      return this.reject(reqId, 'reviewEnd', 'invalid', 'La línia ja estava feta en rebre el cartró.');
-    }
     const passes = this.passes(claim);
     if (win !== passes) claim.warnings = [...claim.warnings.filter((w) => w !== 'notPassing' && w !== 'wouldPass'), win ? 'notPassing' : 'wouldPass'];
     this.cue(run, claim, win, true);
@@ -5085,10 +5005,10 @@ export class Show {
 
   // ------------------------------------------------------------------ rehearsal test tools (TEST_COMMANDS, never the night)
   /** Preparing a slider and landing on it must use the same phase rules and the same draw. */
-  private phasesFor({ valid, kind, start, seed }: Omit<PhaseModel, 'plan'>, queue: number[], lineEligible?: LineEligible) {
+  private phasesFor({ valid, kind, start, seed }: Omit<PhaseModel, 'plan'>, queue: number[]) {
     if (!valid.length) return null;
     const input = { cards: valid, queue, startPosition: start, seed };
-    return kind === 'standing' ? standingPlan(input) : phasePlan({ ...input, kind, lineEligible, cardsInPlayCount: valid.length });
+    return kind === 'standing' ? standingPlan(input) : phasePlan({ ...input, kind, cardsInPlayCount: valid.length });
   }
 
   private previewRound(reqId: string, number: number, owner: string) {
@@ -5662,7 +5582,7 @@ export class Show {
     if (!valid.length || this.phaseModel.kind === 'standing') return { line: [], bingo: [] };
     const landed = this.landings.filter((l) => !l.undone).map((l) => l.songId);
     const strip = (list: ReturnType<typeof possibleWinners>) => list.slice(0, 60).map(({ cardId, lines, completedBy }) => ({ cardId, lines, completedBy }));
-    return { line: strip(possibleWinners(valid, landed, 'line', this.lineEligible)), bingo: strip(possibleWinners(valid, landed, 'bingo')) };
+    return { line: strip(possibleWinners(valid, landed, 'line')), bingo: strip(possibleWinners(valid, landed, 'bingo')) };
   }
 
   /**
@@ -5674,7 +5594,7 @@ export class Show {
     // Once the round has ended (F73) no song of it comes: nothing to foretell.
     if (!valid.length || this.roundEnded()) return null;
     const landed = this.landings.filter((l) => !l.undone).map((l) => l.songId);
-    const counts = cardCounts(valid, landed, this.lineEligible);
+    const counts = cardCounts(valid, landed);
     const from = this.position + 1;
     if (this.phaseModel.kind === 'standing') {
       const course = standingCourse(valid, this.queue);
@@ -5685,7 +5605,7 @@ export class Show {
       };
     }
     return {
-      lineAt: firstWinAt(valid, this.queue, 'line', from, this.lineEligible)?.index ?? null,
+      lineAt: firstWinAt(valid, this.queue, 'line', from)?.index ?? null,
       bingoAt: firstWinAt(valid, this.queue, 'bingo', from)?.index ?? null,
       toLine: counts.toLine,
       toBingo: counts.toBingo,
@@ -6365,12 +6285,6 @@ export class Show {
         lastAdd: this.cardsLastAdd ? { ...this.cardsLastAdd } : null,
         lastRemove: this.cardsLastRemove ? { ...this.cardsLastRemove } : null,
       },
-      ...(!out && this.round.kind !== 'desgraciat' ? { lineIssues: {
-        revision: this.issueRevision,
-        entries: [...this.resolvedIssues.values()].map(({ cardId, position, paper, changed, excluded }) => ({
-          cardId, position, paper, changed, excluded: [...excluded], blocked: this.blockedLine(cardId),
-        })),
-      } } : {}),
       possibleWinners: out ? { line: [], bingo: [] } : this.possibleWinners(),
       future: out ? null : this.future(),
       standing: out ? null : this.standing(),
