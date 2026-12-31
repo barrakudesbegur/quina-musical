@@ -1,5 +1,5 @@
 <script lang="ts">
-  // «Editar», from a full card or Ajustos: its number, its optional name ("Àvia") and its icon. The number is
+  // «Editar», from an expanded tile or Ajustos: its number, its optional name ("Àvia") and its icon. The number is
   // the same NumberField as «Afegir cartró», typed on the phone's own number keyboard, with the QR button at its end:
   // the camera opens as its own drawer stacked over this one (as the pad's, D141) and writes the number it finds.
   // A number that isn't a card, or is another of the player's cards, turns the field red with the reason under it.

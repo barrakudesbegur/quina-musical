@@ -43,7 +43,6 @@ export const PLAYER = {
   /** The edit drawer's «Desar»: green, as «Afegir cartró»'s (the user's phone test, 27 Nov). */
   renameSave: { color: 'green', size: 'l', label: S.save, sound: 'submit' },
   renameDiscard: { color: 'navy', size: 'l', label: S.renameDiscard },
-  editCard: { color: 'navy', size: 'xs', icon: 'pencil', label: S.editTitle, sound: 'small' },
   /** «Escriure el número» under the camera (D141). */
   typeNumber: { color: 'orange', size: 's', label: S.qrWrite },
   /** «Continuar» when leaving the pad with a number typed (D188). */
@@ -86,6 +85,7 @@ export const PLAYER_ICONS = {
 
 /** The phone's text links (TextLink, A8): they only open something, never confirm (D188). */
 export const PLAYER_LINKS = {
+  editCard: { color: 'gold', label: S.editTitle },
   removeCard: { color: 'red', label: S.removeCard },
   wipe: { color: 'red', label: S.wipeData },
   seeOwned: { color: 'gold', label: S.seeCard },

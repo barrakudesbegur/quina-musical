@@ -9,8 +9,10 @@
   // itself with a closing countdown (a ring that empties over the hold, and «Es tanca»), which a touch on the card
   // stops. Reduced motion: a fade, and never a peek.
   import { onMount } from 'svelte';
+  import TextLink from '../../../packages/ui/components/TextLink.svelte';
   import { lightDismiss } from '../../../packages/ui/components/top-layer.ts';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
+  import { PLAYER_LINKS } from '../actions.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import { morphCard } from '../device/card-morph.ts';
   import { inStep } from '../device/in-step.ts';
@@ -43,7 +45,6 @@
   let card: HTMLElement | undefined = $state();
   /** The peek's countdown runs (until a touch on the card, or the end). */
   let counting = $state(false);
-  let held = $state(false);
   let closing = false;
   let opening: Animation[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -103,25 +104,11 @@
     finish();
   }
 
-  // The compatibility click can hit the Edit button revealed by this very pointerdown.
-  // Only another press may activate it. Keyboard and assistive clicks have no press count.
-  let pressedToHold = false;
-  function press(): void {
-    pressedToHold = counting;
-    hold();
-  }
-
-  function edit(event: MouseEvent): void {
-    if (pressedToHold && event.detail > 0) return;
-    app.open({ kind: 'rename', cardId });
-  }
-
   /** A touch or keyboard interaction stops the preview's countdown. */
   function hold(): void {
     if (!counting) return;
     clearTimeout(timer);
     counting = false;
-    held = true;
   }
 
   // A new song playing: its dashes join the tiles' step.
@@ -161,13 +148,12 @@
     class="card-pop__card"
     bind:this={card}
     tabindex="-1"
-    onpointerdown={press}
+    onpointerdown={hold}
     onkeydown={e => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') hold(); }}
   >
     {#if view}
       <CardPanel
         {view}
-        onedit={peek && !held ? null : edit}
         catalog={app.catalog}
         catalogFailed={app.catalogFailed}
         fresh={app.freshMarks}
@@ -186,5 +172,16 @@
       </svg>
       <span>{S.peekClosing}</span>
     </p>
+  {/if}
+  {#if view && !peek}
+    <!-- Only an explicit tile tap offers editing. Even a held preview stays read-only. -->
+    <TextLink
+      {...PLAYER_LINKS.editCard}
+      class="card-pop__edit"
+      icon="pencil"
+      aria-label={S.editCard(cardId)}
+      aria-haspopup="dialog"
+      onclick={() => { if (!closing) app.open({ kind: 'rename', cardId }); }}
+    />
   {/if}
 </dialog>

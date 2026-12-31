@@ -40,63 +40,73 @@ test('the expanded card editor confirms the saved card and keeps the whole draft
   await confirm.locator('.confirm__yes').tap();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('.player-card__number')).toHaveText('#57');
-  await expect(page.locator('.player-card__edit')).toBeFocused();
+  await expect(page.locator('#ara-view-cartrons')).toBeFocused();
   await expect(page.locator('.player-card__name')).toHaveCount(0);
 });
 
-test('one card can be edited directly, revisited in Ajustos, and removed from the phone', async ({ page }) => {
+test('a single card stays unchanged and can still be edited and removed via Ajustos', async ({ page }) => {
   await open(page, 'play&cards=123&avisos=on');
-  const edit = page.locator('.player-card__edit');
+  await expect(page.locator('.player-card__number')).toHaveText('#123');
+  await expect(page.locator('.player-card button, .card-pop__edit')).toHaveCount(0);
+  await page.getByTestId('open-settings').tap();
+  const edit = page.locator('.menu__card-edit');
   await edit.tap();
   await page.locator('.rename .number-field__digits').fill('57');
   await page.locator('.rename .text-field__input').fill('Prova');
   await page.locator('.rename .icon-picker__option').nth(3).tap();
   await page.getByRole('button', { name: 'Desar' }).tap();
-  await expect(edit).toBeFocused();
   await expect(page.locator('.player-card__number')).toHaveText('#57');
   await expect(page.locator('.player-card__name')).toHaveText('Prova');
   await expect(page.locator('.player-card')).toHaveAttribute('data-identity', '4');
-  await page.getByTestId('open-settings').tap();
-  await page.locator('.menu__card-edit').tap();
-  await expect(page.locator('.rename .number-field__digits')).toHaveValue('57');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.drawer--rename')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('.drawer--ajustos')).toHaveCount(0);
   await edit.tap();
+  await expect(page.locator('.rename .number-field__digits')).toHaveValue('57');
   await page.getByRole('button', { name: 'Treure el cartró' }).tap();
   await page.locator('.confirm__yes').tap();
+  await expect(edit).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
-  await expect(page.locator('.empty-cards__write').first()).toBeFocused();
+  await expect(page.locator('.empty-cards__write').first()).toBeVisible();
 });
 
 for (const [width, height] of [[320, 568], [390, 844]]) {
-  test(`${width} × ${height} tapping where Edit will be first holds the preview`, async ({ page }) => {
+  test(`${width} × ${height} a preview stays read-only even when held, and the next explicit tap can edit`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, 'play&teach=peek');
-    await expect(page.locator('.card-pop__countdown')).toHaveCSS('opacity', '1');
-    const edit = page.locator('.player-card__edit');
-    await expect(edit).toBeHidden();
-    const spot = await edit.evaluate(el => {
-      const rect = el.getBoundingClientRect();
-      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    });
-    await page.touchscreen.tap(spot.x, spot.y);
-    await expect(edit).toBeVisible();
-    await expect(page.locator('.drawer--rename')).toHaveCount(0, { timeout: 1000 });
+    const countdown = page.locator('.card-pop__countdown');
+    await expect(countdown).toHaveCSS('opacity', '1');
+    const edit = page.locator('.card-pop__edit');
+    await expect(edit).toHaveCount(0);
+    await page.locator('.card-pop__card').tap();
+    await expect(countdown).toBeHidden();
+    await expect(edit).toHaveCount(0);
+    await expect(page.locator('.drawer--rename')).toHaveCount(0);
+    await page.touchscreen.tap(4, 4);
+    await expect(page.locator('.card-pop')).toHaveCount(0);
+    await page.locator('.tiles .card-tile').first().tap();
+    await expect(edit).toHaveCSS('opacity', '1');
+    const { card, action } = await page.locator('.card-pop').evaluate(el => ({
+      card: el.querySelector('.player-card')!.getBoundingClientRect(),
+      action: el.querySelector('.card-pop__edit')!.getBoundingClientRect(),
+    }));
+    expect(action.top).toBeGreaterThan(card.bottom);
+    expect(action.bottom).toBeLessThanOrEqual(height);
+    expect(action.height).toBeGreaterThanOrEqual(44);
     await edit.tap();
     await expect(page.locator('.drawer--rename')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(edit).toBeFocused();
-    await page.keyboard.press('Escape');
+    // Tap the backdrop beside the edit link, outside the physical card.
+    await page.touchscreen.tap(action.left - 10, action.top + 10);
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   });
 }
 
-test('keyboard users can hold a preview, edit, then dismiss the editor and card separately', async ({ page }) => {
-  await open(page, 'play&teach=peek');
-  await expect(page.locator('.card-pop__countdown')).toHaveCSS('opacity', '1');
-  const edit = page.locator('.player-card__edit');
+test('keyboard users can edit an expanded card, then dismiss the editor and card separately', async ({ page }) => {
+  await open(page, 'play&cards=123,57');
+  const tile = page.locator('.tiles .card-tile').first();
+  await tile.press('Enter');
+  await expect(page.locator('.card-pop__card')).toBeFocused();
+  const edit = page.locator('.card-pop__edit');
   await page.keyboard.press('Tab');
   await expect(edit).toBeFocused();
   await page.keyboard.press('Enter');
@@ -106,4 +116,18 @@ test('keyboard users can hold a preview, edit, then dismiss the editor and card 
   // Back on a native modal uses the same cancel request as Escape.
   await page.locator('.card-pop').evaluate(dialog => dialog.dispatchEvent(new Event('cancel', { cancelable: true })));
   await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(tile).toBeFocused();
+});
+
+test('renumbering closes the old card and preserves the tile location', async ({ page }) => {
+  await open(page, 'play&cards=123,1');
+  const tile = page.locator('.tiles .card-tile').first();
+  await tile.tap();
+  await page.locator('.card-pop__edit').tap();
+  await page.locator('.rename .number-field__digits').fill('57');
+  await page.getByRole('button', { name: 'Desar' }).tap();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(tile).toBeFocused();
+  await tile.tap();
+  await expect(page.locator('.player-card__number')).toHaveText('#57');
 });

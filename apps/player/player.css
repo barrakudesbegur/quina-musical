@@ -1626,46 +1626,6 @@
   outline-color: var(--color-line);
 }
 
-.player-card__edit {
-  grid-area: nino;
-  justify-self: end;
-  width: auto;
-  margin: -0.25rem 0.625rem -0.25rem 0;
-  --button-min-height: 2.25rem;
-  --button-pad-inline: 0.5rem;
-  --button-pad-block: 0.125rem;
-  --button-label-size: 1rem;
-  --button-icon-size: 1rem;
-  --ds-drop: 3px;
-  --ds-edge: 3px;
-  --ds-shine: 2px;
-  opacity: var(--card-detail, 1);
-}
-
-.player-card__edit::after {
-  content: '';
-  position: absolute;
-  inset: -0.375rem 0;
-}
-
-.player-card__edit:disabled {
-  visibility: hidden;
-}
-
-.player-card-wrap[data-stand] .player-card__header {
-  grid-template-areas:
-    'mark name nino number stand count'
-    'mark name nino number edit count';
-  row-gap: 0.25rem;
-}
-
-.player-card-wrap[data-stand] .player-card__edit {
-  grid-area: edit;
-  justify-self: center;
-  margin: 0 0 0 var(--space-2);
-  z-index: 3;
-}
-
 .player-card__header .swatch {
   grid-area: mark;
   width: 2.125rem;

@@ -169,6 +169,61 @@
   }
 }
 
+/* The link belongs to the dialog, outside the printed card. Let the card settle before
+   the link can receive taps. Outside the link, the same backdrop still dismisses it. */
+.card-pop__edit {
+  position: absolute;
+  top: calc(100% + 1.25rem);
+  inset-inline: 0;
+  width: fit-content;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-night);
+  color: var(--color-paper);
+  transition: opacity 160ms var(--ease-out) 160ms, pointer-events 0s 220ms;
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .card-pop[open] .card-pop__edit {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.card-pop__edit:focus-visible {
+  transition: none;
+}
+
+.card-pop[data-state='closing'] .card-pop__edit {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease-out;
+}
+
+/* On shorter screens the floating «+ Cartró» would show through either side of «Editar». */
+@media (height < 44rem) {
+  .player:has(.card-pop[open]:not([data-state='closing']) .card-pop__edit) .ara__add {
+    opacity: 0;
+  }
+}
+
+/* In landscape the whole card can be taller than the viewport. Keep the link reachable. */
+@media (height < 35rem), (orientation: landscape) {
+  .player .card-pop:has(.card-pop__edit) {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-block: 3rem 0.5rem;
+  }
+
+  .card-pop__edit {
+    display: flex;
+    position: static;
+    margin-top: 1.25rem;
+  }
+}
+
 /* ---- the resting cards: their headers alone, three to a row, nothing at the end (the user, 28 Nov) ------------- */
 .cards__resting-tiles {
   list-style: none;

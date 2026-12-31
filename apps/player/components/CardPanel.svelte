@@ -1,15 +1,13 @@
 <script lang="ts">
   // One of the player's cards: its icon (the card's identity), its name, its number ("#123") and the grid, drawn by the
   // design system's PlayerCard. Cards are named by icon and name, never only by number. Naming and removing them is
-  // available here and in Ajustos. The header's pill says how many the card still needs (#72; a rosette at 0).
+  // in the menu. While songs are counted, the header's pill says how many the card still needs (#72; a rosette at 0).
   // In the Desgraciat round (ANIMATIONS.md › The Desgraciat round › Player app) a playing card stands, with a green
   // DEMPEUS badge and a static green outline and glow, or sits: the ASSEGUT badge, a grey veil (an overlay's
   // opacity, never a filter), a slight drop and tilt, and the sitting nino on its header beside the badge (never
   // over the number). The badge takes the count's place (#73). `fall` (its place in the 120 ms stagger) runs
   // `card-fall` as it sits down; `standUp` (its place in the 80 ms stagger) runs `stand-up` as the round starts.
   import PlayerCard from '../../../packages/ui/components/PlayerCard.svelte';
-  import Button from '../../../packages/ui/components/Button.svelte';
-  import { PLAYER } from '../actions.ts';
   import { songTitle, type Catalog } from '../../../packages/ui/data/catalog.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import type { CardView } from '../logic/view.ts';
@@ -19,7 +17,6 @@
 
   let {
     view,
-    onedit,
     catalog,
     catalogFailed,
     fresh,
@@ -29,7 +26,6 @@
     playing = null,
   }: {
     view: CardView;
-    onedit: ((event: MouseEvent) => void) | null;
     catalog: Catalog | null;
     catalogFailed: boolean;
     fresh: ReadonlySet<string>;
@@ -77,14 +73,6 @@
     {/if}
   {/snippet}
   {#snippet status()}
-    <Button
-      {...PLAYER.editCard}
-      class="player-card__edit"
-      aria-label={S.editCard(view.saved.id)}
-      aria-haspopup="dialog"
-      disabled={!onedit}
-      onclick={onedit}
-    />
     {#if stand}
       <span class="player-card__stand">
         {#if falling}<span class="stand-badge stand-badge--out" data-state="standing" aria-hidden="true">{S.stand.standing}</span>{/if}
