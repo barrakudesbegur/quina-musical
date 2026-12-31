@@ -288,6 +288,7 @@ test('a tile keeps its slots, marks and label as the song detail appears and dis
           const edge = getComputedStyle(panel);
           const scale = panel.getBoundingClientRect().width / panel.offsetWidth;
           return {
+            face: Number(getComputedStyle(dialog.querySelector('.card-pop__card')!).opacity),
             radius: parseFloat(edge.borderTopLeftRadius) * scale,
             tileRadius: parseFloat(getComputedStyle(source.querySelector('.card-tile__piece')!).borderTopLeftRadius),
             offset: Math.max(...errors),
@@ -298,11 +299,19 @@ test('a tile keeps its slots, marks and label as the song detail appears and dis
           };
         };
         const small = sample(close ? 1 : 0);
+        const handoff = sample(close ? 0.9 : 0.06);
         const full = sample(close ? 0 : 1);
         const between = sample(close ? 0.1 : 0.4);
         for (const anim of motion) anim.finish();
-        return { small, full, between, marks: source.querySelectorAll('.card-tile__mark').length };
+        return { small, handoff, full, between, marks: source.querySelectorAll('.card-tile__mark').length };
       }, closing);
+      // Hand over to the actual tile while the two faces still align, including the playing
+      // tile's stripes and ring. No hard cut or two sets of marks sliding past one another.
+      expect(frames.small.face).toBe(0);
+      expect(frames.handoff.face).toBeGreaterThan(0);
+      expect(frames.handoff.face).toBeLessThan(1);
+      expect(frames.handoff.offset).toBeLessThan(1);
+      expect(frames.between.face).toBe(1);
       expect(Math.abs(frames.small.radius - frames.small.tileRadius)).toBeLessThan(0.5);
       expect(frames.between.radius).toBeGreaterThanOrEqual(frames.small.radius - 0.5);
       expect(frames.small.offset).toBeLessThan(1);

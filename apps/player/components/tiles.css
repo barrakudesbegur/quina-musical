@@ -100,6 +100,16 @@
   }
 }
 
+/* Keep the tile bright during the face exchange. A linear ramp also reverses in the
+   elapsed time on a quick dismissal, so the backdrop never vanishes mid-fade. */
+.card-pop[data-morph]::backdrop {
+  transition: opacity 150ms linear 50ms;
+}
+
+.card-pop[data-morph][data-state='closing']::backdrop {
+  transition-delay: 0s;
+}
+
 .card-pop[data-state='closing']::backdrop {
   opacity: 0;
 }
@@ -139,6 +149,12 @@
 
 .card-pop .card-cell__run {
   z-index: 1;
+  scale: calc(var(--ring-scale, 1) * (1 - var(--card-detail)) + var(--card-detail));
+}
+
+.card-pop .card-cell__run rect {
+  stroke-width: calc(var(--tile-path-width, var(--run-w)) * (1 - var(--card-detail)) + var(--run-w) * var(--card-detail));
+  rx: calc(var(--tile-path-radius, var(--run-radius)) * (1 - var(--card-detail)) + (var(--run-radius) - var(--run-w) / 2) * var(--card-detail));
 }
 
 .card-pop .card-grid__kernel {

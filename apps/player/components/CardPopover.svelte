@@ -125,6 +125,7 @@
 
 <dialog
   class="card-pop"
+  data-morph={morphs || undefined}
   bind:this={dialog}
   aria-label={view ? S.tileLabel(view.saved) : undefined}
   {...{ closedby: 'any' }}
