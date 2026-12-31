@@ -4,13 +4,13 @@
   // the camera opens as its own drawer stacked over this one (as the pad's, D141) and writes the number it finds.
   // A number that isn't a card, or is another of the player's cards, turns the field red with the reason under it.
   // It holds a form, so it drags stiff (§8 Y3, `drawer-drag`), and closing it with an edit not saved (✕, ‹, a drag, the
-  // back gesture) asks first, as the pad does (PadLeave, `pad-leave`); its own «Descartar» doesn't ask.
+  // back gesture) asks first, as the pad does (PadLeave, `pad-leave`).
   import { tick } from 'svelte';
   import Button from '../../../packages/ui/components/Button.svelte';
+  import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
-  import TextLink from '../../../packages/ui/components/TextLink.svelte';
-  import { PLAYER, PLAYER_LINKS } from '../actions.ts';
+  import { PLAYER, PLAYER_ICONS } from '../actions.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import type { SavedCard } from '../logic/storage.ts';
   import { S } from '../strings.ts';
@@ -122,9 +122,8 @@
       onselect={(n) => (identity = n)}
     />
     <div class="rename__actions">
+      <IconButton {...PLAYER_ICONS.removeCard} aria-haspopup="dialog" onclick={e => (removing = e.currentTarget)} />
       <Button {...PLAYER.renameSave} type="submit" />
-      <Button {...PLAYER.renameDiscard} onclick={onclose} />
-      <TextLink {...PLAYER_LINKS.removeCard} icon="trash" aria-haspopup="dialog" onclick={e => (removing = e.currentTarget)} />
     </div>
   </form>
   {#if removing}

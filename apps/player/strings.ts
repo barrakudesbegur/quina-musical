@@ -147,8 +147,6 @@ export const S = {
   nameLabel: 'Nom (opcional)',
   namePlaceholder: 'Per exemple: Àvia',
   save: 'Desar',
-  /** The rename sheet's way out: it closes without saving the new name (D164, D188, D201). */
-  renameDiscard: 'Descarta els canvis',
   removeCard: 'Treure el cartró',
   removeTitle: (id: number) => `Treure el ${card(id).toLowerCase()}?`,
   removeText: (name?: string | null) => `${name ? `${name}. ` : ''}Deixaràs de veure’l en aquest mòbil. El pots tornar a afegir quan vulguis.`,

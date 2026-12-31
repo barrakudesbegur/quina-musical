@@ -2416,6 +2416,11 @@
   gap: var(--space-3);
 }
 
+.rename__actions {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+
 .confirm__text {
   font-size: var(--text-lg);
 }

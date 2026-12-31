@@ -44,6 +44,38 @@ test('the expanded card editor confirms the saved card and keeps the whole draft
   await expect(page.locator('.player-card__name')).toHaveCount(0);
 });
 
+test('the compact editor keeps remove beside save and guards unsaved changes on dismissal', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, 'play&cards=123,57');
+  await page.locator('.card-tile').first().tap();
+  const edit = page.getByRole('button', { name: 'Editar el cartró #123' });
+  await edit.tap();
+  const actions = page.locator('.rename__actions');
+  await expect(actions.getByRole('button')).toHaveCount(2);
+  const remove = actions.getByRole('button', { name: 'Treure el cartró' });
+  const save = actions.getByRole('button', { name: 'Desar' });
+  await expect(remove).toBeInViewport({ ratio: 1 });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  // Sample both controls on one frame, even while the drawer is sliding into place.
+  const { bin, submit } = await actions.evaluate(el => ({
+    bin: el.querySelector('.icon-button__piece')!.getBoundingClientRect(),
+    submit: el.querySelector('.button__piece')!.getBoundingClientRect(),
+  }));
+  expect(Math.min(bin.width, bin.height)).toBeGreaterThanOrEqual(48);
+  expect(bin.right).toBeLessThan(submit.left);
+  expect(bin.y + bin.height / 2).toBeCloseTo(submit.y + submit.height / 2);
+  const name = page.locator('.rename .text-field__input');
+  await name.fill('Prova');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pad-leave__continue')).toBeFocused();
+  await page.locator('.pad-leave__continue').tap();
+  await expect(name).toHaveValue('Prova');
+  await page.keyboard.press('Escape');
+  await page.locator('.pad-leave__discard').tap();
+  await expect(edit).toBeFocused();
+  await expect(page.locator('.player-card__name')).toHaveText('Àvia');
+});
+
 test('a single card stays unchanged and can still be edited and removed via Ajustos', async ({ page }) => {
   await open(page, 'play&cards=123&avisos=on');
   await expect(page.locator('.player-card__number')).toHaveText('#123');
@@ -95,7 +127,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
     await expect(page.locator('.drawer--rename')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(edit).toBeFocused();
-    // Tap the backdrop beside the edit link, outside the physical card.
+    // Tap the backdrop beside the edit button, outside the physical card.
     await page.touchscreen.tap(action.left - 10, action.top + 10);
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   });

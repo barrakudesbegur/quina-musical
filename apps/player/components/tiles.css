@@ -202,10 +202,7 @@
   grid-row: 3;
   place-self: start center;
   margin-block: 1.25rem max(0.5rem, env(safe-area-inset-bottom));
-  padding-inline: var(--space-4);
-  border-radius: var(--radius-pill);
-  background: var(--color-night);
-  color: var(--color-paper);
+  width: fit-content;
   transition: opacity 160ms var(--ease-out) 160ms, pointer-events 0s 220ms;
   transition-behavior: allow-discrete;
 }

@@ -9,10 +9,10 @@
   // itself with a closing countdown (a ring that empties over the hold, and «Es tanca»), which a touch on the card
   // stops. Reduced motion: a fade, and never a peek.
   import { onMount } from 'svelte';
-  import TextLink from '../../../packages/ui/components/TextLink.svelte';
+  import Button from '../../../packages/ui/components/Button.svelte';
   import { lightDismiss } from '../../../packages/ui/components/top-layer.ts';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
-  import { PLAYER_LINKS } from '../actions.ts';
+  import { PLAYER } from '../actions.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import { morphCard } from '../device/card-morph.ts';
   import { inStep } from '../device/in-step.ts';
@@ -180,10 +180,9 @@
   {/if}
   {#if view && !peek}
     <!-- Only an explicit tile tap offers editing. Even a held preview stays read-only. -->
-    <TextLink
-      {...PLAYER_LINKS.editCard}
+    <Button
+      {...PLAYER.editCard}
       class="card-pop__edit"
-      icon="pencil"
       aria-label={S.editCard(cardId)}
       aria-haspopup="dialog"
       onclick={() => { if (!closing) app.open({ kind: 'rename', cardId }); }}
