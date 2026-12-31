@@ -21,7 +21,7 @@ function observe(h: Harness, cards: number[], override: Partial<FollowedCards> =
 }
 function doors() {
   const h = setup(options);
-  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
+  h.setPlan(SAMPLE_PLAN);
   h.send('unlock');
   return h;
 }
@@ -57,17 +57,18 @@ test('new games start detection once, scoped to the current Game, edition and ac
 test('pausing, reloading the plan, restoring an old game and rehearsal never implicitly start detection', () => {
   const h = doors();
   toggle(h, false);
-  h.log.push(...h.show.setPlan(null), ...h.show.setPlan(SAMPLE_PLAN));
+  h.setPlan(null);
+  h.setPlan(SAMPLE_PLAN);
   assert.equal(h.show.liveCards?.enabled, false);
   const resumed = setup({ ...options, restore: replayJournal(entries(h)) });
-  resumed.show.setPlan(SAMPLE_PLAN);
+  resumed.setPlan(SAMPLE_PLAN);
   assert.equal(resumed.show.liveCards?.enabled, false);
   const legacy = setup({ ...options, restore: replayJournal([], 'legacy') });
-  legacy.show.setPlan(SAMPLE_PLAN);
+  legacy.setPlan(SAMPLE_PLAN);
   assert.equal(legacy.show.liveCards, undefined);
   const rehearsal = setup(options);
   rehearsal.show.rehearsal = true;
-  rehearsal.show.setPlan(SAMPLE_PLAN);
+  rehearsal.setPlan(SAMPLE_PLAN);
   assert.equal(rehearsal.show.liveCards, undefined);
   assert.deepEqual(observe(rehearsal, [1, 2]), []);
 });
@@ -76,25 +77,25 @@ test('an empty new game can replace a cached edition, but observations and exclu
   const h = doors();
   const updated = { ...SAMPLE_PLAN, edition: '27' };
   const old = h.show.liveCards!.since;
-  h.log.push(...h.show.setPlan(updated));
+  h.setPlan(updated);
   assert.equal(h.show.liveCards?.edition, '27');
   assert.equal(h.show.liveCards?.enabled, true);
   assert.deepEqual(observe(h, [1, 2], { since: old }), []);
   observe(h, [1], { edition: '27' });
-  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
+  h.setPlan(SAMPLE_PLAN);
   assert.equal(h.show.snapshot().cards.liveEditionMismatch, true);
   assert.deepEqual(observe(h, [2]), []);
   assert.deepEqual(observe(h, [2], { edition: '27' }), []);
   assert.deepEqual(h.show.liveCards?.seen, [1]);
-  h.log.push(...h.show.setPlan(updated));
+  h.setPlan(updated);
   assert.equal(h.show.snapshot().cards.liveEditionMismatch, undefined);
   const paused = doors();
   toggle(paused, false);
-  paused.show.setPlan(updated);
+  paused.setPlan(updated);
   assert.equal(paused.show.liveCards?.enabled, false);
   const marked = doors();
   marked.send('removeCardsInPlay', { ranges: '6' });
-  marked.show.setPlan(updated);
+  marked.setPlan(updated);
   assert.equal(marked.show.snapshot().cards.liveEditionMismatch, true);
 });
 
@@ -105,7 +106,7 @@ test('a later distinct neighbour within three admits both across a restart, with
   assert.deepEqual(h.show.liveCards?.seen, [1, 5, 10]);
   assert.deepEqual(observe(h, [1, 1]), []);
   const r = setup({ ...options, restore: replayJournal(entries(h)) });
-  r.show.setPlan(SAMPLE_PLAN);
+  r.setPlan(SAMPLE_PLAN);
   r.send('unlock');
   observe(r, [8]);
   assert.deepEqual(r.show.cardsInPlay, [5, 8], '10 belongs to another printed type');
@@ -161,7 +162,7 @@ test('manual paper additions and exclusions survive late follows, reconnects and
   const restore = replayJournal(entries(h));
   assert.deepEqual(restore, h.show.record());
   const r = setup({ ...options, restore });
-  r.show.setPlan(SAMPLE_PLAN);
+  r.setPlan(SAMPLE_PLAN);
   r.send('unlock');
   assert.deepEqual(observe(r, [1, 2, 3, 4]), []);
   r.send('addCardsInPlay', { ranges: '2' });
@@ -200,7 +201,7 @@ function reverseRound() {
   });
   const game = { ...options, cards: [special(1, 1), special(2, 1), special(3, 13), special(4, 14)], settings: { autoAdvance: true } };
   const h = setup(game);
-  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
+  h.setPlan(SAMPLE_PLAN);
   h.send('unlock');
   toggle(h);
   observe(h, [1, 2]);
@@ -260,7 +261,7 @@ test('manual paper adjustments take effect now and deferred follows join only af
 test('Plan B uses the actual draw at home and on a fresh spare after a late follow changes the tie check', () => {
   const shuffled = { ...options, fixedQueue: null };
   const h = setup(shuffled);
-  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
+  h.setPlan(SAMPLE_PLAN);
   h.send('unlock');
   toggle(h);
   h.send('addCardsInPlay', { ranges: '1' });
@@ -290,7 +291,7 @@ test('Plan B uses the actual draw at home and on a fresh spare after a late foll
   const pasted = resumeCommand(readResume(saved).point!);
   const fresh = () => setup(shuffled);
   const spare = fresh();
-  spare.log.push(...spare.show.setPlan(SAMPLE_PLAN));
+  spare.setPlan(SAMPLE_PLAN);
   observe(spare, [4, 5]);
   assert.deepEqual(spare.show.cardsInPlay, [4, 5]);
   const beforePaste = spare.show.liveCards!.since;
@@ -299,10 +300,10 @@ test('Plan B uses the actual draw at home and on a fresh spare after a late foll
   assert.equal(spare.show.liveCards?.enabled, false);
   assert.deepEqual(observe(spare, [4, 5, 6], { since: beforePaste }), []);
   assert.deepEqual(observe(spare, [4, 5, 6]), []);
-  spare.log.push(...spare.show.setPlan(SAMPLE_PLAN));
+  spare.setPlan(SAMPLE_PLAN);
   assert.equal(spare.show.liveCards?.enabled, false);
   const edited = fresh();
-  edited.log.push(...edited.show.setPlan(SAMPLE_PLAN));
+  edited.setPlan(SAMPLE_PLAN);
   edited.send('unlock');
   edited.send('addCardsInPlay', { ranges: '6' });
   edited.send('removeCardsInPlay', { ranges: '4' });
@@ -314,7 +315,7 @@ test('Plan B uses the actual draw at home and on a fresh spare after a late foll
   assert.deepEqual(edited.show.cardsInPlay, [6], 'manual exclusions survive deliberate restart');
   const latePlan = fresh();
   assert.deepEqual(latePlan.send('resumeAt', pasted).filter(e => e.type === 'reject'), []);
-  latePlan.show.setPlan(SAMPLE_PLAN);
+  latePlan.setPlan(SAMPLE_PLAN);
   assert.equal(latePlan.show.liveCards, undefined, 'no late implicit activation after Plan B');
   assert.deepEqual(spare.show.queue, original);
   assert.equal(spare.show.position, 0);
@@ -343,7 +344,7 @@ test('Plan B distinguishes an explicitly empty live list from a bare code on a f
   for (const original of ['', '1']) {
     const shuffled = { ...options, fixedQueue: null };
     const h = setup(shuffled);
-    h.log.push(...h.show.setPlan(SAMPLE_PLAN));
+    h.setPlan(SAMPLE_PLAN);
     h.send('unlock');
     toggle(h);
     if (original) h.send('addCardsInPlay', { ranges: original });
@@ -355,7 +356,7 @@ test('Plan B distinguishes an explicitly empty live list from a bare code on a f
     const saved = nextSavedCode(null, token)!;
     assert.equal(saved, token.text + '|' + original + '|');
     const spare = setup(shuffled);
-    spare.log.push(...spare.show.setPlan(SAMPLE_PLAN));
+    spare.setPlan(SAMPLE_PLAN);
     const bare = resumeCommand(readResume(token.text).point!);
     assert.ok(spare.send('resumeAt', bare).some(e => e.type === 'reject' && e.reason === 'noCardsInPlay'));
     const pasted = resumeCommand(readResume(saved).point!);

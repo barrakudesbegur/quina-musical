@@ -26,21 +26,21 @@ test("the night's target is the plan's «Final previst»: 12 rounds of 17.5 minu
 dataTest('the Show aims at it: night.targetEndMs, the Drift against it; no night without a planned start', () => {
   const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const start = h.env.nowMs() + 30 * MIN;
-  h.show.setPlan(nightPlan2026(start));
+  h.setPlan(nightPlan2026(start));
   h.send('unlock');
   const s = h.show.snapshot().schedule;
   assert.equal(s.night?.targetEndMs, start + 240 * MIN);
   assert.ok(Math.abs(s.gameDriftSec! - (s.night!.steeredEndMs - s.night!.targetEndMs) / 1000) <= 1, 'the Drift: the steered end against the target');
   assert.equal(s.night?.public.rounds[0]?.startMs, start, "round 1 starts at the plan's start");
   assert.deepEqual(s.night?.public.rounds.map((r) => r.number), KINDS_2026.map((_, i) => i + 1));
-  h.show.setPlan({ ...nightPlan2026(start), schedule: { ...nightPlan2026(start).schedule, startAtMs: null } });
+  h.setPlan({ ...nightPlan2026(start), schedule: { ...nightPlan2026(start).schedule, startAtMs: null } });
   assert.equal(h.show.snapshot().schedule.night, null);
 });
 
 dataTest("the phones' timetable in every scene: the rounds not started yet and the night's end; after the night, when it ended", () => {
   const h = setup({ seed: 4, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const start = h.env.nowMs() + 5 * MIN;
-  h.show.setPlan(nightPlan2026(start, ['normal', 'normal', 'special']));
+  h.setPlan(nightPlan2026(start, ['normal', 'normal', 'special']));
   h.send('unlock');
   const pub = () => h.show.snapshot().schedule.night!.public;
   const numbers = () => pub().rounds.map((r) => r.number);
@@ -306,7 +306,7 @@ dataTest('a Pace picked by hand lasts its round: Auto comes back by itself at it
   const night = () => {
     const h = setup({ seed: 5, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
     const plan = nightPlan2026(h.env.nowMs());
-    h.show.setPlan(plan);
+    h.setPlan(plan);
     return { h, plan };
   };
   const { h, plan } = night();
@@ -319,7 +319,7 @@ dataTest('a Pace picked by hand lasts its round: Auto comes back by itself at it
   h.send('setPace', { pace: 17 });
   const journal = [...run.journal, ...h.log.flatMap((e) => (e.type === 'journal' ? [e.entry] : []))];
   const r = setup({ seed: 5, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(journal), restoreJournal: journal, startSec: 0.5, epochMs: h.env.nowMs() - 500 });
-  r.show.setPlan(plan);
+  r.setPlan(plan);
   for (const x of [h, r]) {
     x.send('roundIntro', { number: 2, kind: 'normal' });
     assert.deepEqual([x.show.game.paceLocked, x.show.game.pace], [true, 17], 'kept for the round it was picked for');
@@ -334,7 +334,7 @@ dataTest('a Pace picked by hand lasts its round: Auto comes back by itself at it
 
 dataTest('a Pace by hand counts for its round only in the forecast: the phones and the console never expect it all night', () => {
   const h = setup({ seed: 5, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
-  h.show.setPlan(nightPlan2026(h.env.nowMs()));
+  h.setPlan(nightPlan2026(h.env.nowMs()));
   h.send('unlock');
   h.send('roundIntro', { number: 1, kind: 'normal' });
   h.advance(240);
@@ -352,7 +352,7 @@ dataTest('a Pace by hand counts for its round only in the forecast: the phones a
 
 dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked by hand stays; by hand, no steer", () => {
   const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
-  h.show.setPlan(nightPlan2026(h.env.nowMs()));
+  h.setPlan(nightPlan2026(h.env.nowMs()));
   h.send('unlock');
   h.send('roundIntro', { number: 12, kind: 'special' });
   assert.equal(h.show.snapshot().pace.defaultSec, PACE.specialSec, 'the console names it');
@@ -361,7 +361,7 @@ dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked b
   h.send('setPace', { auto: true });
   assert.equal(h.show.game.pace, PACE.specialSec);
   const byHand = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false, settings: { pace: 12, paceLocked: true } });
-  byHand.show.setPlan(nightPlan2026(byHand.env.nowMs() - 60 * MIN)); // an hour late
+  byHand.setPlan(nightPlan2026(byHand.env.nowMs() - 60 * MIN)); // an hour late
   byHand.send('unlock');
   byHand.send('roundIntro', { number: 1, kind: 'normal' });
   byHand.send('newRound', { number: 1, kind: 'normal' });
@@ -379,7 +379,7 @@ dataTest("the Especial's own Pace in «Auto» (PACE.specialSec); a Pace picked b
 
 dataTest("what Auto would do by hand is what it does once switched on: the same steer", () => {
   const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false, settings: { pace: 21, paceLocked: true } });
-  h.show.setPlan(nightPlan2026(h.env.nowMs() - 20 * MIN)); // the doors 20 minutes late
+  h.setPlan(nightPlan2026(h.env.nowMs() - 20 * MIN)); // the doors 20 minutes late
   h.send('unlock');
   const would = h.show.snapshot().schedule.night!.wouldSteer!;
   assert.ok(would.paceFactor < 1, `×${would.paceFactor}`);
@@ -390,7 +390,7 @@ dataTest("what Auto would do by hand is what it does once switched on: the same 
 dataTest("a Break Auto steered says so while its end is Auto's (interval.steered), across a restart and Enrere; moved by hand, no more", () => {
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const plan = nightPlan2026(h.env.nowMs());
-  h.show.setPlan(plan);
+  h.setPlan(plan);
   const run = runNight(h, plan, { doorsSec: 20 * 60 }, { stopAfter: 1 }); // 20 minutes late: a shorter Break
   assert.equal(h.show.scene, 'interval');
   const i = h.show.snapshot().interval!;
@@ -398,7 +398,7 @@ dataTest("a Break Auto steered says so while its end is Auto's (interval.steered
   assert.equal(i.guideEndMs - i.sinceMs, 1000 * i.steered!.sec);
   const journal = [...run.journal];
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(journal), restoreJournal: journal, startSec: 0.5, epochMs: h.env.nowMs() - 500 });
-  r.show.setPlan(plan);
+  r.setPlan(plan);
   assert.deepEqual(r.show.snapshot().interval?.steered, i.steered, 'a restart keeps it');
   h.send('roundIntro', { number: 2, kind: 'normal' });
   h.send('back');
@@ -409,7 +409,7 @@ dataTest("a Break Auto steered says so while its end is Auto's (interval.steered
 
 dataTest("the phones' timetable never reads the Queue: the same cards with another Queue, the same times", () => {
   const h = setup({ seed: 5, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
-  h.show.setPlan(nightPlan2026(h.env.nowMs()));
+  h.setPlan(nightPlan2026(h.env.nowMs()));
   h.send('unlock');
   h.send('roundIntro', { number: 1, kind: 'normal' });
   h.send('newRound', { number: 1, kind: 'normal' });
@@ -431,7 +431,7 @@ dataTest("the phones' timetable never reads the Queue: the same cards with anoth
 dataTest('a restarted show learns the same from its journal', () => {
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const plan = nightPlan2026(h.env.nowMs());
-  h.show.setPlan(plan);
+  h.setPlan(plan);
   const run = runNight(h, plan, { checkSec: (n) => (n === 2 ? 200 : 85), breakSec: (_, c) => c + 90 }, { stopAfter: 3 });
   assert.equal(h.show.scene, 'interval');
   const fresh = new NightLearner();
@@ -441,7 +441,7 @@ dataTest('a restarted show learns the same from its journal', () => {
   assert.deepEqual(fresh.learned({ plannedSec: () => 120, isThrow: (n) => n === 6 }), learned);
   const nowMs = h.env.nowMs();
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(run.journal), restoreJournal: run.journal, startSec: 0.5, epochMs: nowMs - 500 });
-  r.show.setPlan(plan);
+  r.setPlan(plan);
   assert.deepEqual(r.show.learned(), learned);
   assert.deepEqual(r.show.snapshot().schedule.night?.learned, h.show.snapshot().schedule.night?.learned);
   assert.deepEqual(r.show.snapshot().schedule.played, h.show.snapshot().schedule.played, "and the consoles still have the rounds' real times");
@@ -451,7 +451,7 @@ dataTest('a restarted show learns the same from its journal', () => {
 dataTest("a restart keeps Auto's steer: the first one worked out with the plan goes straight back to it", () => {
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const plan = nightPlan2026(h.env.nowMs());
-  h.show.setPlan(plan);
+  h.setPlan(plan);
   const run = runNight(h, plan, { doorsSec: 70 * 60 }, { stopAfter: 2 }); // 70 minutes late: Auto as fast as it goes
   h.advance(60);
   h.send('roundIntro', { number: 3, kind: 'normal' });
@@ -463,7 +463,7 @@ dataTest("a restart keeps Auto's steer: the first one worked out with the plan g
   const journal = [...run.journal, ...h.log.flatMap((e) => (e.type === 'journal' ? [e.entry] : []))];
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', restore: replayJournal(journal), restoreJournal: journal, startSec: 0.5, epochMs: h.env.nowMs() - 500 });
   assert.equal(r.show.nightTargetMs(), null, 'the plan comes after the replay');
-  r.show.setPlan(plan);
+  r.setPlan(plan);
   assert.equal(r.show.steer, h.show.steer, 'the same steer at once');
   assert.equal(r.show.snapshot().schedule.night?.steer?.paceFactor, h.show.snapshot().schedule.night?.steer?.paceFactor);
 });
@@ -471,7 +471,7 @@ dataTest("a restart keeps Auto's steer: the first one worked out with the plan g
 dataTest('a long Break reaches the phones while it goes on: a state at least every 30 s once their timetable moves', () => {
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-300, 500-700', shuffled: false });
   const plan = nightPlan2026(h.env.nowMs(), ['normal', 'normal']);
-  h.show.setPlan(plan);
+  h.setPlan(plan);
   const states: number[] = [];
   const emit = h.show.emit.bind(h.show);
   h.show.emit = (event) => {
@@ -511,7 +511,7 @@ function wholeNight(lost: { welcomeMin?: number; breakMin?: Readonly<Record<numb
   const h = setup2026({ seed: 11 });
   const startMs = h.env.nowMs() + MIN;
   const plan = plan2026(startMs);
-  h.show.setPlan(plan);
+  h.setPlan(plan);
   const run = runNight(h, plan, {
     ...AS_ALLOWED,
     doorsSec: 60,
@@ -585,7 +585,7 @@ test2026('12 minutes lost early, and the Pace touched once at Quina 4 and forgot
 
 dataTest('early rehearsal keeps the same Auto marker through a drag, another landing and Auto', () => {
   const h = setup({ seed: 2, cards: allCards, cardsInPlay: '1-300', shuffled: false, settings: { autoAdvance: false } });
-  h.show.setPlan(nightPlan2026(h.env.nowMs() + 8 * 24 * 60 * MIN));
+  h.setPlan(nightPlan2026(h.env.nowMs() + 8 * 24 * 60 * MIN));
   h.send('unlock');
   h.send('roundIntro', { number: 1, kind: 'normal' });
   h.send('newRound', { number: 1, kind: 'normal' });
