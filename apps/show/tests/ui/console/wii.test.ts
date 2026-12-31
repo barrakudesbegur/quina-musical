@@ -443,3 +443,18 @@ test('the assignment command accepts existing fixed names and ordered selections
     assert.equal(checkCommand({ ...cmd, fxUp }).ok, false);
   }
 });
+
+test('undoing a sound before the first echo keeps it removed through the staggered replies', async () => {
+  const { dpadSounds, pendingEffects } = await import('../../../../console/wii/dpad.ts');
+  const saved = dpadSounds();
+  const added: typeof saved = { ...saved, up: ['tada', 'horn'] };
+  const undo = { up: saved.up };
+  const queue = pendingEffects([{ up: added.up }, undo], saved);
+  assert.equal(queue.length, 2, 'the original snapshot is not the answer to an undo');
+  const remaining = pendingEffects(queue, added);
+  assert.deepEqual(remaining, [undo]);
+  const next = { up: [...(remaining[0]?.up ?? added.up), 'boom'] as typeof saved.up };
+  assert.deepEqual(next.up, ['tada', 'boom']);
+  assert.deepEqual(pendingEffects([...remaining, next], saved), [next]);
+  assert.deepEqual(pendingEffects([next], { ...saved, ...next }), []);
+});

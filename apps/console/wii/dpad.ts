@@ -20,6 +20,15 @@ export function dpadSounds(game?: GameSettings) {
   };
 }
 
+type Effects = ReturnType<typeof dpadSounds>;
+
+/** Match echoes in send order. Adding then removing a sound returns to the original
+ * snapshot, but the first echo still has to arrive before that undo is confirmed. */
+export function pendingEffects(queue: Partial<Effects>[], saved: Effects) {
+  const first = queue[0];
+  return first && DPAD.every(dir => !first[dir] || first[dir].join() === saved[dir].join()) ? queue.slice(1) : queue;
+}
+
 /** One state per physical remote, shared by the console and Mac implementations. No timer or extra press. */
 export class EffectBursts {
   private last: { dir: WiiDpad; atMs: number } | null = null;

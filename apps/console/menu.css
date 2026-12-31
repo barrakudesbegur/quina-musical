@@ -2220,6 +2220,13 @@
     --sound-pad-fill: var(--color-gold);
     --sound-pad-edge: var(--color-gold-edge);
   }
+  /* Keep the gold halo and confetti visible against a selected gold key. */
+  .console .fxrow :is(.fxkey[data-color='gold'], .sound-pad__cell[aria-pressed='true']) .sound-icon__stroke-gold {
+    stroke: var(--color-ink);
+  }
+  .console .fxrow :is(.fxkey[data-color='gold'], .sound-pad__cell[aria-pressed='true']) .sound-icon__fill-gold {
+    fill: var(--color-paper);
+  }
   .console .fx-pop .pad-corner {
     position: absolute;
     display: grid;

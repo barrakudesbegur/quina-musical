@@ -1,7 +1,7 @@
 <script lang="ts">
   import { guardPickerDismissal } from '../../../packages/ui/components/picker-dismiss.ts';
   import { SFX_NAMES, type SfxName } from '@quina/protocol';
-  import { DPAD, FX_FIELD, dpadSounds } from '../wii/dpad.ts';
+  import { DPAD, FX_FIELD, dpadSounds, pendingEffects } from '../wii/dpad.ts';
   import { WII } from '../config.ts';
   import { soundText } from '../strings.ts';
   import WiiKey from '../../../packages/ui/components/WiiKey.svelte';
@@ -16,19 +16,17 @@
   const saved = $derived(dpadSounds(model.show.state?.game));
   // A second tap can precede the show's first snapshot. Compose edits on the last order
   // sent for that key. The remote still plays only the show's confirmed assignments.
-  let pending = $state.raw<Partial<typeof saved>>({});
-  const dpad = $derived({ ...saved, ...pending });
+  let pending = $state.raw<Partial<typeof saved>[]>([]);
+  const dpad = $derived(pending.reduce<typeof saved>((map, change) => ({ ...map, ...change }), saved));
   $effect(() => {
-    const waiting = DPAD.filter(dir => pending[dir]);
-    if (!waiting.length) return;
-    if (!model.show.connected || waiting.every(dir => pending[dir]?.join() === saved[dir].join())) {
-      pending = {};
-    }
+    if (!pending.length) return;
+    const remaining = model.show.connected ? pendingEffects(pending, saved) : [];
+    if (pending !== remaining) pending = remaining;
   });
   // Unrelated snapshots must not extend the wait after a refusal or a concurrent edit.
   $effect(() => {
-    if (!Object.keys(pending).length) return;
-    const expiry = setTimeout(() => { pending = {}; }, WII.assignmentWaitMs);
+    if (!pending.length) return;
+    const expiry = setTimeout(() => { pending = []; }, WII.assignmentWaitMs);
     return () => clearTimeout(expiry);
   });
   // Vite fingerprints local preview clips for both the offline show and the cloud console.
@@ -142,7 +140,7 @@
       return list ? [[FX_FIELD[key], list.length === 1 ? list[0] : list]] : [];
     }));
     if (!model.act('setGame', fields)) return false;
-    pending = { ...pending, ...changes };
+    pending = [...pending, changes];
     confirmChange(dir, other);
     return true;
   }
