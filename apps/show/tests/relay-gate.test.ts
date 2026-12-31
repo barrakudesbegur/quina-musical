@@ -58,6 +58,8 @@ for (const testMode of [true, false]) {
         const mode = await p.hears((m) => m.type === 'relay.mode', 'relay.mode');
         assert.deepEqual(mode, { v: PROTOCOL_VERSION, type: 'relay.mode', test: testMode });
       }
+      await show.hears((m) => m.type === 'relay.plan', 'relay.plan');
+      assert.ok(show.heard.findIndex(m => m.type === 'relay.mode') < show.heard.findIndex(m => m.type === 'relay.plan'));
       // Each socket's commands, then a getState to know they have all been through (the relay forwards in order).
       tablet.send({ v: 1, type: 'cloud.followed', cards: [1] });
       cloud.send({ v: 1, type: 'cloud.followed', cards: [2] });

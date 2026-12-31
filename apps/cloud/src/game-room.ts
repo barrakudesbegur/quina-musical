@@ -236,7 +236,7 @@ interface RoomSnapshot {
   schema: typeof SCHEMA_VERSION;
   /** The current Game's record, or null before the laptop's first Game. */
   game: GameRecord | null;
-  /** Anonymous numbers while opted in. Kept apart from the public feed and the game's own journal
+  /** Distinct numbers seen during detection in this Game. Kept apart from the public feed and the game's own journal
    * so phones can leave before the laptop comes back. Only the laptop can put a card in play. */
   followed?: number[];
   /** The public state and its feed position. */
@@ -785,16 +785,14 @@ export class GameRoom extends DurableObject<RoomEnv> {
       }
       const next: RoomSnapshot = { ...this.room, ...folded, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
       const live = result.record.liveCards;
-      if (live?.since !== game.liveCards?.since) {
-        delete next.followed;
-        if (live?.enabled && live.edition === this.env.EDITION && result.record.scene !== 'after') {
-          const ids = new Set<number>();
-          for (const phone of this.sockets('phone')) {
-            const attached = phone.deserializeAttachment() as PhoneAttachment;
-            if (attached.followingGame === game.gameId) for (const id of attached.cards) ids.add(id);
-          }
-          next.followed = [...ids];
+      if (live?.enabled && live.since !== game.liveCards?.since && live.edition === this.env.EDITION && result.record.scene !== 'after') {
+        // A pause does not discard a disconnected phone's observation, even if the laptop missed it.
+        const ids = new Set(next.followed);
+        for (const phone of this.sockets('phone')) {
+          const attached = phone.deserializeAttachment() as PhoneAttachment;
+          if (attached.followingGame === game.gameId) for (const id of attached.cards) ids.add(id);
         }
+        next.followed = [...ids];
       }
       // Memory follows SQLite: the room changes only once the entries and its snapshot are committed. When the commit
       // fails (writes refused), both roll back and the cloud still stands where it last acked, so there is no ack: the
@@ -1520,7 +1518,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
     return { ok: true, gameId, seq, laptopOnline: Boolean(show) };
   }
 
-  /** The set belongs to this Game's current activation only. It can be sent again safely. */
+  /** The set belongs to this Game. Use the current activation to reject delayed messages. */
   private sendFollowed(ws: WebSocket): void {
     const { game, followed } = this.room;
     const live = game?.liveCards;

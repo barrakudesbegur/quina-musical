@@ -294,7 +294,8 @@ export type JournalEntry =
   | LineConfirmedEntry
   | CardsSetEntry
   // Only previously unseen printed numbers, once per Game. Never a repeated snapshot per phone.
-  | (EntryBase & { kind: 'cards.followed'; cards: number[]; deferred?: true })
+  // Added IDs can include an earlier observation. An explicit empty list means no new cards in play.
+  | (EntryBase & { kind: 'cards.followed'; cards: number[]; added?: number[]; deferred?: true })
   | SettingsChangedEntry
   | SceneChangedEntry
   | ClaimOpenedEntry
@@ -652,7 +653,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
     }
     case 'cards.followed':
       if (!record.liveCards?.enabled) throw new JournalError(`entry ${entry.seq}: card detection is off`);
-      Object.assign(record, includeFollowed(record.liveCards, record.cardsInPlay, entry.cards, entry.deferred));
+      Object.assign(record, includeFollowed(record.liveCards, record.cardsInPlay, entry.cards, entry.deferred ? [] : entry.added ?? entry.cards));
       return;
     case 'cards.set':
       record.cardsInPlay = entry.ranges;

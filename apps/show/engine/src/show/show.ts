@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { includeFollowed, readRecoveryCards, recoveryWithCards, PUBLIC_FEED, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
+import { includeFollowed, supportedCards, readRecoveryCards, recoveryWithCards, PUBLIC_FEED, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
 import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, FADER_MAX_PERCENT, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   FollowedCards,
@@ -973,6 +973,8 @@ export class Show {
   /** The edition's Game plan (setPlan), or null: only the Schedule and the Interval's countdown read it. */
   plan: GamePlan | null = null;
   liveCards?: LiveCards;
+  private readonly freshGame: boolean;
+  private readonly printedTypes: ReadonlyMap<number, string>;
   cardsAtShuffle?: string;
   rehearsal = false;
   cardsInPlayText = '';
@@ -1229,6 +1231,8 @@ export class Show {
     this.env = env;
     if (restore) for (const entry of restoreJournal ?? []) this.night.observe(entry);
     this.allCards = cards;
+    this.freshGame = !restore;
+    this.printedTypes = new Map(cards.map((card) => [card.id, card.type]));
     this.liveCards = restore?.liveCards;
     this.cardsAtShuffle = restore?.round?.cardsAtShuffle;
     this.cardTypes = cardTypes;
@@ -1387,11 +1391,7 @@ export class Show {
             !edition || (this.liveCards && this.liveCards.edition !== edition)) {
           this.reject(reqId, c.cmd, 'invalid', 'live cards require the current Game and edition');
         } else if (c.on !== (this.liveCards?.enabled ?? false)) {
-          this.liveCards = {
-            edition, enabled: c.on, since: this.journalSeq + 1,
-            seen: this.liveCards?.seen ?? [], excluded: this.liveCards?.excluded ?? [],
-          };
-          this.saveCards();
+          this.setDetection(edition, c.on);
         }
         break;
       }
@@ -1871,7 +1871,8 @@ export class Show {
     }
     // A code cannot repopulate a deliberately cleared ledger on a running game.
     // On a fresh spare, an empty string is an explicit list. Only a bare code lacks one.
-    const restoreCards = !this.roundInJournal && !this.liveCards && !this.cardsInPlay.length ? saved?.current : undefined;
+    const emptySpare = this.freshGame && !this.roundInJournal && !this.cardsInPlay.length && !this.liveCards?.excluded.length;
+    const restoreCards = emptySpare ? saved?.current : undefined;
     if (this.allCards.length && !this.cardsInPlay.length && restoreCards === undefined) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
     const cardType = c.cardType ?? defaultCardType(c.kind);
     const side = c.side ?? DEFAULT_SIDE;
@@ -2501,6 +2502,16 @@ export class Show {
     this.emit({ type: 'journal.entry', entry });
   }
 
+  private setDetection(edition: string, enabled: boolean) {
+    this.liveCards = {
+      edition, enabled, since: this.journalSeq + 1,
+      seen: this.liveCards?.seen ?? [], excluded: this.liveCards?.excluded ?? [],
+    };
+    const joined = enabled && !this.deferPhones() && this.admitSupported(this.liveCards);
+    this.saveCards();
+    if (joined) this.cardsChanged();
+  }
+
   private saveCards() {
     this.journal({ kind: 'cards.set', ranges: this.cardsInPlayText, ...(this.liveCards ? { liveCards: this.liveCards } : {}) });
   }
@@ -2508,7 +2519,10 @@ export class Show {
   private excludeCards(ids: number[]) {
     if (!this.liveCards) return;
     const excluded = [...new Set(ids)].filter((id) => id > 0 && id <= PUBLIC_FEED.maxCardNumber).sort((a, b) => a - b);
+    const restored = excluded.length < this.liveCards.excluded.length;
     this.liveCards = { ...this.liveCards, excluded };
+    // Undoing a manual exclusion can give a pending phone its first neighbour.
+    if (restored && this.liveCards.enabled && !this.deferPhones()) this.admitSupported(this.liveCards);
   }
 
   /** The link can replay the whole observation set. Only printed numbers enter the journal. This
@@ -2518,38 +2532,51 @@ export class Show {
     if (!live?.enabled || this.rehearsal || this.scene === 'after' || message.gameId !== this.gameId ||
         message.since !== live.since || message.edition !== live.edition || message.edition !== this.plan?.edition) return [];
     const seen = new Set(live.seen);
-    const printed = new Set(this.allCards.map((card) => card.id));
-    const cards = [...new Set(message.cards)].filter((id) => !seen.has(id) && printed.has(id));
+    const cards = [...new Set(message.cards)].filter((id) => !seen.has(id) && this.printedTypes.has(id));
     if (!cards.length) return [];
     // D180: changing the standing field can reinterpret a past landing that spared everyone.
     // Keep the entire field fixed from the Shuffle, except for explicit presenter corrections.
-    const deferred = this.round.kind === 'desgraciat' && !this.outOfPlay();
-    const next = includeFollowed(live, this.cardsInPlayText, cards, deferred);
+    const deferred = this.deferPhones();
+    const added = deferred ? [] : this.supportedAdditions(live, cards);
+    const next = includeFollowed(live, this.cardsInPlayText, cards, added);
     if (next.cardsInPlay.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
       return [{ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' }];
     }
     const joined = next.cardsInPlay !== this.cardsInPlayText;
     this.liveCards = next.liveCards;
     if (joined) this.setCards(next.cardsInPlay);
-    this.journal({ kind: 'cards.followed', cards, ...(deferred ? { deferred: true as const } : {}) });
+    this.journal({ kind: 'cards.followed', cards, added, ...(deferred ? { deferred: true as const } : {}) });
     if (joined) this.cardsChanged();
     this.emitState();
     return this.flush();
+  }
+
+  private deferPhones() {
+    return this.round.kind === 'desgraciat' && !this.outOfPlay();
+  }
+
+  private supportedAdditions(live: LiveCards, cards: readonly number[]) {
+    const active = new Set(this.cardsInPlay);
+    return supportedCards([...live.seen, ...cards], live.excluded, id => this.printedTypes.get(id)).filter(id => !active.has(id));
   }
 
   /** The Desgraciat has ended. Catch up with earlier observations, including a phone
    * that disconnected or detection that was subsequently paused. Exclusions still win. */
   private includeDeferred() {
     const live = this.liveCards;
-    if (!live || this.round.kind !== 'desgraciat') return;
-    const next = includeFollowed(live, this.cardsInPlayText, live.seen);
-    if (next.cardsInPlay === this.cardsInPlayText) return;
+    if (live && this.round.kind === 'desgraciat' && this.admitSupported(live)) this.saveCards();
+  }
+
+  private admitSupported(live: LiveCards): boolean {
+    const added = this.supportedAdditions(live, []);
+    if (!added.length) return false;
+    const next = includeFollowed(live, this.cardsInPlayText, [], added);
     if (next.cardsInPlay.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
       this.out.push({ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' });
-      return;
+      return false;
     }
     this.setCards(next.cardsInPlay);
-    this.saveCards();
+    return true;
   }
 
   /**
@@ -3912,7 +3939,7 @@ export class Show {
   /** A claim's card numbers that aren't printed cards (D126); none when no cards are loaded (nothing to check against). */
   unknownCards(cardIds: readonly number[]): number[] {
     if (!this.allCards.length) return [];
-    return cardIds.filter((id) => !this.allCards.some((c) => c.id === id));
+    return cardIds.filter((id) => !this.printedTypes.has(id));
   }
 
   /** The Claim `claimId` if it is this round's and still undecided; otherwise reject the command. */
@@ -4945,6 +4972,10 @@ export class Show {
   setPlan(plan: GamePlan | null): Effect[] {
     this.plan = plan;
     this.planVersion++;
+    // Only a new Game takes the default. A paused or restored Game keeps its journal's choice.
+    if (plan?.edition && this.freshGame && !this.liveCards && !this.rehearsal && this.scene !== 'after' && this.printedTypes.size) {
+      this.setDetection(plan.edition, true);
+    }
     // A Game that set no volume yet starts from the edition's (D139), never one mid-Game.
     if (plan?.volumes && !this.volumesSet) {
       this.volumes = unityVolumes(plan.volumes);

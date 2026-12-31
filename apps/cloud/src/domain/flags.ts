@@ -37,7 +37,7 @@ export function flaggedDecisions(entries: readonly JournalEntry[]): FlaggedDecis
       inPlay = cardsInPlay(entry.ranges);
       excluded = new Set(entry.liveCards?.excluded);
     } else if (entry.kind === 'cards.followed' && !entry.deferred) {
-      for (const id of entry.cards) if (!excluded.has(id)) inPlay?.add(id);
+      for (const id of entry.added ?? entry.cards) if (!excluded.has(id)) inPlay?.add(id);
     } else if (entry.kind === 'claim.opened') opened.set(entry.claimId, { cardId: entry.cardId, kind: entry.winKind });
     else if (entry.kind === 'claim.decided' && entry.verdict === 'valid') {
       const claim = opened.get(entry.claimId);

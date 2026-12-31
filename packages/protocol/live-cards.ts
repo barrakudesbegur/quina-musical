@@ -15,7 +15,7 @@ export interface LiveCards {
   excluded: number[];
 }
 
-/** Cumulative since activation. The link can replay it after either socket reconnects. */
+/** Cumulative for this Game. The link can replay it after either socket reconnects. */
 export interface FollowedCards {
   v: typeof PROTOCOL_VERSION;
   type: 'cloud.followed';
@@ -37,16 +37,32 @@ export function isFollowedCards(message: unknown): message is FollowedCards {
     typeof m.edition === 'string' && Number.isSafeInteger(m.since) && arePhoneCards(m.cards);
 }
 
-/** Shared by the engine and replay. A delayed observation never undoes a manual exclusion. */
-export function includeFollowed(live: LiveCards, ranges: string, ids: readonly number[], deferred = false) {
+/**
+ * Only a different observed number of the same printed type within three can support a card.
+ * Check the whole Game, so a new observation can also admit an earlier, disconnected phone's card.
+ * The result contains observed IDs only. It never fills the gap between a pair.
+ */
+export function supportedCards(ids: readonly number[], excluded: readonly number[], typeOf: (id: number) => string | undefined): number[] {
+  const candidates = new Set(ids);
+  for (const id of excluded) candidates.delete(id);
+  return [...candidates].filter((id) => {
+    const type = typeOf(id);
+    if (!type) return false;
+    for (let other = id - 3; other <= id + 3; other++) {
+      if (other !== id && candidates.has(other) && typeOf(other) === type) return true;
+    }
+    return false;
+  });
+}
+
+/** Replay the exact additions without a printed catalogue. Old entries admitted every non-deferred observation. */
+export function includeFollowed(live: LiveCards, ranges: string, ids: readonly number[], added: readonly number[]) {
   const seen = new Set(live.seen);
   const excluded = new Set(live.excluded);
   const inPlay = new Set(parseCardRanges(ranges));
   const before = inPlay.size;
-  for (const id of ids) {
-    seen.add(id);
-    if (!deferred && !excluded.has(id)) inPlay.add(id);
-  }
+  for (const id of ids) seen.add(id);
+  for (const id of added) if (seen.has(id) && !excluded.has(id)) inPlay.add(id);
   return {
     liveCards: { ...live, seen: [...seen].sort((a, b) => a - b) },
     cardsInPlay: before === inPlay.size ? ranges : formatCardRanges([...inPlay].sort((a, b) => a - b)),

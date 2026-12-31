@@ -499,8 +499,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         const drum = latestDrum.current();
         if (drum && receives(self, 'drum')) peer.send(drum);
         for (const text of screens.hello(self.role)) peer.send(text);
-        peer.send(JSON.stringify(planMessage(PLAN.current())));
+        // The show's plan can start phone detection. Establish rehearsal isolation first.
         peer.send(JSON.stringify(relayModeMessage(TEST_MODE)));
+        peer.send(JSON.stringify(planMessage(PLAN.current())));
         if (isConsole(self)) for (const [clientId, status] of remoteStatuses) if (clientId !== self.clientId) peer.send(JSON.stringify(status));
         if (isConsole(self)) peer.send(linkCloudText());
         if (isConsole(self) && secureAddress?.url) peer.send(JSON.stringify(relaySecureMessage(secureAddress.url)));

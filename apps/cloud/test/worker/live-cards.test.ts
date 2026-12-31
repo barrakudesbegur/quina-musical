@@ -37,6 +37,18 @@ describe('private live cards', () => {
     await hangUp(offline.client);
     const back = await laptop(gameId, 2);
     expect(await back.client.next()).toMatchObject({ ...live, cards: [1, 3, 4, 8] });
+    const pause = { ...active, seq: 3, liveCards: { ...active.liveCards, enabled: false, since: 3 } };
+    await upload(back.client, gameId, [pause]);
+    const whilePaused = await subscribe('11');
+    await hangUp(whilePaused.client);
+    await upload(back.client, gameId, [{ ...active, seq: 4, liveCards: { ...active.liveCards, since: 4 } }]);
+    expect(await back.client.next()).toMatchObject({ ...live, since: 4, cards: [1, 3, 4, 8] });
+    await subscribe('10');
+    expect(await back.client.next()).toMatchObject({ ...live, since: 4, cards: [1, 3, 4, 8, 10] });
+    await upload(back.client, gameId, [
+      { kind: 'cards.followed', gameId, atMs: now(), seq: 5, cards: [8], added: [] },
+      { kind: 'cards.followed', gameId, atMs: now(), seq: 6, cards: [10], added: [8, 10] },
+    ]);
     const next = 'g-next';
     await hangUp(back.client);
     const fresh = await laptop(next);

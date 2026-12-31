@@ -21,14 +21,15 @@ function observe(h: Harness, cards: number[], override: Partial<FollowedCards> =
 }
 function doors() {
   const h = setup(options);
-  h.show.setPlan(SAMPLE_PLAN);
+  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
   h.send('unlock');
   return h;
 }
 
-test('live cards are opt-in, private and bound to this Game, edition and activation', () => {
+test('new games start detection once, scoped to the current Game, edition and activation', () => {
   const h = doors();
-  assert.deepEqual(observe(h, [1]), []);
+  assert.equal(h.show.liveCards?.enabled, true);
+  assert.deepEqual(h.log.flatMap(e => e.type === 'journal' ? [e.entry.kind] : []), ['cards.set']);
   assert.ok(h.send('setLiveCards', { targetGame: 'past', on: true }).some((e) => e.type === 'reject'));
   h.show.rehearsal = true;
   assert.ok(toggle(h).some((e) => e.type === 'reject'));
@@ -40,7 +41,7 @@ test('live cards are opt-in, private and bound to this Game, edition and activat
   assert.deepEqual(observe(h, [1], { since: 0 }), []);
   assert.equal(isFollowedCards({ v: 1, type: 'cloud.followed', gameId: h.show.gameId, since: 1, edition: '26', cards: [1, '2'] }), false);
   observe(h, [1, 1, 9999, 3, 10]);
-  assert.deepEqual(h.show.cardsInPlay, [1, 3, 10], 'no missing numbers guessed and no unprinted numbers');
+  assert.deepEqual(h.show.cardsInPlay, [1, 3], 'no guesses, unprinted numbers or isolated special card');
   assert.equal(h.show.snapshot().cards.validCount, 2, 'only normal cards count for the next normal round');
   assert.deepEqual(observe(h, [1, 3, 10, 9999]), []);
   assert.doesNotMatch(JSON.stringify(projectorMessage({ v: 1, ...h.show.snapshot() })), /liveCards|liveGame|excluded/);
@@ -49,8 +50,74 @@ test('live cards are opt-in, private and bound to this Game, edition and activat
   assert.deepEqual(observe(h, [4]), []);
   toggle(h);
   assert.deepEqual(observe(h, [4], { since }), []);
-  assert.deepEqual(h.show.cardsInPlay, [1, 3, 10]);
-  assert.equal(doors().show.liveCards, undefined);
+  assert.deepEqual(h.show.cardsInPlay, [1, 3]);
+  assert.deepEqual(doors().show.liveCards?.seen, []);
+});
+
+test('pausing, reloading the plan, restoring an old game and rehearsal never implicitly start detection', () => {
+  const h = doors();
+  toggle(h, false);
+  h.log.push(...h.show.setPlan(null), ...h.show.setPlan(SAMPLE_PLAN));
+  assert.equal(h.show.liveCards?.enabled, false);
+  const resumed = setup({ ...options, restore: replayJournal(entries(h)) });
+  resumed.show.setPlan(SAMPLE_PLAN);
+  assert.equal(resumed.show.liveCards?.enabled, false);
+  const legacy = setup({ ...options, restore: replayJournal([], 'legacy') });
+  legacy.show.setPlan(SAMPLE_PLAN);
+  assert.equal(legacy.show.liveCards, undefined);
+  const rehearsal = setup(options);
+  rehearsal.show.rehearsal = true;
+  rehearsal.show.setPlan(SAMPLE_PLAN);
+  assert.equal(rehearsal.show.liveCards, undefined);
+  assert.deepEqual(observe(rehearsal, [1, 2]), []);
+});
+
+test('a later distinct neighbour within three admits both across a restart, without filling gaps', () => {
+  const h = doors();
+  observe(h, [1, 1, 5, 10, 9]);
+  assert.deepEqual(h.show.cardsInPlay, []);
+  assert.deepEqual(h.show.liveCards?.seen, [1, 5, 10]);
+  assert.deepEqual(observe(h, [1, 1]), []);
+  const r = setup({ ...options, restore: replayJournal(entries(h)) });
+  r.show.setPlan(SAMPLE_PLAN);
+  r.send('unlock');
+  observe(r, [8]);
+  assert.deepEqual(r.show.cardsInPlay, [5, 8], '10 belongs to another printed type');
+  observe(r, [4]);
+  assert.deepEqual(r.show.cardsInPlay, [1, 4, 5, 8]);
+  assert.deepEqual(replayJournal([...entries(h), ...entries(r)]), r.show.record());
+});
+
+test('an excluded observation offers no support and losing a neighbour does not revoke a card', () => {
+  const h = doors();
+  h.send('removeCardsInPlay', { ranges: '4' });
+  observe(h, [4, 1]);
+  assert.deepEqual(h.show.cardsInPlay, []);
+  h.send('addCardsInPlay', { ranges: '1' });
+  assert.deepEqual(h.show.cardsInPlay, [1], 'paper overrides a pending observation');
+  observe(h, [3]);
+  h.send('removeCardsInPlay', { ranges: '1' });
+  assert.deepEqual(h.show.cardsInPlay, [3]);
+  observe(h, [8]);
+  assert.deepEqual(h.show.cardsInPlay, [3]);
+});
+
+test('explicitly restoring a seen number also supports its pending neighbour', () => {
+  const h = doors();
+  h.send('removeCardsInPlay', { ranges: '4' });
+  observe(h, [1, 4]);
+  assert.deepEqual(h.show.cardsInPlay, []);
+  h.send('addCardsInPlay', { ranges: '4' });
+  assert.deepEqual(h.show.cardsInPlay, [1, 4]);
+  assert.deepEqual(replayJournal(entries(h)), h.show.record());
+});
+
+test('older observations replay the admissions made by the original engine', () => {
+  const h = doors();
+  observe(h, [8]);
+  const old = entries(h);
+  for (const entry of old) if (entry.kind === 'cards.followed') delete entry.added;
+  assert.equal(replayJournal(old).cardsInPlay, '8');
 });
 
 test('manual paper additions and exclusions survive late follows, reconnects and journal recovery', () => {
@@ -76,13 +143,13 @@ test('manual paper additions and exclusions survive late follows, reconnects and
   assert.deepEqual(r.show.cardsInPlay, [1, 2, 4, 6]);
   r.send('setCardsInPlay', { ranges: '3' });
   observe(r, [1, 2, 3, 4, 6, 8]);
-  assert.deepEqual(r.show.cardsInPlay, [3, 8]);
+  assert.deepEqual(r.show.cardsInPlay, [3], '8 is isolated because 6 is excluded');
 });
 
 test('late additions refresh future wins without drawing again, awarding a card or preventing paper checks', () => {
   const h = doors();
   toggle(h);
-  observe(h, [10]);
+  h.send('addCardsInPlay', { ranges: '10' });
   h.send('roundIntro');
   h.send('newRound');
   h.until(() => h.show.scene === 'play');
@@ -90,7 +157,7 @@ test('late additions refresh future wins without drawing again, awarding a card 
   const draw = h.show.record().round;
   assert.equal(draw?.cardsAtShuffle, '10');
   assert.equal(h.show.future(), null);
-  observe(h, [1, 10]);
+  observe(h, [1, 3, 10]);
   assert.deepEqual(h.show.future()?.lineAt, 3);
   assert.deepEqual(h.show.queue, queue);
   assert.deepEqual(h.show.record().round, draw);
@@ -107,7 +174,7 @@ function reverseRound() {
   });
   const game = { ...options, cards: [special(1, 1), special(2, 1), special(3, 13), special(4, 14)], settings: { autoAdvance: true } };
   const h = setup(game);
-  h.show.setPlan(SAMPLE_PLAN);
+  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
   h.send('unlock');
   toggle(h);
   observe(h, [1, 2]);
@@ -167,9 +234,10 @@ test('manual paper adjustments take effect now and deferred follows join only af
 test('Plan B uses the actual draw at home and on a fresh spare after a late follow changes the tie check', () => {
   const shuffled = { ...options, fixedQueue: null };
   const h = setup(shuffled);
-  h.show.setPlan(SAMPLE_PLAN);
+  h.log.push(...h.show.setPlan(SAMPLE_PLAN));
   h.send('unlock');
   toggle(h);
+  h.send('addCardsInPlay', { ranges: '1' });
   observe(h, [1]);
   h.send('roundIntro');
   h.send('newRound');
@@ -196,6 +264,7 @@ test('Plan B uses the actual draw at home and on a fresh spare after a late foll
   const pasted = resumeCommand(readResume(saved).point!);
   const fresh = () => setup(shuffled);
   const spare = fresh();
+  spare.log.push(...spare.show.setPlan(SAMPLE_PLAN));
   assert.deepEqual(spare.send('resumeAt', pasted).filter(e => e.type === 'reject'), []);
   assert.deepEqual(spare.show.queue, original);
   assert.equal(spare.show.position, 0);
@@ -223,10 +292,10 @@ test('Plan B distinguishes an explicitly empty live list from a bare code on a f
   for (const original of ['', '1']) {
     const shuffled = { ...options, fixedQueue: null };
     const h = setup(shuffled);
-    h.show.setPlan(SAMPLE_PLAN);
+    h.log.push(...h.show.setPlan(SAMPLE_PLAN));
     h.send('unlock');
     toggle(h);
-    if (original) observe(h, [1]);
+    if (original) h.send('addCardsInPlay', { ranges: original });
     h.send('roundIntro');
     h.send('newRound');
     h.until(() => h.show.scene === 'play');
@@ -235,11 +304,12 @@ test('Plan B distinguishes an explicitly empty live list from a bare code on a f
     const saved = nextSavedCode(null, token)!;
     assert.equal(saved, token.text + '|' + original + '|');
     const spare = setup(shuffled);
+    spare.log.push(...spare.show.setPlan(SAMPLE_PLAN));
     const bare = resumeCommand(readResume(token.text).point!);
     assert.ok(spare.send('resumeAt', bare).some(e => e.type === 'reject' && e.reason === 'noCardsInPlay'));
     const pasted = resumeCommand(readResume(saved).point!);
     assert.ok(spare.send('resumeAt', { ...pasted, shuffleAttempts: 1 }).some(e => e.type === 'reject'));
-    assert.equal(spare.show.journalSeq, 0);
+    assert.equal(spare.show.journalSeq, 1, 'only the default detection setting');
     assert.deepEqual(spare.send('resumeAt', pasted).filter(e => e.type === 'reject'), []);
     assert.deepEqual(spare.show.queue, h.show.queue);
     assert.equal(spare.show.cardsAtShuffle, original);
