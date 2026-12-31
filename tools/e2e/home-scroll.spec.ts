@@ -199,6 +199,36 @@ test('a tap back to scrolled cards keeps the strip covered through the last anim
   await page.close();
 });
 
+test('a held partial reversal releases by distance and keeps the fading title clear of the artwork', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await page.goto(relay.url + '/player/?demo=play&view=historial&cards=1,2,3,4');
+  await expect(page.locator('.drum__window')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const gap = await page.evaluate(async () => {
+    const area = document.querySelector('.ara__swipe')!;
+    const send = (type: string, clientX: number) => area.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerType: 'touch', pointerId: 1, isPrimary: true, clientX, clientY: 481,
+    }));
+    send('pointerdown', 344);
+    send('pointermove', 324);
+    send('pointermove', 196);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const title = document.querySelector('.reel__words[data-look="full"] .reel__title')!.getBoundingClientRect();
+    const cover = document.querySelector('.drum__window')!.getBoundingClientRect();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    send('pointermove', 42);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    send('pointermove', 114); // still 210 px across, past halfway
+    await new Promise(resolve => setTimeout(resolve, 180)); // release after the 80 ms flick window
+    send('pointerup', 114);
+    return title.top - cover.bottom;
+  });
+  await expect(page.locator('.ara[data-swiping]')).toHaveCount(0);
+  expect(await viewOf(page)).toBe('cartrons');
+  expect(gap).toBeGreaterThan(0);
+  await page.close();
+});
+
 test('a scrolled Historial keeps its compact drum and bottom row through both ends of a slide', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   await page.goto(relay.url + '/player/?demo=play&view=historial&cards=1');

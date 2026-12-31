@@ -669,6 +669,8 @@
       if (trackSlide) {
         stopSlide();
         drag.startPos = frame?.pos ?? viewPos(shown);
+        // Cancelling the compositor animation exposes its original inline offset until the next RAF.
+        show(drag.startPos);
       } else {
         drag.startPos = viewPos(shown);
         if (!reduced) plan = makePlan();
@@ -694,6 +696,8 @@
     const d = drag;
     drag = null;
     if (d.axis !== 'x') return;
+    // A held finger stops generating moves. End the flick window at lift, even after a reversal.
+    d.samples.push({ t: e.timeStamp, x: e.clientX });
     const velocity = releaseVelocity(d.samples);
     const dx = e.clientX - d.x;
     if (reduced) {

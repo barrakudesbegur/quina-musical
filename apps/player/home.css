@@ -226,6 +226,14 @@
   }
 }
 
+/* A horizontal drag can hold any intermediate collapse indefinitely. Keep the fading title
+   below the window as its centre rises 42px and its bottom edge rises another 32px. */
+.ara[data-swiping][data-drum] .reel__words[data-look='full'] {
+  transform-origin: top;
+  translate: 0 calc(-4.625rem * var(--reel-c));
+  scale: calc(1 - var(--reel-c));
+}
+
 /* ---- the collapse never rests half-way (drum-settle, the user's phone test, 7 Dec) ------------------------------ */
 /* "when scrolling doen historial, the animation should not stop in a intermediate stop. so it should snap to top or
    open, but not end in the middle": on Historial with the drum, the page's scroll from the top to the end of the
