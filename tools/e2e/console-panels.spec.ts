@@ -497,15 +497,16 @@ test('the Desgraciat keypad leaves standing card numbers visible and tappable on
     }
     await page.setViewportSize({ width: 960, height: 600 });
     const enter = pad.getByTestId('finale-enter');
-    await page.keyboard.type('23');
-    await enter.tap();
-    await expect(pad.getByTestId('finale-card')).toHaveAttribute('data-verdict', 'fallen');
-    await expect(enter).toBeInViewport({ ratio: 1 });
     const first = cards.locator('.finale-pick__card').first();
     await first.tap({ timeout: 3000 });
     await expect(pad.locator('.claim-pad__display')).toContainText('22');
     await enter.tap();
     await expect(cards.locator('[data-card-id="22"]')).toHaveAttribute('data-added', 'true');
+    // With #22 standing, #23's hit cannot be a shared save.
+    await page.keyboard.type('23');
+    await enter.tap();
+    await expect(pad.getByTestId('finale-card')).toHaveAttribute('data-verdict', 'fallen');
+    await expect(enter).toBeInViewport({ ratio: 1 });
     await cards.evaluate(el => { el.scrollTop = el.scrollHeight; });
     const last = cards.locator('.finale-pick__card').last();
     const number = (await last.innerText()).replace('#', '').trim();

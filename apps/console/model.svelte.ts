@@ -646,7 +646,8 @@ export class ConsoleModel {
     const ctx = {
       cards: this.catalog?.cards ?? null,
       round: state.round,
-      standing: state.standing?.cardIds ?? null,
+      complete: this.counted.complete,
+      active: pad.mode === 'add',
       landed: new Set(this.counted.ids),
     };
     const { pad: next, outcome } = finalePadEnter(pad, { ...this.padRules, maxFinalists: CONSOLE.finale.maxFinalists }, (id, set) => checkFinalist(id, set, ctx));

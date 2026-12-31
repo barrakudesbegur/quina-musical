@@ -465,7 +465,7 @@ export const S = {
     legend: '✓ no ha sonat · ✗ ha sonat',
     noCard: 'Sense el cartró a la tauleta: el portàtil el comprova en començar.',
     verdict: {
-      standing: 'Dempeus: cap de les 12 ha sonat. Afegit.',
+      standing: 'Dempeus. Afegit.',
       unchecked: 'Afegit. El portàtil el comprova.',
       duplicate: 'Ja és a la final.',
     } satisfies Partial<Record<FinaleVerdict, string>>,

@@ -29,6 +29,7 @@
 // possibleWinners report the Winning song). `queue` is the round's song ids in order. `kind` is 'line' or
 // 'bingo' (a CompletionKind: the Desgraciat round's 'standing' has its own functions). Everything derived from cards in play is "possible": the ranges include unsold cards.
 
+import { standingRun as runStanding, type StandingRun } from '../../../../../packages/rules/standing.ts';
 import { DEFAULT_CARD_TYPE, DEFAULT_SIDE, isCardTypeId, type WinKind } from '@quina/protocol';
 
 export type { WinKind } from '@quina/protocol';
@@ -252,46 +253,10 @@ export function cardCounts(cards: ReadonlyArray<Card>, landed: LandedSongs): Car
 
 // ------------------------------------------------------------------------------ the Desgraciat round
 
-/**
- * The Desgraciat round along `songs` (landings in order, or the known Queue): a card falls at the first landing of one
- * of its songs, unless that landing would take every card still standing out; then it counts for none of them, and they
- * all stay in (D180: there is never a shared win, the round goes on until exactly one is left).
- */
-export interface StandingRun {
-  /** Each card that fell, by id: the index into `songs` of the landing that took it out. */
-  fallAt: Map<number, number>;
-  /** The cards still standing after every song, by card id. */
-  standing: number[];
-  /** standingAfter[i]: how many cards are still standing once songs[i] has landed. */
-  standingAfter: number[];
-  /** The index whose landing left exactly one card standing; −1 when only one card plays; null when more than one is
-   * still standing at the end (or there are no cards). */
-  lastStandingAt: number | null;
-  /** The card left, once one is. */
-  lastCardId: number | null;
-}
+export type { StandingRun };
 
 export function standingRun(cards: ReadonlyArray<Card>, songs: ReadonlyArray<number>): StandingRun {
-  const bySong = new Map<number, number[]>();
-  for (const card of cards) for (const line of cardSongIds(card)) for (const id of line) (bySong.get(id) ?? bySong.set(id, []).get(id)!).push(card.id);
-  const standing = new Set(cards.map((c) => c.id));
-  const fallAt = new Map<number, number>();
-  const standingAfter: number[] = [];
-  let lastStandingAt: number | null = standing.size === 1 ? -1 : null;
-  songs.forEach((songId, i) => {
-    const hit = (bySong.get(songId) ?? []).filter((id) => standing.has(id));
-    // A landing that would take everyone left out doesn't count for them.
-    if (hit.length && hit.length < standing.size) {
-      for (const id of hit) {
-        standing.delete(id);
-        fallAt.set(id, i);
-      }
-      if (standing.size === 1) lastStandingAt = i;
-    }
-    standingAfter.push(standing.size);
-  });
-  const left = [...standing].sort((a, b) => a - b);
-  return { fallAt, standing: left, standingAfter, lastStandingAt: left.length === 1 ? lastStandingAt : null, lastCardId: left.length === 1 ? left[0] : null };
+  return runStanding(cards, songs, cardSongIds);
 }
 
 /** The cards still standing after `landed`, the landings in order (standingRun). Sorted by card id. */

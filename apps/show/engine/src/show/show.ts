@@ -1448,6 +1448,12 @@ export class Show {
         break;
       }
       case 'claim': {
+        // Once the presenters choose a finale, only its cue may open the winning Claim.
+        // This also covers late single and batch commands during Pausa or the Celebration.
+        if (this.finale) {
+          this.reject(reqId, c.cmd, 'wrongScene', 'the finale replaces standing checks');
+          break;
+        }
         const kind = c.kind ?? this.phaseModel.kind;
         // Several numbers from the claim pad: one Claim each, checked in turn (D110). checkCommand lets exactly one of the two through.
         const cardIds = c.cardIds ?? (c.cardId != null ? [c.cardId] : []);

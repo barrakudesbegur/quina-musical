@@ -8,6 +8,7 @@
 // - the engine's refusals of `finale`, turned back into the pad's private reasons.
 // The engine decides; these only show the presenters what it will say, before it says it. Pure.
 import { roundCardType, roundSide, type FinaleInfo, type RejectReason, type ShowState } from '@quina/protocol';
+import { standingRun } from '../../../packages/rules/standing.ts';
 import { cardFace, type CatalogCard } from '../../../packages/ui/data/catalog.ts';
 import { finaleRow, finaleSaved, type FinalistSpot } from '../../../packages/rules/finale.ts';
 import { padPress, padValue, type PadKey, type PadLimits } from './numpad.ts';
@@ -43,8 +44,8 @@ export function finaleSlot(state: Pick<ShowState, 'round' | 'standing' | 'finale
 // ---- checking a number ------------------------------------------------------------------------------------
 /**
  * What entering a number finds: still standing (added), already fallen, not a printed card, not a card of this round
- * (another type or no face on the round's side), already a finalist, or `unchecked` when the console has
- * no catalogue (it's added, and the engine checks).
+ * (another type or no face on the round's side), already a finalist, or `unchecked` when the set
+ * or history is incomplete (it's added, and the engine checks).
  */
 export type FinaleVerdict = 'standing' | 'fallen' | 'unknown' | 'notThisRound' | 'duplicate' | 'unchecked';
 
@@ -55,8 +56,10 @@ export interface FinaleCheckContext {
   /** The printed cards, or null without a catalogue. */
   cards: ReadonlyMap<number, CatalogCard> | null;
   round: ShowState['round'];
-  /** The engine's standing cards (`standing.cardIds`, sent from 60 down), or null. */
-  standing: readonly number[] | null;
+  /** A late console can have only the recent landings. The engine has them all. */
+  complete?: boolean;
+  /** An active finale may include cards that fell before this console connected. */
+  active?: boolean;
   /** The round's counted songs as far as this console knows them. */
   landed: ReadonlySet<number>;
 }
@@ -83,9 +86,34 @@ export function checkFinalist(cardId: number, finalists: readonly number[], ctx:
     if (!ctx.cards) return 'unchecked';
     if (!card) return 'unknown';
     if (!face || card.type !== roundCardType(ctx.round)) return 'notThisRound';
-    // The room can confirm a D180 save. Absence from the list says nothing about paper cards.
-    if (ctx.standing?.includes(cardId)) return 'standing';
-    return songs?.some((s) => s.landed) ? 'fallen' : 'standing';
+    if (ctx.complete === false && (!finalists.length || ctx.active)) return 'unchecked';
+    if (!songs?.some(s => s.landed)) return 'standing';
+    const side = roundSide(ctx.round);
+    const landed = [...ctx.landed];
+    if (!finalists.length) {
+      // A first card with hits could still start a valid group. D180 requires a
+      // second printed face sharing exactly those hits. The full set decides.
+      const hits = new Set(songs.filter(s => s.landed).map(s => s.songId));
+      for (const other of ctx.cards.values()) {
+        if (other.id === cardId || other.type !== card.type) continue;
+        const lines = cardFace(other, side)?.lines;
+        if (!lines) continue;
+        const ids = new Set(lines.flat());
+        if (landed.every(id => ids.has(id) === hits.has(id))) return 'unchecked';
+      }
+      return 'fallen';
+    }
+    // Before starting, the whole group must stand. A known hit on only the
+    // entrant rules that out even if some earlier landings are missing.
+    const faces = [face];
+    for (const id of finalists) {
+      const printed = ctx.cards.get(id);
+      const other = printed && cardFace(printed, side);
+      if (!other || other.type !== card.type) return 'unchecked';
+      faces.push(other);
+    }
+    const run = standingRun(faces, landed, c => c.lines);
+    return run.fallAt.has(cardId) ? 'fallen' : 'standing';
   })();
   return { cardId, verdict, songs };
 }

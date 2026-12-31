@@ -51,7 +51,7 @@ test('«Final a l\'escenari» has two sizes: usual above 10, grown (recommended)
 });
 
 /** The round after 19 songs, with the cards the fixtures know. */
-function context(patch: Partial<FinaleCheckContext> = {}): FinaleCheckContext {
+function context(patch: Partial<FinaleCheckContext> = {}) {
   const s = at('desgraciatNine');
   const cards = new Map<number, CatalogCard>(Object.values(FIXTURE_CARDS).map((c) => [c.id, c]));
   return { cards, round: s.round, standing: s.standing?.cardIds ?? null, landed: new Set(DESGRACIAT_LANDED.slice(0, 19)), ...patch };
@@ -68,12 +68,12 @@ test('each number entered is checked privately: standing, fallen, not printed, n
   assert.ok(fallen.songs?.some((s) => s.landed), 'its ✗ shows which songs sounded');
   assert.equal(checkFinalist(9999, [], ctx).verdict, 'unknown');
   assert.equal(checkFinalist(508, [], ctx).verdict, 'notThisRound', 'an especial card in a normal-card round');
-  assert.equal(checkFinalist(57, [], context({ standing: [123] })).verdict, 'standing', 'eligible paper card absent from detection');
   assert.equal(checkFinalist(57, [57], ctx).verdict, 'duplicate');
   assert.equal(checkFinalist(57, [], context({ cards: null })).verdict, 'unchecked', 'no catalogue: the engine checks');
-  // Above 60 standing the engine sends no list: the songs seen to land decide.
-  assert.equal(checkFinalist(23, [], context({ standing: null })).verdict, 'fallen');
-  assert.equal(checkFinalist(57, [], context({ standing: null })).verdict, 'standing');
+  assert.equal(checkFinalist(57, [23], ctx).verdict, 'standing', 'eligible paper card absent from detection');
+  assert.equal(checkFinalist(23, [], context({ complete: false })).verdict, 'unchecked', 'an incomplete first entry waits for the full set');
+  assert.equal(checkFinalist(23, [57], context({ complete: false })).verdict, 'fallen', 'the new group cannot share this known hit');
+  assert.equal(checkFinalist(23, [57], context({ complete: false, active: true })).verdict, 'unchecked', 'a late addition needs the full history');
 });
 
 test('the pad: ↵ adds a standing card, refuses the rest with its reason; «Començar final» needs 2', () => {
@@ -190,4 +190,26 @@ test('A stays «Següent» in the finale (D187) and becomes «Celebrem!» once o
   const ring = nowRing({ state: win, flow: flowOf(win), nowMs: NOW, lastSec: 3 });
   assert.equal(ring.state, 'finaleWinner');
   assert.equal(S.finale.celebrateNote(57), 'el #57 guanya · prem quan acabeu de parlar', 'the big button names the winner (no chip under the song: Q30)');
+});
+
+test('the keypad checks shared saves with the chosen finalists, including a paper card entered first', () => {
+  const cards = new Map<number, CatalogCard>();
+  for (const id of [1, 2, 3, 4, 5]) {
+    cards.set(id, { id, type: 'normal', sides: [{ side: id === 5 ? 2 : 1, lines: [[id === 4 ? 8 : 7, 9]] }] });
+  }
+  const ctx = context({ cards, landed: new Set([7]) });
+  const check = (id: number, set: readonly number[]) => checkFinalist(id, set, ctx);
+  assert.equal(check(3, [1, 2]).verdict, 'standing');
+  assert.equal(check(3, [4]).verdict, 'fallen');
+  assert.equal(check(5, [1, 2]).verdict, 'notThisRound');
+  let pad = openFinalePad('start');
+  for (const id of [3, 1, 2]) {
+    const step = finalePadEnter(finalePadPick(pad, id), LIMITS, check);
+    assert.equal(step.outcome, 'added');
+    pad = step.pad;
+  }
+  assert.deepEqual(finalePadCommand(pad, 2), { cardIds: [3, 1, 2] });
+  const late = context({ cards, landed: new Set([8, 7]) });
+  assert.equal(checkFinalist(3, [1, 2, 4], late).verdict, 'standing', 'the earlier fall leaves everyone sharing the next hit');
+  assert.equal(checkFinalist(4, [1, 2], late).verdict, 'fallen');
 });

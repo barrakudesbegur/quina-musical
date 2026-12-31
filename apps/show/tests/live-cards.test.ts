@@ -453,3 +453,31 @@ test('Plan B keeps the detection decision, exceptions and provenance even before
     assert.equal(legacy.show.liveCards?.enabled, true);
   }
 });
+
+dataTest('ordinary claims cannot open a Check or award a card during a manual finale', () => {
+  const { h, game } = reverseRound();
+  observe(h, [3, 4]);
+  h.send('finale', { cardIds: [3, 4] });
+  const before = h.show.record();
+  for (const args of [{ cardId: 1, kind: 'standing' as const }, { cardId: 3 }, { cardIds: [3, 4] }]) {
+    const effects = h.send('claim', args);
+    h.checkAll();
+    assert.equal(h.show.scene, 'play');
+    assert.ok(effects.some(e => e.type === 'reject'));
+    assert.deepEqual(h.show.record(), before);
+  }
+  const restored = setup({ ...game, restore: replayJournal(entries(h)) });
+  restored.send('unlock');
+  assert.ok(restored.send('claim', { cardId: 3 }).some(e => e.type === 'reject'), 'even when paused after restarting');
+  h.send('finale', { cardIds: [4] });
+  assert.ok(h.send('claim', { cardId: 3 }).some(e => e.type === 'reject'), 'the cue is still pending');
+  h.send('finaleCue');
+  assert.ok(h.send('claim', { cardId: 3 }).some(e => e.type === 'reject'), 'no late claim during the Celebration');
+  assert.deepEqual(h.show.winners.map(w => w.cardId), [4]);
+  assert.deepEqual(replayJournal(entries(h)), h.show.record());
+  const other = reverseRound().h;
+  other.send('finale', { cardIds: [1, 2] });
+  other.send('finale');
+  other.send('claim', { cardId: 1, kind: 'standing' });
+  assert.equal(other.show.scene, 'check', 'an ordinary claim is possible after calling the finale off');
+});
