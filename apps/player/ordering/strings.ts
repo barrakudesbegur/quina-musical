@@ -29,7 +29,6 @@ export const O = {
   from: (x: string) => `des de ${x}`,
   left: (c: number) => `Queden ${String(c)}`,
   unavailable: 'Ara no es ven',
-  cardRate: (label: string) => label.replace(/^Des de la Quina (\d+)$/, 'Preu de la Quina $1'),
   cardBackSoon: 'Es torna a vendre quan s’acabi la quina.',
   addLabel: (name: string) => `Afegir ${name}`,
   lessLabel: (name: string) => `Treure ${name}`,

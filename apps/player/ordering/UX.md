@@ -301,7 +301,7 @@ The app's own connection strip («Sense connexió · reconnectant…», `offline
 The cloud updates each card entry’s availability, price and label together. Players and staff can buy the active
 type while a later round still uses it. At each Intro the price moves to the coming round as before. The last
 round of each type closes sales to everyone at its Intro. After that round and at the end of the night, the
-entry reads «Ja no es ven». During a regular round the menu and product detail show «Preu de la Quina N» for the active card’s rate.
+entry reads «Ja no es ven».
 
 | The 2026 plan | Cartró normal | Cartró especial |
 |---|---|---|

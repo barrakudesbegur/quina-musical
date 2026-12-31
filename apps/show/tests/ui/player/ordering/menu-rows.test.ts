@@ -131,14 +131,6 @@ test('an entry’s title: the name, and a card’s price label quiet after it (c
   assert.deepEqual(entryTitle({ ...cartro, priceLabel: 'Des de la Quina 3' }), { name: 'Cartró normal', quiet: 'Des de la Quina 3', label: 'Cartró normal · Des de la Quina 3' });
 });
 
-test('an active card names the rate on both pages without changing the order label', () => {
-  const active = { ...cartro, priceLabel: 'Des de la Quina 4' };
-  assert.deepEqual(entryTitle(active, active.id), { name: 'Cartró normal', quiet: 'Preu de la Quina 4', label: 'Cartró normal · Preu de la Quina 4' });
-  assert.equal(active.priceLabel, 'Des de la Quina 4');
-  assert.equal(entryTitle(active, 'other').quiet, active.priceLabel);
-  assert.equal(entryTitle({ ...active, availability: { kind: 'soldOut' } }, active.id).quiet, active.priceLabel);
-});
-
 test('the reorder strip: the newest past order with lines, in one line', () => {
   const handed = order({ id: 'ord_old', status: 'handedOver' });
   assert.equal(lastPastOrder([handed])?.id, 'ord_old');

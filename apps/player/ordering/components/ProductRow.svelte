@@ -53,7 +53,7 @@
   const faded = $derived(rowFaded(availability));
   const refuses = $derived(rowRefuses(availability, closed));
   const priceText = $derived(price.from ? O.from(euro(price.cents)) : euro(price.cents));
-  const title = $derived(entryTitle(entry, host.activeCardEntryId));
+  const title = $derived(entryTitle(entry));
   const offSale = $derived(availability.kind === 'unavailable' ? (availability.reason ?? O.unavailable) : null);
 
   const uid = $props.id();

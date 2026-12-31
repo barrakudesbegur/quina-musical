@@ -235,7 +235,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         });
         await openMenu(page, `${base}?demo=play&${hint()}`);
         const section = page.locator('.menu__section').filter({ has: row(page, 'Cartró normal') });
-        await expect(section).toContainText('Preu de la Quina 4');
+        await expect(row(page, 'Cartró normal')).toContainText('Des de la Quina 4');
         await section.getByRole('button', { name: 'Afegir Cartró normal' }).click();
         await expect(cartBar(page)).toHaveAttribute('aria-label', barName(1, 1050));
         await section.scrollIntoViewIfNeeded();
@@ -247,7 +247,7 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await expect(detail).toBeVisible();
         await page.waitForTimeout(700);
         await shot(page, 'active-card-detail');
-        await expect(detail.getByTestId('price-label')).toContainText('Preu de la Quina 4');
+        await expect(detail.getByTestId('price-label')).toContainText('Des de la Quina 4');
       });
 
       test('3.11 and live changes: a card «Durant la quina» refuses with its reason, then comes back at the new price; a price and a sell-out reach the rows and the bar', async ({ page }) => {
