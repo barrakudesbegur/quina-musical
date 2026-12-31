@@ -22,8 +22,8 @@
   import { parseCardRanges, formatCardRanges, type LiveCards } from '@quina/protocol';
   interface Props {
     issue?: ReminderState;
-    typeOf: (id: number) => string | undefined;
-    standing: boolean;
+    typeOf?: (id: number) => string | undefined;
+    standing?: boolean;
     code?: string | null;
     recovery?: string | null;
     saved?: boolean;
@@ -52,8 +52,8 @@
 
   let {
     issue,
-    typeOf,
-    standing,
+    typeOf = () => undefined,
+    standing = false,
     code,
     recovery,
     saved,
