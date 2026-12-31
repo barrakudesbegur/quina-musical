@@ -47,12 +47,35 @@ export function morphCard(card: HTMLElement, tile: HTMLElement, closing: boolean
     }
   }
   const grid = !tile.hasAttribute('data-stamped') && part('.card-grid', '.card-tile__map', frame);
+  let slotRadius = 0;
+  let slotLine = 0;
   if (grid) {
     const slots = piece.querySelectorAll('.card-tile__cell');
     card.querySelectorAll<HTMLElement>('.card-cell__art').forEach((art, i) => {
-      if (slots[i]) pair(art, slots[i].getBoundingClientRect(), grid);
+      if (!slots[i]) return;
+      const slot = pair(art, slots[i].getBoundingClientRect(), grid);
+      if (slot && i === 0) {
+        const edge = getComputedStyle(slots[i]);
+        const zoom = slot.from.width / slot.to.width;
+        slotRadius = parseFloat(edge.borderTopLeftRadius) * zoom;
+        slotLine = parseFloat(edge.borderLeftWidth) * zoom;
+      }
     });
   }
+
+  // Matching boxes alone halves the ink at the handoff. Counter-scale the corners and drop,
+  // filling the gap between the scaled border and the header with an inset stroke (no reflow).
+  const panel = card.querySelector<HTMLElement>('.player-card');
+  const edge = getComputedStyle(piece);
+  const sx = frame.from.width / frame.to.width;
+  const sy = frame.from.height / frame.to.height;
+  const radius = parseFloat(edge.borderTopLeftRadius);
+  const drop = tile.getBoundingClientRect().bottom - (frame.to.top + frame.to.height);
+  const inset = parseFloat(edge.borderLeftWidth) * (Math.max(sx, sy) - 1);
+  const compact = {
+    borderRadius: `${radius * sx}px / ${radius * sy}px`,
+    boxShadow: `0 ${drop * sy}px var(--color-shadow), inset 0 0 0 ${inset}px var(--color-line)`,
+  };
 
   // All reads above, then all writes. Use the same duration for every layer so a quick close can
   // reverse them together. Only the geometry overshoots, never the artwork or the captions.
@@ -63,12 +86,16 @@ export function morphCard(card: HTMLElement, tile: HTMLElement, closing: boolean
     return element.animate(closing ? frames.reverse() : frames, { ...timing, easing });
   });
   if (grid) {
+    if (panel) animations.push(panel.animate([{ ...compact, offset: closing ? 1 : 0 }], { ...timing, easing }));
+    card.style.setProperty('--slot-radius', `${slotRadius}px`);
+    card.style.setProperty('--slot-line', `${slotLine}px`);
+    // Keep the text out of the way until its cover clears the caption area.
     // Let each title's normal (possibly marked) opacity be the other endpoint. Driving its
     // CSS transition every frame would make the title trail the cover as the card folds.
     for (const title of card.querySelectorAll('.card-cell__title')) {
       animations.push(title.animate(closing
-        ? [{ opacity: 0, offset: 0.55 }, { opacity: 0 }]
-        : [{ opacity: 0 }, { opacity: 0, offset: 0.14, easing: 'cubic-bezier(.2,.8,.2,1)' }], timing));
+        ? [{ opacity: 0, offset: 0.17 }, { opacity: 0 }]
+        : [{ opacity: 0 }, { opacity: 0, offset: 0.31, easing: 'cubic-bezier(.2,.8,.2,1)' }], timing));
     }
   }
   // A stamp or a Desgraciat scene has no matching slots. Reveal the moving face as it leaves

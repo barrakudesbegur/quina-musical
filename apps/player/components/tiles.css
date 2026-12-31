@@ -117,13 +117,18 @@
   --card-detail: 1;
 }
 
+/* Both layers need the same corners, otherwise the cover peeks out around the tile. */
+.card-pop .card-cell__art > .cover,
+.card-pop .card-cell__art::before {
+  border-radius: calc(var(--slot-radius, var(--cell-radius)) * (1 - var(--card-detail)) + var(--cell-radius) * var(--card-detail));
+}
+
 .card-pop .card-cell__art::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
-  border: var(--line-width-bold) solid var(--color-line);
-  border-radius: var(--radius-md);
+  box-shadow: inset 0 0 0 calc(var(--slot-line, var(--line-width)) * (1 - var(--card-detail)) + var(--line-width) * var(--card-detail)) var(--color-line);
   background: var(--color-white);
   opacity: calc(1 - var(--card-detail));
 }

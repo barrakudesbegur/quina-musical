@@ -284,7 +284,12 @@ test('a tile keeps its slots, marks and label as the song detail appears and dis
             const b = slots[i].getBoundingClientRect();
             return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
           });
+          const panel = dialog.querySelector<HTMLElement>('.player-card')!;
+          const edge = getComputedStyle(panel);
+          const scale = panel.getBoundingClientRect().width / panel.offsetWidth;
           return {
+            radius: parseFloat(edge.borderTopLeftRadius) * scale,
+            tileRadius: parseFloat(getComputedStyle(source.querySelector('.card-tile__piece')!).borderTopLeftRadius),
             offset: Math.max(...errors),
             title: Number(getComputedStyle(dialog.querySelector('.card-cell__title')!).opacity),
             number: Number(getComputedStyle(number).opacity),
@@ -294,10 +299,12 @@ test('a tile keeps its slots, marks and label as the song detail appears and dis
         };
         const small = sample(close ? 1 : 0);
         const full = sample(close ? 0 : 1);
-        const between = sample(0.3);
+        const between = sample(close ? 0.1 : 0.4);
         for (const anim of motion) anim.finish();
         return { small, full, between, marks: source.querySelectorAll('.card-tile__mark').length };
       }, closing);
+      expect(Math.abs(frames.small.radius - frames.small.tileRadius)).toBeLessThan(0.5);
+      expect(frames.between.radius).toBeGreaterThanOrEqual(frames.small.radius - 0.5);
       expect(frames.small.offset).toBeLessThan(1);
       expect(frames.small.title).toBe(0);
       expect(frames.between.title).toBeGreaterThan(0);
