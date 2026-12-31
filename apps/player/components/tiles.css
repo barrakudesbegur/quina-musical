@@ -169,14 +169,39 @@
   }
 }
 
-/* The link belongs to the dialog, outside the printed card. Let the card settle before
-   the link can receive taps. Outside the link, the same backdrop still dismisses it. */
-.card-pop__edit {
+/* Equal space above and below keeps the live card centred. On short screens the lower
+   track first keeps room for Editar, then the whole dialog can scroll. Keep the viewport
+   as the clipping boundary so the moving tile can start anywhere on the screen. */
+.player .card-pop[open]:has(.card-pop__edit) {
+  display: grid;
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  grid-template-columns: min(100% - 1.5rem, clamp(18rem, 70dvh, 28rem));
+  grid-template-rows: minmax(max(var(--card-top, 0.75rem), env(safe-area-inset-top)), 1fr) max-content minmax(max-content, 1fr);
+  justify-content: center;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* The seated figure extends past the card's upper edge. */
+.card-pop:has(.player-card__nino) {
+  --card-top: var(--player-nino-seated);
+}
+
+.card-pop:has(.card-pop__edit) .card-pop__close {
   position: absolute;
-  top: calc(100% + 1.25rem);
-  inset-inline: 0;
-  width: fit-content;
-  margin-inline: auto;
+  justify-self: center;
+}
+
+.card-pop:has(.card-pop__edit) .card-pop__card {
+  grid-row: 2;
+}
+
+.card-pop__edit {
+  grid-row: 3;
+  place-self: start center;
+  margin-block: 1.25rem max(0.5rem, env(safe-area-inset-bottom));
   padding-inline: var(--space-4);
   border-radius: var(--radius-pill);
   background: var(--color-night);
@@ -202,26 +227,9 @@
   transition: opacity 100ms ease-out;
 }
 
-/* On shorter screens the floating «+ Cartró» would show through either side of «Editar». */
-@media (height < 44rem) {
-  .player:has(.card-pop[open]:not([data-state='closing']) .card-pop__edit) .ara__add {
-    opacity: 0;
-  }
-}
-
-/* In landscape the whole card can be taller than the viewport. Keep the link reachable. */
-@media (height < 35rem), (orientation: landscape) {
-  .player .card-pop:has(.card-pop__edit) {
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding-block: 3rem 0.5rem;
-  }
-
-  .card-pop__edit {
-    display: flex;
-    position: static;
-    margin-top: 1.25rem;
-  }
+/* The floating add button occupies the same strip as Editar on compact viewports. */
+.player:has(.card-pop[open]:not([data-state='closing']) .card-pop__edit) .ara__add {
+  opacity: 0;
 }
 
 /* ---- the resting cards: their headers alone, three to a row, nothing at the end (the user, 28 Nov) ------------- */

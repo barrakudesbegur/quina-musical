@@ -131,3 +131,32 @@ test('renumbering closes the old card and preserves the tile location', async ({
   await tile.tap();
   await expect(page.locator('.player-card__number')).toHaveText('#57');
 });
+
+test('the expanded card keeps Editar reachable when the viewport changes', async ({ page }) => {
+  await open(page, 'play&cards=123,57,1,7,90,120,31,43');
+  await page.locator('.tiles .card-tile').first().tap();
+  const edit = page.locator('.card-pop__edit');
+  const dialog = page.locator('.card-pop');
+  await expect(edit).toHaveCSS('opacity', '1');
+  for (const [width, height] of [[428, 560], [468, 560], [500, 575], [430, 704], [460, 720]]) {
+    await page.setViewportSize({ width, height });
+    await expect(edit).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.ara__add')).toHaveCSS('opacity', '0');
+    expect(await dialog.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+  }
+
+  // Landscape cannot fit the whole card. Scroll the dialog without moving the tiles underneath.
+  await page.setViewportSize({ width: 568, height: 320 });
+  const scroll = () => page.locator('.player__scroll').evaluate(el => el.scrollTop);
+  const before = await scroll();
+  await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(edit).toBeInViewport({ ratio: 1 });
+  expect(await scroll()).toBe(before);
+  await edit.tap();
+  await expect(page.locator('.drawer--rename')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(edit).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.ara__add')).toHaveCSS('opacity', '1');
+});

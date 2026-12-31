@@ -46,6 +46,9 @@
   /** The peek's countdown runs (until a touch on the card, or the end). */
   let counting = $state(false);
   let closing = false;
+  // A manually opened card shares a scrollable dialog with Editar. The gaps inside
+  // that dialog must dismiss just like its backdrop, only for a press and release there.
+  let outsidePointer: number | null = null;
   let opening: Animation[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -136,6 +139,8 @@
   aria-label={view ? S.tileLabel(view.saved) : undefined}
   {...{ closedby: 'any' }}
   data-anim="tile-open"
+  onpointerdown={e => { outsidePointer = !peek && e.button === 0 && e.target === dialog ? e.pointerId : null; }}
+  onpointerup={e => { if (outsidePointer === e.pointerId && e.target === dialog) void close(false); }}
   oncancel={(e) => {
     e.preventDefault();
     void close(false);
