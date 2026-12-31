@@ -102,9 +102,8 @@ export const S = {
   added: (id: number) => `${card(id)} afegit`,
   /** «Afegir cartró» after «Desar» (`pad-saved`, §8 Y3; replaces D200's banner): it confirms, then asks. */
   savedTitle: (id: number) => `${card(id)} afegit!`,
-  savedYours: (count: number) => (count === 1 ? 'El teu cartró' : `Els teus ${count} cartrons`),
-  addAnotherAsk: 'Vols afegir un altre cartró?',
-  addAnotherHint: 'Si jugues amb més cartrons, o vols seguir els de la família, afegeix-los: el mòbil els segueix tots alhora.',
+  savedYours: (count: number) => `Els teus ${count} cartrons`,
+  addAnotherAsk: 'Afegir un altre cartró?',
   savedFull: (max: number) => `Ja en tens ${max}, que és el màxim.`,
   addAnother: 'Un altre',
   done: 'Fet',
