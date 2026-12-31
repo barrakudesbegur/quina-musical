@@ -43,7 +43,7 @@ export function finaleSlot(state: Pick<ShowState, 'round' | 'standing' | 'finale
 // ---- checking a number ------------------------------------------------------------------------------------
 /**
  * What entering a number finds: still standing (added), already fallen, not a printed card, not a card of this round
- * (another type, not in play, or no face on the round's side), already a finalist, or `unchecked` when the console has
+ * (another type or no face on the round's side), already a finalist, or `unchecked` when the console has
  * no catalogue (it's added, and the engine checks).
  */
 export type FinaleVerdict = 'standing' | 'fallen' | 'unknown' | 'notThisRound' | 'duplicate' | 'unchecked';
@@ -55,8 +55,6 @@ export interface FinaleCheckContext {
   /** The printed cards, or null without a catalogue. */
   cards: ReadonlyMap<number, CatalogCard> | null;
   round: ShowState['round'];
-  /** The cards in play, or null when unknown. */
-  inPlay: ReadonlySet<number> | null;
   /** The engine's standing cards (`standing.cardIds`, sent from 60 down), or null. */
   standing: readonly number[] | null;
   /** The round's counted songs as far as this console knows them. */
@@ -84,9 +82,9 @@ export function checkFinalist(cardId: number, finalists: readonly number[], ctx:
     if (finalists.includes(cardId)) return 'duplicate';
     if (!ctx.cards) return 'unchecked';
     if (!card) return 'unknown';
-    if (!face || card.type !== roundCardType(ctx.round) || ctx.inPlay?.has(cardId) === false) return 'notThisRound';
-    // The engine's list is the authority from 60 down; above it, the songs this console has seen land.
-    if (ctx.standing) return ctx.standing.includes(cardId) ? 'standing' : 'fallen';
+    if (!face || card.type !== roundCardType(ctx.round)) return 'notThisRound';
+    // The room can confirm a D180 save. Absence from the list says nothing about paper cards.
+    if (ctx.standing?.includes(cardId)) return 'standing';
     return songs?.some((s) => s.landed) ? 'fallen' : 'standing';
   })();
   return { cardId, verdict, songs };

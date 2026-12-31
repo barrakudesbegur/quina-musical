@@ -77,3 +77,15 @@ test('the private recovery line stays paired with its short code and keeps range
   assert.equal(activityCommandFields({ cmd: 'resumeAt', recovery }).recovery, '(kept out)');
   assert.equal(activityCommandFields({ cmd: 'start', code: recovery }, new Set()).code, '(kept out)');
 });
+
+test('private detection metadata is bounded, validates its relationships and carries no activation', async () => {
+  const { recoveryWithCards, readRecoveryCards } = await import('@quina/protocol');
+  const seen = Array.from({ length: 5000 }, (_, i) => 2 * i + 1);
+  const live = { edition: '26', enabled: false, seen, excluded: [3], inferred: [2] };
+  const full = recoveryWithCards(token.text, '1', '1-2', { ...live });
+  assert.ok(full.length < 2600);
+  assert.deepEqual(readRecoveryCards(full)?.live, live);
+  for (const meta of ['26?|1|3|2|', '26+|1|1|2|', '26+|1||3|', '26+|1||1|', '26+|0|||', '26+|1|||0', '26+|1|2|', '26+|~ab|||']) {
+    assert.equal(readResume(token.text + '|1|1-2|' + meta).error, 'invalid');
+  }
+});

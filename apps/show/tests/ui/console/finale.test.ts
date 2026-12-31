@@ -54,7 +54,7 @@ test('«Final a l\'escenari» has two sizes: usual above 10, grown (recommended)
 function context(patch: Partial<FinaleCheckContext> = {}): FinaleCheckContext {
   const s = at('desgraciatNine');
   const cards = new Map<number, CatalogCard>(Object.values(FIXTURE_CARDS).map((c) => [c.id, c]));
-  return { cards, round: s.round, inPlay: new Set([23, 57, 123, 204, 508]), standing: s.standing?.cardIds ?? null, landed: new Set(DESGRACIAT_LANDED.slice(0, 19)), ...patch };
+  return { cards, round: s.round, standing: s.standing?.cardIds ?? null, landed: new Set(DESGRACIAT_LANDED.slice(0, 19)), ...patch };
 }
 
 test('each number entered is checked privately: standing, fallen, not printed, not of this round (D168)', () => {
@@ -68,7 +68,7 @@ test('each number entered is checked privately: standing, fallen, not printed, n
   assert.ok(fallen.songs?.some((s) => s.landed), 'its ✗ shows which songs sounded');
   assert.equal(checkFinalist(9999, [], ctx).verdict, 'unknown');
   assert.equal(checkFinalist(508, [], ctx).verdict, 'notThisRound', 'an especial card in a normal-card round');
-  assert.equal(checkFinalist(57, [], context({ inPlay: new Set([23]) })).verdict, 'notThisRound', 'not in play');
+  assert.equal(checkFinalist(57, [], context({ standing: [123] })).verdict, 'standing', 'eligible paper card absent from detection');
   assert.equal(checkFinalist(57, [57], ctx).verdict, 'duplicate');
   assert.equal(checkFinalist(57, [], context({ cards: null })).verdict, 'unchecked', 'no catalogue: the engine checks');
   // Above 60 standing the engine sends no list: the songs seen to land decide.

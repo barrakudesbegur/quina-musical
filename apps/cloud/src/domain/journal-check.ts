@@ -126,6 +126,7 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   },
   'round.resumed': {
     cardsAtShuffle: optional(text(2000, true)),
+    spared: optional(songIds),
     round,
     roundKind,
     queue: songIds,
@@ -141,7 +142,7 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
     cardType,
     side,
   },
-  'song.landed': { round, position, songId: integer(0) },
+  'song.landed': { round, position, songId: integer(0), spared: optional(value => value === true ? null : 'true when present') },
   'landing.undone': { round, position, songId: integer(0) },
   'line.confirmed': { round, fromPosition: integer(-1, 4999) },
   'cards.followed': {
@@ -151,7 +152,9 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
   },
   'cards.set': {
     ranges: text(2000, true),
-    liveCards: optional((value) => !isRecord(value) || !arePhoneCards(value.seen) || !arePhoneCards(value.excluded)
+    recovered: optional(value => value === true ? null : 'true when present'),
+    liveCards: optional((value) => !isRecord(value) || !arePhoneCards(value.seen) || !arePhoneCards(value.excluded) ||
+      (value.inferred !== undefined && !arePhoneCards(value.inferred))
       ? 'live card numbers' : fieldsError(value, { edition: text(2), enabled: boolean, since: integer(1) })),
   },
   // `targetEndMs`: the round's target set again («Auto» picked during a round, Q35); absent otherwise.

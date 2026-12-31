@@ -89,7 +89,7 @@ import type {
   NightSchedule,
 } from '@quina/protocol';
 import { HOLD, ENGINE, BEST_HOOK_ROUNDS, PHASES, PACE, SUSPENSE, TRIO, FLOW, INTERVAL, INTRO, REPEAT, PAUSA, SCHEDULE, NIGHT, THROW, CHIME, DRUMROLL, TWO_LEVEL, PAD_OPEN, TEST_JUMP } from '../config.ts';
-import { cardFace, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
+import { cardFace, cardSongIds, completionIndex, queuePositions, validCards, possibleWinners, parseCardRanges, cardCounts, firstWinAt, standingCards, standingCourse, standingRun, type PrintedCard } from '../game/cards.ts';
 import { suspenseTiming } from '../plan/check-suspense.ts';
 import { suspenseSteps, computeCheck, stepSound, type CheckResult, type CheckSong, type TimedStep } from '../game/check.ts';
 import { tieFreeShuffle, type TieFreeShuffle, type TieRule } from '../game/shuffle.ts';
@@ -239,6 +239,8 @@ export interface Landing {
   T: number;
   atMs: number;
   undone: boolean;
+  /** Before the finale, this landing spared everyone (D180). */
+  spared?: true;
   /** The hook it landed on (D643); unknown for a round resumed by hand. */
   hookId?: string;
   /** What played before it when no song did (a round's first landing): Back puts it back (D345). */
@@ -1874,6 +1876,10 @@ export class Show {
     }
     // Phones can arrive before a fresh spare receives the paste. Their list is not the operator's
     // reconstruction of the original draw. An explicit empty list in the paste is still authoritative.
+    if (saved?.live && ((this.plan && saved.live.edition !== this.plan.edition) ||
+        this.unknownCards([...saved.live.seen, ...saved.live.excluded]).length)) {
+      return refuse('La detecció desada no correspon a aquesta edició.');
+    }
     const untouchedSpare = this.freshGame && !this.roundInJournal && !this.manualField;
     const restoreCards = untouchedSpare ? saved?.current : undefined;
     if (this.allCards.length && (untouchedSpare || !this.cardsInPlay.length) && restoreCards === undefined) {
@@ -1904,20 +1910,20 @@ export class Show {
     }
     if (lineFrom != null && lineFrom > c.position + 1) return refuse(`la línia no es pot haver confirmat a la cançó ${lineFrom + 1}: encara no ha sonat`);
     // Commit neither list until the seed, draw number, position and counted song have checked out.
-    // Plan B has no observation history. Pause until the presenter deliberately resumes detection.
-    // A full journal restore takes a different path and keeps the original detection setting.
     this.freshGame = false;
     if (restoreCards !== undefined) {
       this.setCards(restoreCards);
-      // A spare's observations before the paste are not deferred entries of the recovered Desgraciat.
-      // The room can supply them again if the presenter later restarts detection.
-      if (this.liveCards) this.liveCards = { ...this.liveCards, seen: [] };
+      // A new activation rejects late pre-paste deliveries. Older three-field lines
+      // have no observation history and keep the spare's explicit switch setting.
+      const live = saved?.live ?? (this.liveCards && {
+        edition: this.liveCards.edition, enabled: this.liveCards.enabled, seen: [], excluded: [],
+      });
+      if (live && !this.rehearsal) this.liveCards = { ...live, since: this.journalSeq + 1 };
+      this.saveCards(true);
     }
-    if (this.liveCards?.enabled) {
-      this.setDetection(this.liveCards.edition, false);
-    } else if (restoreCards !== undefined) this.saveCards();
+    const spared = sameDraw ? this.sparedPositions().filter(p => p <= c.position) : saved?.spared;
     this.setSoundTest(null);
-    this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom, cardsAtShuffle });
+    this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom, cardsAtShuffle, spared });
   }
 
   /**
@@ -1925,8 +1931,9 @@ export class Show {
    * Line confirmed from `lineFrom` (or not): `resumeAt` once its token checks out, and a test jump into play. Journaled as
    * `round.resumed`, which puts the Game in `play` from now; the projector hears of the scene too. Hold music until Next.
    */
-  resumeRound({ number, kind, cardType, side, pool, drawn, position, lineFrom, phaseSeed, cardsAtShuffle }: {
+  resumeRound({ number, kind, cardType, side, pool, drawn, position, lineFrom, phaseSeed, cardsAtShuffle, spared }: {
     cardsAtShuffle?: string;
+    spared?: number[];
     number: number; kind: RoundKind; cardType: string; side: number; pool: string; drawn: TieFreeShuffle; position: number; lineFrom: number | null; phaseSeed?: number;
   }) {
     this.resetLive();
@@ -1938,7 +1945,7 @@ export class Show {
     this.position = position;
     const now = this.env.now();
     const nowMs = this.env.nowMs();
-    this.landings = this.queue.slice(0, position + 1).map((songId, p) => ({ songId, position: p, atMs: nowMs, undone: false, T: now }));
+    this.landings = this.queue.slice(0, position + 1).map((songId, p) => ({ songId, position: p, atMs: nowMs, undone: false, T: now, ...(spared?.includes(p) ? { spared: true as const } : {}) }));
     this.claims = [];
     this.reviewMarks.clear();
     this.finale = null;
@@ -1962,6 +1969,7 @@ export class Show {
     this.updateNudge({ free: true });
     this.journal({
       ...(cardsAtShuffle !== undefined ? { cardsAtShuffle } : {}),
+      ...(spared?.length ? { spared } : {}),
       kind: 'round.resumed', round: number, roundKind: kind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), queue: [...this.queue], phaseSeed: this.phaseModel.seed,
       startedAtMs: this.round.startedAtMs, targetEndMs: this.round.targetEndMs, settings: this.journalSettings(),
       shuffleSeed: this.shuffleSeed, shuffleAttempts: this.shuffleAttempts, drumSeed: this.drumSeed, position, lineConfirmedFrom: lineFrom,
@@ -2008,7 +2016,7 @@ export class Show {
     return {
       ...point, text,
       ...(original !== undefined && (this.liveCards || original !== this.cardsInPlayText)
-        ? { recovery: recoveryWithCards(text, original, this.cardsInPlayText) } : {}),
+        ? { recovery: recoveryWithCards(text, original, this.cardsInPlayText, this.liveCards, this.sparedPositions()) } : {}),
     };
   }
 
@@ -2115,7 +2123,7 @@ export class Show {
     const now = this.env.now();
     const nowMs = this.env.nowMs();
     // Landing times on this page's audio clock (in the past, possibly before it started).
-    this.landings = round.landings.map((l) => ({ songId: l.songId, position: l.position, atMs: l.atMs, undone: l.undone, T: now - (nowMs - l.atMs) / 1000, ...(l.hookId != null ? { hookId: l.hookId } : {}) }));
+    this.landings = round.landings.map((l) => ({ songId: l.songId, position: l.position, atMs: l.atMs, undone: l.undone, ...(l.spared ? { spared: true as const } : {}), T: now - (nowMs - l.atMs) / 1000, ...(l.hookId != null ? { hookId: l.hookId } : {}) }));
     const cardType = round.cardType ?? defaultCardType(round.kind);
     const side = round.side ?? DEFAULT_SIDE;
     this.round = {
@@ -2134,8 +2142,6 @@ export class Show {
     this.rebuildPhase({ songsMove: 'none' });
     this.aimedSlotSec = null;
     this.restoreFlow(record);
-    // A crash between leaving the round and saving its deferred phones.
-    if (this.outOfPlay()) this.includeDeferred();
     // A restarted page: Auto's steer is worked out again as the forecast stands (it isn't journaled).
     this.updateNudge({ free: true });
     // The drum keeps the cards not yet played, with the last landing under the pointer.
@@ -2258,7 +2264,7 @@ export class Show {
         position: this.position,
         climbingTo: this.phaseModel.kind,
         climbFrom: this.phaseModel.start,
-        landings: this.landings.map(({ position, songId, atMs, undone, hookId }) => ({ position, songId, atMs, undone, ...(hookId != null ? { hookId } : {}) })),
+        landings: this.landings.map(({ position, songId, atMs, undone, hookId, spared }) => ({ position, songId, atMs, undone, ...(spared ? { spared } : {}), ...(hookId != null ? { hookId } : {}) })),
         shuffleSeed: this.shuffleSeed,
         shuffleAttempts: this.shuffleAttempts,
         drumSeed: this.drumSeed,
@@ -2519,14 +2525,15 @@ export class Show {
     this.liveCards = {
       edition, enabled, since: this.journalSeq + 1,
       seen: this.liveCards?.seen ?? [], excluded: this.liveCards?.excluded ?? [],
+      ...(this.liveCards?.inferred ? { inferred: this.liveCards.inferred } : {}),
     };
-    const joined = enabled && !this.deferPhones() && this.admitSupported(this.liveCards);
+    const joined = enabled && this.admitSupported(this.liveCards);
     this.saveCards();
     if (joined) this.cardsChanged();
   }
 
-  private saveCards() {
-    this.journal({ kind: 'cards.set', ranges: this.cardsInPlayText, ...(this.liveCards ? { liveCards: this.liveCards } : {}) });
+  private saveCards(recovered = false) {
+    this.journal({ kind: 'cards.set', ranges: this.cardsInPlayText, ...(recovered ? { recovered: true as const } : {}), ...(this.liveCards ? { liveCards: this.liveCards } : {}) });
   }
 
   private excludeCards(ids: number[]) {
@@ -2534,8 +2541,13 @@ export class Show {
     const excluded = [...new Set(ids)].filter((id) => id > 0 && id <= PUBLIC_FEED.maxCardNumber).sort((a, b) => a - b);
     const restored = excluded.length < this.liveCards.excluded.length;
     this.liveCards = { ...this.liveCards, excluded };
+    if (this.liveCards.inferred) {
+      const blocked = new Set(excluded);
+      this.liveCards.inferred = this.liveCards.inferred.filter(id => !blocked.has(id));
+      if (!this.liveCards.inferred.length) delete this.liveCards.inferred;
+    }
     // Undoing a manual exclusion can give a pending phone its first neighbour.
-    if (restored && this.liveCards.enabled && !this.deferPhones()) this.admitSupported(this.liveCards);
+    if (restored && this.liveCards.enabled) this.admitSupported(this.liveCards);
   }
 
   /** The link can replay the whole observation set. Only printed numbers enter the journal. This
@@ -2547,10 +2559,7 @@ export class Show {
     const seen = new Set(live.seen);
     const cards = [...new Set(message.cards)].filter((id) => !seen.has(id) && this.printedTypes.has(id));
     if (!cards.length) return [];
-    // D180: changing the standing field can reinterpret a past landing that spared everyone.
-    // Keep the entire field fixed from the Shuffle, except for explicit presenter corrections.
-    const deferred = this.deferPhones();
-    const added = deferred ? [] : this.supportedAdditions(live, cards);
+    const added = this.supportedAdditions(live, cards);
     const next = includeFollowed(live, this.cardsInPlayText, cards, added);
     if (next.cardsInPlay.length > COMMANDS.setCardsInPlay.ranges.maxLength) {
       return [{ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' }];
@@ -2558,26 +2567,16 @@ export class Show {
     const joined = next.cardsInPlay !== this.cardsInPlayText;
     this.liveCards = next.liveCards;
     if (joined) this.setCards(next.cardsInPlay);
-    this.journal({ kind: 'cards.followed', cards, added, ...(deferred ? { deferred: true as const } : {}) });
+    this.journal({ kind: 'cards.followed', cards, added });
     if (joined) this.cardsChanged();
     this.emitState();
     return this.flush();
   }
 
-  private deferPhones() {
-    return this.round.kind === 'desgraciat' && !this.outOfPlay();
-  }
-
   private supportedAdditions(live: LiveCards, cards: readonly number[]) {
     const active = new Set(this.cardsInPlay);
-    return supportedCards([...live.seen, ...cards], live.excluded, id => this.printedTypes.get(id)).filter(id => !active.has(id));
-  }
-
-  /** The Desgraciat has ended. Catch up with earlier observations, including a phone
-   * that disconnected or detection that was subsequently paused. Exclusions still win. */
-  private includeDeferred() {
-    const live = this.liveCards;
-    if (live && this.round.kind === 'desgraciat' && this.admitSupported(live)) this.saveCards();
+    const seen = [...live.seen, ...cards];
+    return supportedCards(seen, live.excluded, id => this.printedTypes.get(id)).filter(id => !active.has(id));
   }
 
   private admitSupported(live: LiveCards): boolean {
@@ -2588,6 +2587,7 @@ export class Show {
       this.out.push({ type: 'log', level: 'warn', message: 'followed cards exceed the cards in play limit' });
       return false;
     }
+    this.liveCards = next.liveCards;
     this.setCards(next.cardsInPlay);
     return true;
   }
@@ -2672,7 +2672,7 @@ export class Show {
   /** The cards in play changed: the round in play's Phase follows them. Out of play (F73) they are the round after's
    * (the state's `cards.validCount`), and the ended round's Phase stays as it ended: the next Shuffle builds the new one. */
   cardsChanged() {
-    if (this.outOfPlay()) return;
+    if (this.outOfPlay() || this.finale) return;
     this.rebuildPhase();
     this.heatChanged('cards');
     this.rescheduleAuto();
@@ -3153,10 +3153,16 @@ export class Show {
     this.status = 'playing';
     this.history.push({ ...summarize(plan), songId: t.songId, phase: plan.phase });
     const atMs = this.env.toEpochMs(t.T);
-    this.landings.push({ songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false, hookId: plan.hook.id, before: t.before ?? null });
+    // Record a real D180 save before the next phone can change the field. The manual
+    // finale always judges its own set, regardless of earlier estimates in the room.
+    const before = !this.finale && this.phaseModel.kind === 'standing'
+      ? standingCards(this.phaseModel.valid, this.standingQueue().slice(0, t.targetPos)) : [];
+    const saved = before.length && before.every(card => cardSongIds(card).some(line => line.includes(t.songId)))
+      ? { spared: true as const } : {};
+    this.landings.push({ ...saved, songId: t.songId, position: t.targetPos, T: t.T, atMs, undone: false, hookId: plan.hook.id, before: t.before ?? null });
     // The slot this landing was aimed at (from the one before): the night's forecast compares the real gap with it.
     const aimed = t.targetPos > 0 && this.aimedSlotSec != null ? round2(this.aimedSlotSec) : null;
-    this.journal({ kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId, hookId: plan.hook.id, ...(aimed != null ? { slotSec: aimed } : {}) }, atMs);
+    this.journal({ ...saved, kind: 'song.landed', round: this.round.number, position: t.targetPos, songId: t.songId, hookId: plan.hook.id, ...(aimed != null ? { slotSec: aimed } : {}) }, atMs);
     this.out.push({ type: 'landed', planId: t.id, plan });
     const completes = this.phaseStep(t.targetPos)?.completes ?? 0;
     this.emit({ type: 'transition.landed', id: t.id, songId: t.songId, position: t.targetPos, atMs: this.env.toEpochMs(t.T) });
@@ -3516,6 +3522,7 @@ export class Show {
     const landing = [...this.landings].reverse().find((l) => !l.undone && l.position === this.position);
     if (landing) landing.undone = true;
     this.position -= 1;
+    if (landing?.spared && !this.finale) this.rebuildPhase();
     this.journal({ kind: 'landing.undone', round: this.round.number, position: this.position + 1, songId: undoneId });
     this.heatSample = null;
     // Undecided Claims survive a Back; their Checks are out of date and wait to be run again.
@@ -3786,10 +3793,11 @@ export class Show {
     const m = this.phaseModel;
     // Before the cards change: a round that gains or loses its valid cards changes its slots' gaps too (gapsOf).
     const before = this.roundSlotsSec();
-    m.valid = validCards(this.allCards, this.cardsInPlay, this.round.cardType, this.round.side);
-    m.plan = this.phasesFor(m, this.queue);
+    m.valid = this.roundFaces(this.finale?.cardIds ?? this.cardsInPlay);
+    const queue = this.standingQueue();
+    m.plan = this.phasesFor(m, queue);
     const end = !m.valid.length || !this.queue.length ? null
-      : this.round.kind === 'desgraciat' ? standingCourse(m.valid, this.queue).lastStandingAt
+      : this.round.kind === 'desgraciat' ? standingCourse(m.valid, queue).lastStandingAt
       : firstWinAt(m.valid, this.queue, 'bingo')?.index ?? null;
     this.expectedSongs = end == null ? null : end + 1;
     const moveSec = this.roundSlotsSec() - before;
@@ -3852,7 +3860,6 @@ export class Show {
     if (this.pause) this.out.push({ type: 'pauseOverlay', on: this.pauseOverlay() });
     this.sceneSinceMs = sinceMs ?? atMs;
     this.journal({ kind: 'scene.changed', scene, round, roundKind, cardType, ...(side !== DEFAULT_SIDE ? { side } : {}), ...(sinceMs != null ? { sinceMs } : {}), ...(scene === 'roundStart' && this.intro?.welcome ? { welcome: true as const } : {}) }, atMs);
-    if (scene === 'interval' || scene === 'roundStart' || scene === 'after') this.includeDeferred();
     // The night's steer follows the scene (out of play it moves freely; in play only at landings).
     if (this.nightTargetMs() != null) this.updateNudge();
     this.emit({ type: 'scene.changed', scene, previous, atMs });
@@ -4007,7 +4014,7 @@ export class Show {
   cardResult(claim: ClaimInfo): CheckResult {
     return computeCheck({
       allCards: this.allCards, cardId: claim.cardId, kind: claim.kind, cardType: this.round.cardType, side: this.round.side,
-      cardsInPlay: new Set(this.cardsInPlay), queue: this.queue, position: this.position,
+      cardsInPlay: new Set(this.finale?.cardIds ?? this.cardsInPlay), queue: this.standingQueue(), position: this.position,
     });
   }
 
@@ -4614,6 +4621,8 @@ export class Show {
     if (!cardIds?.length) {
       if (!this.finale) return;
       this.finale = null;
+      this.rebuildPhase();
+      this.rescheduleAuto();
       this.journal({ kind: 'finale.set', round: this.round.number, cardIds: [] });
       return;
     }
@@ -4621,27 +4630,29 @@ export class Show {
     if (unknown.length) return this.reject(reqId, 'finale', 'unknownCard', unknown.join(','));
     const before = this.finale?.cardIds ?? [];
     if (!before.length && cardIds.length < 2) return this.reject(reqId, 'finale', 'invalid', 'a finale starts with two finalists or more');
-    const valid = new Set(this.phaseModel.valid.map((c) => c.id));
+    if (new Set(cardIds).size !== cardIds.length) return this.reject(reqId, 'finale', 'invalid', 'duplicate finalist');
+    const faces = this.roundFaces(cardIds);
+    const valid = new Set(faces.map((c) => c.id));
     const notValid = cardIds.filter((id) => !valid.has(id));
     if (notValid.length) return this.reject(reqId, 'finale', 'invalid', `not a card of this round: ${notValid.join(',')}`);
     // Who stands among these finalists (D180's rule among them): a landing that took out all of them counted for none.
     const counted = this.queue.slice(0, Math.max(0, this.position + 1));
-    const fallenAmong = (ids: readonly number[]) => standingRun(this.phaseModel.valid.filter((c) => ids.includes(c.id)), counted).fallAt;
-    const now = fallenAmong(cardIds);
+    const now = standingRun(faces, counted).fallAt;
     // D168: a card that has fallen isn't added (one already in the set stays, as fallen).
     const fallen = cardIds.filter((id) => !before.includes(id) && now.has(id));
     if (fallen.length) return this.reject(reqId, 'finale', 'invalid', `already fallen: ${fallen.join(',')}`);
     // D183: nothing by hand brings a fallen finalist back, not even a removal that would undo the landing that took them
     // out (only Enrere undoes a landing).
-    const was = before.length ? fallenAmong(before) : new Map<number, number>();
+    const was = before.length ? standingRun(this.phaseModel.valid, counted).fallAt : new Map<number, number>();
     const revived = cardIds.filter((id) => was.has(id) && !now.has(id));
     if (revived.length) return this.reject(reqId, 'finale', 'invalid', `a fallen finalist can't come back: ${revived.join(',')}`);
     const removal = cardIds.length < before.length && cardIds.every((id) => before.includes(id));
     this.finale = { cardIds: [...cardIds], byHand: false };
+    this.rebuildPhase();
     const byHand = removal && this.finaleStanding().length === 1;
     this.finale.byHand = byHand;
     this.journal({ kind: 'finale.set', round: this.round.number, cardIds: [...cardIds], ...(byHand ? { byHand: true as const } : {}) });
-    this.timers.autoAt = this.autoAdvanceAllowed() ? this.timers.autoAt : null;
+    this.rescheduleAuto();
   }
 
   /** The finalists still standing after the counted landings, in their order (before any winning group is decided). */
@@ -4651,21 +4662,19 @@ export class Show {
 
   /**
    * The finale from its finalists and the counted landings (D169): at each landing the finalists with that song fall
-   * together, as one group; one left wins; a landing that would take everyone left takes nobody, and they all win
-   * together. A removal by hand that left one standing makes that one the winner.
+   * together, as one group. A landing that would take everyone left takes nobody. One left wins,
+   * including when a removal by hand leaves one standing.
    */
   finaleInfo(): FinaleInfo | null {
     const f = this.finale;
     if (!f) return null;
     // The finalists among themselves along the counted landings (D180): a landing takes out each finalist with that
     // song, unless it would take out all of them; then it counts for none, and the finale goes on to exactly one.
-    const finalists = this.phaseModel.valid.filter((c) => f.cardIds.includes(c.id));
-    const run = standingRun(finalists, this.queue.slice(0, Math.max(0, this.position + 1)));
+    const run = standingRun(this.phaseModel.valid, this.queue.slice(0, Math.max(0, this.position + 1)));
     const atMsOf = (p: number) => this.landings.findLast((l) => !l.undone && l.position === p)?.atMs ?? this.env.nowMs();
     const positions = [...new Set(run.fallAt.values())].sort((a, b) => a - b);
     const fallen: FinaleFall[] = positions.flatMap((p) =>
       f.cardIds.filter((id) => run.fallAt.get(id) === p).map((cardId) => ({ cardId, position: p, songId: this.queue[p] ?? null, atMs: atMsOf(p) })));
-    // A finalist entered but not among the valid cards stands (setFinale only takes valid ones).
     const standing = f.cardIds.filter((id) => !run.fallAt.has(id));
     let winner: FinaleWinner | null = null;
     if (standing.length === 1) {
@@ -5288,6 +5297,8 @@ export class Show {
     }
     if (this.finale && !this.finaleCued) {
       this.finale = null;
+      this.rebuildPhase();
+      this.rescheduleAuto();
       this.journal({ kind: 'finale.set', round: this.round.number, cardIds: [] });
     }
   }
@@ -5771,7 +5782,7 @@ export class Show {
     const counts = cardCounts(valid, landed);
     const from = this.position + 1;
     if (this.phaseModel.kind === 'standing') {
-      const course = standingCourse(valid, this.queue);
+      const course = standingCourse(valid, this.standingQueue());
       const at = course.lastStandingAt != null && course.lastStandingAt >= from ? course.lastStandingAt : null;
       return {
         lineAt: null, bingoAt: null, toLine: [], toBingo: [], markCounts: counts.marked,
@@ -5789,9 +5800,26 @@ export class Show {
     };
   }
 
+  private sparedPositions() {
+    return this.landings.filter(l => l.spared && !l.undone).map(l => l.position);
+  }
+
+  private roundFaces(ids: readonly number[]) {
+    return validCards(this.allCards, ids, this.round.cardType, this.round.side);
+  }
+
+  /** For the room's estimates only, mask a saved song with a non-song at the same
+   * position. The real Queue, landings, paper finale and public history are untouched. */
+  private standingQueue() {
+    if (this.round.kind !== 'desgraciat' || this.finale) return this.queue;
+    const queue = [...this.queue];
+    for (const position of this.sparedPositions()) queue[position] = -1;
+    return queue;
+  }
+
   /** The Desgraciat round's valid cards still standing after the counted landings (D180: never none). */
   standingNow() {
-    return standingCards(this.phaseModel.valid, this.queue.slice(0, Math.max(0, this.position + 1)));
+    return standingCards(this.phaseModel.valid, this.standingQueue().slice(0, Math.max(0, this.position + 1)));
   }
 
   /** PRIVATE, for the console: the Desgraciat round's cards still standing; null in other rounds or without cards. */

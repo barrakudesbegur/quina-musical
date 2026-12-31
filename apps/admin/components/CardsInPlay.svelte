@@ -87,7 +87,6 @@
       ranges={engine.inPlay}
       {live}
       typeOf={id => cardTypes?.get(id)}
-      standing={show.state?.round.kind === 'desgraciat' && !show.state.outOfPlay}
     />
   {:else}
     <p class="panel__help">{S.cards.help}</p>

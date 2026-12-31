@@ -691,7 +691,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const state = FIXTURES.interval(now).state;
     return { state: { ...state, cards: {
       ...state.cards, liveGame: 'demo', inPlay: '1-4, 8, 12, 501-503', inPlayCount: 9, validCount: 6,
-      liveCards: { enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 100, 501, 502, 503], excluded: [5] },
+      liveCards: { enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 100, 501, 502, 503], inferred: [3], excluded: [5] },
     } } };
   },
   liveCardsRecovery: (now) => {

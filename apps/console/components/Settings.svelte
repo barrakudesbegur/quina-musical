@@ -145,7 +145,6 @@
     count={snap?.cards.inPlayCount ?? 0}
     rules={{ known: model.padRules.known, max: CONSOLE.cardMax }}
     typeOf={(id) => model.catalog?.cards.get(id)?.type}
-    standing={snap?.round.kind === 'desgraciat' && !snap.outOfPlay}
     {code}
     recovery={snap?.resume ? snap.resume.recovery : model.savedRecovery?.includes('|') ? model.savedRecovery : null}
     saved={!snap?.resume || !model.online}

@@ -10,7 +10,8 @@
 //   T<card type>   the round's card type, when it is not its kind's default (optional; read in lowercase)
 //   C<side>        the card's side the round plays, when it is not 1 (optional, D178: "cara")
 import { DEFAULT_SIDE, defaultCardType, isCardTypeId, isSide, type RoundKind } from './vocabulary.ts';
-import { parseCardRanges } from './ranges.ts';
+import type { LiveCards } from './live-cards.ts';
+import { formatCardRanges, parseCardRanges } from './ranges.ts';
 import type { ResumeToken } from './events.ts';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -89,27 +90,66 @@ export function parseResumeToken(text: string): ResumePoint | null {
   return point.round >= 1 ? point : null;
 }
 
-/** The paper code stays short. The optional paste is one atomic record, so a saved field
- * from another draw cannot be paired silently with a newly received code. */
-export function recoveryWithCards(code: string, shuffle: string, current: string): string {
-  return [code, shuffle, current].join('|');
+// Keep normal copies readable. Even alternating numbers across the entire printed
+// domain fit in 2,500 hex digits, without making the command accept unbounded text.
+function compactIds(ids: readonly number[]) {
+  const ranges = formatCardRanges(ids).replaceAll(' ', '');
+  if (ranges.length <= 2500) return ranges;
+  const bits = new Uint8Array(2500);
+  for (const id of ids) bits[id >> 2] = (bits[id >> 2] ?? 0) | 1 << (id % 4);
+  return '~' + Array.from(bits, n => n.toString(16)).join('');
+}
+
+function expandIds(text: string): number[] {
+  if (/^~[0-9a-f]{2500}$/.test(text)) {
+    const ids: number[] = [];
+    for (let id = 0; id <= 9999; id++) if (parseInt(text.charAt(1 + (id >> 2)), 16) & (1 << (id % 4))) ids.push(id);
+    return ids;
+  }
+  if (text.length > 2500 || /\d{5}/.test(text)) throw new Error('Invalid recovery ranges');
+  const ids = parseCardRanges(text);
+  if (compactIds(ids) !== text) throw new Error('Invalid recovery ranges');
+  return ids;
+}
+
+type DetectionCopy = Omit<LiveCards, 'since'>;
+
+/** The paper code stays short. Only the private paste carries ranges and the detection
+ * decision. Never copy a Game ID, activation number or any connection details. */
+export function recoveryWithCards(code: string, shuffle: string, current: string, live?: DetectionCopy, spared: readonly number[] = []): string {
+  const parts = [code, shuffle, current];
+  if (live) parts.push(live.edition + (live.enabled ? '+' : '-'), compactIds(live.seen),
+    compactIds(live.excluded), compactIds(live.inferred ?? []), compactIds(spared));
+  return parts.join('|');
 }
 
 export function readRecoveryCards(raw: string) {
   const parts = raw.split('|');
-  if (parts.length !== 3) return null;
-  const [code, shuffle, current] = parts;
+  if (parts.length !== 3 && parts.length !== 8) return null;
+  const [code, shuffle, current, activation] = parts;
   if (!code || shuffle === undefined || current === undefined) return null;
   const point = parseResumeToken(code);
   if (!point || formatResumeToken(point) !== code || (point.position >= 0) !== (point.lastSongId !== null)) return null;
-  for (const ranges of [shuffle, current]) {
-    if (ranges.length > 2000 || /\d{5}/.test(ranges)) return null;
-    try {
+  try {
+    for (const ranges of [shuffle, current]) {
+      if (ranges.length > 2000 || /\d{5}/.test(ranges)) return null;
       const ids = parseCardRanges(ranges);
       if (ids.includes(0) || (ranges && !ids.length)) return null;
-    } catch {
-      return null;
     }
+    const basic = { point, code, shuffle, current };
+    if (parts.length === 3) return { ...basic, live: undefined, spared: undefined };
+    if (!activation || !/^\d{2}[+-]$/.test(activation)) return null;
+    const [seen, excluded, inferred, spared] = parts.slice(4).map(expandIds);
+    if (!seen || !excluded || !inferred || !spared) return null;
+    const active = new Set(parseCardRanges(current));
+    const observed = new Set(seen);
+    if (observed.has(0) || excluded.some(id => !id || active.has(id)) ||
+        inferred.some(id => !active.has(id) || observed.has(id)) ||
+        spared.some(p => point.kind !== 'desgraciat' || p > point.position)) return null;
+    const live: DetectionCopy = { edition: activation.slice(0, 2), enabled: activation.endsWith('+'),
+      seen, excluded, ...(inferred.length ? { inferred } : {}) };
+    return { ...basic, live, spared };
+  } catch {
+    return null;
   }
-  return { point, code, shuffle, current };
 }

@@ -24,9 +24,9 @@ describe('private live cards', () => {
     const b = new JournalBuilder('g-admissions');
     b.entries.push({ ...active, kind: 'cards.set', gameId: b.gameId });
     b.entries.push({ kind: 'cards.followed', gameId: b.gameId, atMs: b.nowMs, seq: 2, cards: [100], added: [] });
-    b.entries.push({ kind: 'cards.followed', gameId: b.gameId, atMs: b.nowMs, seq: 3, cards: [103, 200], added: [100, 103] });
+    b.entries.push({ kind: 'cards.followed', gameId: b.gameId, atMs: b.nowMs, seq: 3, cards: [103, 200], added: [100, 101, 102, 103] });
     b.startRound().land(1);
-    b.decide(b.claim(100, 'line'), 'valid', 'complete');
+    b.decide(b.claim(101, 'line'), 'valid', 'complete');
     b.decide(b.claim(200, 'bingo'), 'valid', 'complete');
     const { client } = await laptop(b.gameId);
     expect((await upload(client, b.gameId, b.entries)).ackSeq).toBe(b.entries.length);
@@ -67,6 +67,11 @@ describe('private live cards', () => {
       { kind: 'cards.followed', gameId, atMs: now(), seq: 5, cards: [8], added: [] },
       { kind: 'cards.followed', gameId, atMs: now(), seq: 6, cards: [10], added: [8, 10] },
     ]);
+    // The full private paste replaces the spare's old observations. Only current
+    // subscriptions and fresh observations can return, not the disconnected 8.
+    await upload(back.client, gameId, [{ ...active, seq: 7, recovered: true, ranges: '100-102',
+      liveCards: { ...active.liveCards, since: 7, seen: [100, 102], inferred: [101], excluded: [11] } }]);
+    expect(await back.client.next()).toMatchObject({ ...live, since: 7, cards: [1, 3, 4, 10] });
     const next = 'g-next';
     await hangUp(back.client);
     const fresh = await laptop(next);

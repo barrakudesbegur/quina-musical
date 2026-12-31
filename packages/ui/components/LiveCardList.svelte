@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { formatCardRanges, parseCardRanges, supportedCards, type LiveCards } from '@quina/protocol';
+  import { formatCardRanges, parseCardRanges, type LiveCards } from '@quina/protocol';
 
-  let { ranges, live, typeOf, standing }: {
+  let { ranges, live, typeOf }: {
     ranges: string;
     live: LiveCards;
     typeOf: (id: number) => string | undefined;
-    standing: boolean;
   } = $props();
 
   const numbers = (ids: number[]) => formatCardRanges(ids).replaceAll('-', '‑') || '—';
@@ -28,11 +27,11 @@
     const seen = new Set(live.seen);
     const known = new Set([...active, ...live.excluded]);
     const waiting = live.seen.filter(id => !known.has(id));
-    const supported = new Set(standing ? supportedCards(live.seen, live.excluded, typeOf) : []);
+    const inferred = new Set(live.inferred);
     return [
-      { label: 'Pendents', ids: waiting.filter(id => !supported.has(id)) },
-      { label: 'Després del Desgraciat', ids: waiting.filter(id => supported.has(id)) },
-      { label: 'Només a mà', ids: active.filter(id => !seen.has(id)) },
+      { label: 'Pendents', ids: waiting },
+      { label: 'Deduïts', ids: live.inferred ?? [] },
+      { label: 'Només a mà', ids: active.filter(id => !seen.has(id) && !inferred.has(id)) },
       { label: 'Exclosos', ids: live.excluded },
     ].filter(group => group.ids.length);
   });

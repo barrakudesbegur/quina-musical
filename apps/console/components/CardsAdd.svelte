@@ -23,7 +23,6 @@
   interface Props {
     issue?: ReminderState;
     typeOf?: (id: number) => string | undefined;
-    standing?: boolean;
     code?: string | null;
     recovery?: string | null;
     saved?: boolean;
@@ -53,7 +52,6 @@
   let {
     issue,
     typeOf = () => undefined,
-    standing = false,
     code,
     recovery,
     saved,
@@ -180,7 +178,7 @@
     />
   {/if}
   {#if live}
-    <LiveCardList ranges={inPlay} {live} {typeOf} {standing} />
+    <LiveCardList ranges={inPlay} {live} {typeOf} />
   {:else}
     <div class="ranges">
       {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}

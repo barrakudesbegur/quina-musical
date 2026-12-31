@@ -785,7 +785,8 @@ export class GameRoom extends DurableObject<RoomEnv> {
       }
       const next: RoomSnapshot = { ...this.room, ...folded, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
       const live = result.record.liveCards;
-      if (game.liveCards && live?.edition !== game.liveCards.edition) delete next.followed;
+      if ((game.liveCards && live?.edition !== game.liveCards.edition) ||
+          result.accepted.some(({ entry }) => entry.kind === 'cards.set' && entry.recovered)) delete next.followed;
       if (live?.enabled && live.since !== game.liveCards?.since && live.edition === this.env.EDITION && result.record.scene !== 'after') {
         // A pause does not discard a disconnected phone's observation, even if the laptop missed it.
         const ids = new Set(next.followed);

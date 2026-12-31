@@ -81,6 +81,7 @@ export interface RoundStartedEntry extends EntryBase {
 export interface RoundResumedEntry extends EntryBase {
   cardsAtShuffle?: string;
   kind: 'round.resumed';
+  spared?: number[];
   round: number;
   roundKind: RoundKind;
   /** As in `round.started`. */
@@ -102,6 +103,8 @@ export interface RoundResumedEntry extends EntryBase {
 /** A song landed and counts from now. */
 export interface SongLandedEntry extends EntryBase {
   kind: 'song.landed';
+  /** All standing cards were spared at this landing (D180). */
+  spared?: true;
   round: number;
   /** Its Queue index. */
   position: number;
@@ -136,6 +139,8 @@ export interface LineConfirmedEntry extends EntryBase {
 /** The cards in play changed (the ranges as entered; empty clears them). */
 export interface CardsSetEntry extends EntryBase {
   kind: 'cards.set';
+  /** Replace the spare's pre-paste phone history, including in the room. */
+  recovered?: true;
   ranges: string;
   liveCards?: import('./live-cards.ts').LiveCards;
 }
@@ -317,6 +322,7 @@ type WithoutBase<E> = E extends unknown ? Omit<E, keyof EntryBase> : never;
 export type JournalEntryBody = WithoutBase<JournalEntry>;
 
 export interface RecordedLanding {
+  spared?: true;
   position: number;
   songId: number;
   atMs: number;
@@ -619,7 +625,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
         position: entry.position,
         climbingTo: entry.roundKind === 'desgraciat' ? 'standing' : entry.lineConfirmedFrom != null ? 'bingo' : 'line',
         climbFrom: entry.lineConfirmedFrom ?? 0,
-        landings: entry.queue.slice(0, entry.position + 1).map((songId, position) => ({ position, songId, atMs: entry.atMs, undone: false })),
+        landings: entry.queue.slice(0, entry.position + 1).map((songId, position) => ({ position, songId, atMs: entry.atMs, undone: false, ...(entry.spared?.includes(position) ? { spared: true as const } : {}) })),
         shuffleSeed: entry.shuffleSeed,
         shuffleAttempts: entry.shuffleAttempts,
         ...(entry.drumSeed != null ? { drumSeed: entry.drumSeed } : {}),
@@ -635,7 +641,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       const round = currentRound(record, entry);
       if (round.queue[entry.position] !== entry.songId) throw new JournalError(`entry ${entry.seq}: song ${entry.songId} is not at Queue index ${entry.position}`);
       round.position = entry.position;
-      round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false, ...(entry.hookId != null ? { hookId: entry.hookId } : {}) });
+      round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false, ...(entry.spared ? { spared: true as const } : {}), ...(entry.hookId != null ? { hookId: entry.hookId } : {}) });
       return;
     }
     case 'landing.undone': {

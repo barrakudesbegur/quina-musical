@@ -11,6 +11,8 @@ export interface LiveCards {
   since: number;
   /** Distinct printed numbers seen, including any subsequently excluded. */
   seen: number[];
+  /** Active numbers filled between phone observations, until observed or removed. */
+  inferred?: number[];
   /** A phone can never undo a manual exclusion. */
   excluded: number[];
 }
@@ -37,22 +39,26 @@ export function isFollowedCards(message: unknown): message is FollowedCards {
     typeof m.edition === 'string' && Number.isSafeInteger(m.since) && arePhoneCards(m.cards);
 }
 
-/**
- * Only a different observed number of the same printed type within three can support a card.
- * Check the whole Game, so a new observation can also admit an earlier, disconnected phone's card.
- * The result contains observed IDs only. It never fills the gap between a pair.
- */
-export function supportedCards(ids: readonly number[], excluded: readonly number[], typeOf: (id: number) => string | undefined): number[] {
-  const candidates = new Set(ids);
-  for (const id of excluded) candidates.delete(id);
-  return [...candidates].filter((id) => {
+/** Fill at most four missing printed numbers. Only genuine observations anchor a span.
+ * An exclusion or break in the printed type interrupts the run. */
+export function supportedCards(ids: readonly number[], blocked: readonly number[], typeOf: (id: number) => string | undefined): number[] {
+  const skip = new Set(blocked);
+  const supported = new Set<number>();
+  let previous: number | undefined;
+  for (const id of [...new Set(ids)].sort((a, b) => a - b)) {
     const type = typeOf(id);
-    if (!type) return false;
-    for (let other = id - 3; other <= id + 3; other++) {
-      if (other !== id && candidates.has(other) && typeOf(other) === type) return true;
+    if (!type || skip.has(id)) {
+      previous = undefined;
+      continue;
     }
-    return false;
-  });
+    if (previous !== undefined && id - previous <= 5) {
+      let start = previous;
+      while (start < id && !skip.has(start) && typeOf(start) === type) start++;
+      if (start === id) for (let n = previous; n <= id; n++) supported.add(n);
+    }
+    previous = id;
+  }
+  return [...supported];
 }
 
 /** Replay the exact additions without a printed catalogue. Old entries admitted every non-deferred observation. */
@@ -62,9 +68,18 @@ export function includeFollowed(live: LiveCards, ranges: string, ids: readonly n
   const inPlay = new Set(parseCardRanges(ranges));
   const before = inPlay.size;
   for (const id of ids) seen.add(id);
-  for (const id of added) if (seen.has(id) && !excluded.has(id)) inPlay.add(id);
+  const inferred = new Set(live.inferred);
+  for (const id of ids) inferred.delete(id);
+  for (const id of added) {
+    if (excluded.has(id) || inPlay.has(id)) continue;
+    inPlay.add(id);
+    if (!seen.has(id)) inferred.add(id);
+  }
+  const liveCards = { ...live, seen: [...seen].sort((a, b) => a - b) };
+  if (inferred.size) liveCards.inferred = [...inferred].sort((a, b) => a - b);
+  else delete liveCards.inferred;
   return {
-    liveCards: { ...live, seen: [...seen].sort((a, b) => a - b) },
+    liveCards,
     cardsInPlay: before === inPlay.size ? ranges : formatCardRanges([...inPlay].sort((a, b) => a - b)),
   };
 }

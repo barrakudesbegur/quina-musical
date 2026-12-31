@@ -646,7 +646,6 @@ export class ConsoleModel {
     const ctx = {
       cards: this.catalog?.cards ?? null,
       round: state.round,
-      inPlay: this.inPlay.ids,
       standing: state.standing?.cardIds ?? null,
       landed: new Set(this.counted.ids),
     };
