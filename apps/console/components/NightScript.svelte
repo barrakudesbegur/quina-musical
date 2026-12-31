@@ -27,8 +27,7 @@
   import Names from './Names.svelte';
   import NightHours from './NightHours.svelte';
   import ScriptLines from './ScriptLines.svelte';
-  import RoundPicker from './RoundPicker.svelte';
-  import PrizeList from './PrizeList.svelte';
+  import GuidePrizes from './GuidePrizes.svelte';
 
   let { open = $bindable(false), winnerRound }: { open: boolean; winnerRound: number | null } = $props();
 
@@ -51,8 +50,6 @@
   const part = $derived(winnerRound === null ? remembered : shortcut);
   let picked = $state<number | null>(null);
   const number = $derived(picked ?? winnerRound ?? prizeRound(model.show.state, model.plan));
-  const rounds = $derived(model.plan?.rounds ?? []);
-  const round = $derived(rounds.find(r => r.number === number));
 
   function select(id: GuideTab) {
     if (winnerRound !== null) shortcut = id;
@@ -83,13 +80,7 @@
   <Tabs class="script" tabs={TABS} selected={part} onselect={select} label={SCRIPT.tabsLabel}>
     {#snippet panel(id: GuideTab)}{#if id === 'hours'}<NightHours />
     {:else if id === 'prizes'}
-      <section class="guide-prizes" style:--columns={Math.min(6, Math.ceil(rounds.length / 2))} data-private="true" data-testid="script-prizes">
-        {#if rounds.length}
-          <RoundPicker {rounds} {number} onpick={n => (picked = n)} />
-        {/if}
-        {#if round}<h2 class="script__title" aria-live="polite">{S.cheatSheet.prizes(roundTitle(round, model.plan))}</h2>{/if}
-        <PrizeList round={number} />
-      </section>
+      <GuidePrizes {open} {number} onpick={n => (picked = n)} />
     {:else}
       {@const blocks = scriptBlocks(id, model.nightFacts, model.plan)}
       {@const thanks = thanksFor(id, model.plan, onScreen)}
@@ -121,26 +112,3 @@
     {/if}{/snippet}
   </Tabs>
 </Dialog>
-
-<style>
-  @layer app {
-    .guide-prizes {
-      --read-size: clamp(1.0625rem, 2cqi, 1.375rem);
-      overflow-wrap: anywhere;
-    }
-
-    .guide-prizes .script__title {
-      margin-block: var(--space-4);
-    }
-
-    .guide-prizes :global(.rounds) {
-      grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
-    }
-
-    @container tabs (width < 40rem) {
-      .guide-prizes :global(.rounds) {
-        grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-      }
-    }
-  }
-</style>
