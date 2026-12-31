@@ -321,11 +321,6 @@ export const S = {
   // the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked for: only these switches turn them on.
   noticesTitle: 'Notificacions',
   noticesSongs: 'Cançons dels teus cartrons',
-  songNotice: 'Vols que t’avisem quan soni una cançó dels teus cartrons?',
-  songNoticeEnable: 'Activa els avisos',
-  songNoticeLater: 'Ara no',
-  songNoticeEnabled: 'T’avisarem quan soni una cançó dels teus cartrons.',
-  songNoticeFailed: 'No s’han pogut activar els avisos. Torna-ho a provar a Ajustos.',
   noticesSongsNote: 'Una notificació quan soni una cançó dels teus cartrons i no tinguis l’app oberta',
   noticesOrders: 'Comandes',
   noticesOrdersNote: 'Una notificació quan la teva comanda sigui llesta',

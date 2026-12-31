@@ -16,7 +16,6 @@
   import AppHeader from './components/AppHeader.svelte';
   import AraHome from './components/AraHome.svelte';
   import BreakPage from './components/BreakPage.svelte';
-  import BreakSongNotice from './components/BreakSongNotice.svelte';
   import EndPage from './components/EndPage.svelte';
   import ConfirmSheet from './components/ConfirmSheet.svelte';
   import ConnectionStrip from './components/ConnectionStrip.svelte';
@@ -152,11 +151,7 @@
       <!-- In a Break, its page instead of the drum and Historial | Cartrons (Q38): no tabs in a Break. -->
       {#if app.breakPage}
         <BreakPage page={app.breakPage} reduced={!app.atmosphere} covered={app.drawers.length > 0} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
-          {#snippet end()}
-            <BreakSongNotice {app}>
-              <InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />
-            </BreakSongNotice>
-          {/snippet}
+          {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
         </BreakPage>
       {:else if app.scene === 'after'}
         <!-- After the night, only the sponsors (the user, 5 Dec): no drum, no Historial | Cartrons. -->

@@ -301,21 +301,6 @@ export class PlayerApp {
   awake = $derived(gameLive(this.state));
   /** The open orders being paid on the bank's side now (P6: «Pagant»), as one string: the pill only follows its changes. */
   #paying = $derived.by(() => this.ordering.store?.payingKey(this.localNow) ?? '');
-  // Only an actual departure during play can make the next break eligible. This hint stays in
-  // memory. The phone remembers only that the suggestion has been shown for this Game.
-  #leftDuringPlay = $state<string | null>(null);
-  songNoticeBlocked = $derived.by(() => this.homeCovered || this.paused || this.ordering.store?.busy || Boolean(this.#paying));
-  canShowSongNotice = $derived.by(() =>
-    this.#leftDuringPlay !== null && this.#leftDuringPlay === this.state?.gameId &&
-    this.scene === 'interval' && Boolean(this.breakPage?.playing.length) &&
-    !this.hidden && this.connection.online && !this.offline && !this.songNoticeBlocked &&
-    !this.data.songNoticeSeen && this.songs.canSuggest,
-  );
-
-  noteSongNotice(): void {
-    this.#leftDuringPlay = null;
-    this.saveData({ ...this.data, songNoticeSeen: true }, false);
-  }
   /**
    * The live order pill (UX.md § 5.2): the order to act on first (or the one whose alert is open), its words while the
    * alert is open, and how many more are open; null while no order is live (then «+ Cartró» is back). An order whose
@@ -468,13 +453,8 @@ export class PlayerApp {
         if (!document.hidden) void closeNotifications(SONG_PUSH_TAG);
       };
       clearSongs();
-      this.hidden = document.hidden;
       const onVisibility = () => {
         clearSongs();
-        if (document.hidden && !this.hidden && this.scene === 'play' && this.connection.online &&
-            this.data.cards.length && !this.data.songNoticeSeen && !this.songNoticeBlocked) {
-          this.#leftDuringPlay = this.state?.gameId ?? null;
-        }
         this.hidden = document.hidden;
         if (!this.hidden) {
           this.localNow = Date.now();
@@ -886,7 +866,6 @@ export class PlayerApp {
 
   /** "Esborrar dades": everything of this app on this phone goes (ordering's cart and customer too); the app starts fresh. */
   wipeData(): void {
-    this.#leftDuringPlay = null;
     this.storage.clear();
     this.ordering.store?.wipe();
     this.data = emptyData(this.data.edition);

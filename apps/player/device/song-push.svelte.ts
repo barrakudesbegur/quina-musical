@@ -1,4 +1,4 @@
-// Song notifications are off until a deliberate tap in Ajustos or on the break suggestion.
+// Song notifications are off until the player turns them on in Ajustos.
 // On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
 // key, `GET /push/songs`) and the phone's card numbers go to the cloud (`POST /push/songs`), which pushes at each
 // landing on one of them (packages/protocol/song-push.ts). The cards go again when they change, and the link is renewed
@@ -58,10 +58,6 @@ export class SongPush {
   /** Both notifications use the same browser subscription, even before ordering opens. */
   get publicKey(): string | null {
     return this.key;
-  }
-  /** A player who explicitly turned notifications off has already made their choice. */
-  get canSuggest(): boolean {
-    return this.offer === 'switch' && !this.busy && !this.on && !this.failed && this.follow === null && this.port.permission() !== 'denied';
   }
   private follow: SongFollow | null = null;
   private started: Promise<void> | null = null;
