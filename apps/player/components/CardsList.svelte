@@ -37,7 +37,8 @@
     const index = untrack(() => app.playingViews.findIndex(v => v.saved.id === editor.cardId));
     return () => {
       void tick().then(() => {
-        if (!section || app.drawers.length || document.activeElement !== document.body) return;
+        // WebKit can give focus back to the dialog itself after a tap, instead of its link.
+        if (!section || app.drawers.length || !document.activeElement?.matches('body, .card-pop')) return;
         const tiles = section.querySelectorAll<HTMLElement>('.card-tile:not([data-compact])');
         const target = section.querySelector<HTMLElement>('.card-pop__edit')
           ?? tiles[Math.min(index, tiles.length - 1)]
