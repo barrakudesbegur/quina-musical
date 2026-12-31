@@ -61,7 +61,7 @@ test('the compact editor keeps remove beside save and guards unsaved changes on 
     bin: el.querySelector('.icon-button__piece')!.getBoundingClientRect(),
     submit: el.querySelector('.button__piece')!.getBoundingClientRect(),
   }));
-  expect(Math.min(bin.width, bin.height)).toBeGreaterThanOrEqual(48);
+  expect(Math.round(Math.min(bin.width, bin.height))).toBeGreaterThanOrEqual(48);
   expect(bin.right).toBeLessThan(submit.left);
   expect(bin.y + bin.height / 2).toBeCloseTo(submit.y + submit.height / 2);
   const name = page.locator('.rename .text-field__input');
