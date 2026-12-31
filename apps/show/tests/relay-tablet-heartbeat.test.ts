@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import WebSocket from 'ws';
+import { tabletProbe } from '../engine/src/runtime/tablet-probe.ts';
 import { peer, startRelay } from './support/relay.ts';
 
 test('a half-open tablet leaves the relay list, a responsive one remains, neither loopback page is a LAN presenter', { timeout: 30_000 }, async () => {
@@ -15,6 +16,11 @@ test('a half-open tablet leaves the relay list, a responsive one remains, neithe
     const ids = (m: Record<string, unknown>) => m.type === 'relay.clients' ? (m.clients as { clientId: string; remoteTablet?: boolean }[]) : [];
     const both = await engine.hears((m) => ids(m).some((c) => c.clientId === 'stuck'), 'a joined tablet');
     assert.ok(!ids(both).some((c) => c.remoteTablet));
+    engine.send({ v: 1, type: 'tablet.ping', clientId: 'stuck', sent: 101 });
+    engine.send({ v: 1, type: 'tablet.ping', clientId: 'healthy', sent: 102 });
+    const pong = await engine.hears(m => m.type === 'relay.tabletPong', 'the targeted pong');
+    assert.equal(pong.clientId, 'healthy');
+    assert.equal(pong.sent, 102);
     let probes = 0;
     stuck.on('ping', () => probes++);
     await once(stuck, 'close');
@@ -27,4 +33,23 @@ test('a half-open tablet leaves the relay list, a responsive one remains, neithe
     engine.close();
     await relay.stop();
   }
+});
+
+test('a late reply cannot stand in for the current stage probe', () => {
+  let now = 100;
+  const sent: string[] = [];
+  const probe = tabletProbe({
+    nowMs: () => now,
+    transport: { connected: true, connect() {}, send(text) { sent.push(text); return true; } },
+  });
+  assert.equal(probe.ready('stage'), false);
+  probe.acknowledge('passive', now);
+  assert.equal(probe.ready('stage'), false);
+  probe.acknowledge('stage', now);
+  assert.equal(probe.ready('stage'), true);
+  now += 1_000;
+  assert.equal(probe.ready('stage'), false);
+  probe.acknowledge('stage', 100);
+  assert.equal(probe.ready('stage'), false);
+  assert.equal(sent.length, 2);
 });

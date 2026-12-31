@@ -5,7 +5,7 @@ import { PACE } from '../engine/src/config.ts';
 import { cardSongIds } from '../engine/src/game/cards.ts';
 import { freshPossibleWin } from '../engine/src/game/presenter.ts';
 import { dataTest, NO_CARD } from './support/data.ts';
-import { setup, songs, allCards, type Harness } from './support/harness.ts';
+import { setup, shuffleRound1, songs, allCards, type Harness } from './support/harness.ts';
 
 const row = [1, 2, 3, 4];
 const other = [5, 6, 7, 8];
@@ -17,8 +17,8 @@ test('only the newly completed eligible prize matters, including cards outside t
   const phaseModel = { valid, kind: 'line' as const, start: 0 };
   const game = { phaseModel, landings: landings([...row, ...other]) };
   assert.equal(freshPossibleWin(game), null, 'the first Line was complete long ago');
-  assert.equal(freshPossibleWin({ ...game, lineEligible: (id, i) => id === 65 && i === 1 }), 'line');
-  assert.equal(freshPossibleWin({ ...game, lineEligible: () => false }), null);
+  valid[64] = { ...valid[64], lines: [[20, 21, 22, 23], other, [9, 10, 11, 12]] };
+  assert.equal(freshPossibleWin(game), 'line', 'the 65th card has its first Line');
   const bingo = { phaseModel: { ...phaseModel, kind: 'bingo' as const }, landings: landings(face.lines.flat()) };
   assert.equal(freshPossibleWin(bingo), 'bingo');
   bingo.landings.at(-1)!.undone = true;
@@ -197,4 +197,75 @@ dataTest('a passive cloud viewer joining before the stage does not make an inter
   h.send('padOpen', { pad: 'claim' });
   h.advance(PACE.minAfterHoldSec + 1);
   assert.equal(h.show.transition, null);
+});
+
+dataTest('a setup page gone before play never owns the first winning landing', () => {
+  for (const stage of [[], [passive]]) {
+    const h = setup({ shuffled: false, cards: [winner], cardsInPlay: String(winner.id), fixedQueue: queue });
+    h.send('unlock');
+    clients(h, tablet);
+    h.advance(5);
+    clients(h);
+    h.advance(60);
+    clients(h, ...stage);
+    shuffleRound1(h.show);
+    for (let i = 0; i < 4; i++) {
+      next(h, mac, 'wii');
+      h.until(() => h.show.position === i);
+    }
+    assert.equal(h.show.snapshot().waitingForTablet, undefined);
+    clients(h);
+    if (stage.length) assert.equal(h.show.snapshot().waitingForTablet, 'line', 'the actual Wii stage tablet left');
+    else h.until(() => h.show.position === 4);
+  }
+});
+
+dataTest('a silent LAN presenter blocks either deadline on a winning song until a fresh reply and grace', () => {
+  for (const fallback of [false, true]) {
+    const h = play();
+    let responsive = false;
+    const checks: number[] = [];
+    h.env.tabletReady = id => {
+      assert.equal(id, tablet);
+      checks.push(h.env.now());
+      return responsive;
+    };
+    const show = h.show;
+    if (fallback) show.timers.autoAt = null;
+    const due = show.timers.autoAt ?? show.runOutAt(show.current!, 0, 0) - show.spin().dTarget - 1;
+    h.clock.t = due - 0.6;
+    h.advance(0.7);
+    assert.ok(checks[0] < due && checks[0] >= due - 0.51);
+    assert.equal(show.snapshot().waitingForTablet, 'line');
+    assert.equal(show.transition, null);
+    h.advance(1);
+    responsive = true;
+    h.advance(0.1);
+    assert.equal(show.snapshot().waitingForTablet, undefined);
+    assert.ok(show.timers.autoAt! >= h.env.now() + PACE.minAfterHoldSec - 0.1);
+    h.advance(PACE.minAfterHoldSec - 0.2);
+    assert.equal(show.transition, null);
+    h.until(() => show.transition != null);
+  }
+});
+
+dataTest('a missed probe leaves ordinary Auto, manual Next and a presenter hold in control', () => {
+  const ordinary = play(tablet, 3);
+  ordinary.env.tabletReady = () => false;
+  ordinary.until(() => !!ordinary.show.transition);
+  assert.equal(ordinary.show.snapshot().waitingForTablet, undefined);
+  for (const action of ['hold', 'tap', 'wii'] as const) {
+    const h = play();
+    h.env.tabletReady = () => false;
+    h.until(() => !!h.show.snapshot().waitingForTablet);
+    if (action === 'hold') {
+      h.send('hold', { on: true });
+      h.advance(3);
+      assert.equal(h.show.status, 'hold');
+    } else {
+      next(h, mac, action);
+      assert.ok(h.show.transition);
+    }
+    assert.equal(h.show.snapshot().waitingForTablet, undefined);
+  }
 });

@@ -93,6 +93,7 @@ export interface Relay {
 
 /** A connection the hub talks to: a WebSocket, or the show process's engine in-process. */
 interface Peer {
+  pingTablet?: (sent: number) => void;
   readonly open: boolean;
   send(text: string): void;
 }
@@ -457,6 +458,17 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
     wss.handleUpgrade(req, socket, head, (ws) => {
       const peer: Peer = { get open() { return ws.readyState === ws.OPEN; }, send: (text) => ws.send(text) };
       const connection = attach(peer, isThisMachine(req.socket.remoteAddress));
+      // A targeted ping is independent of the slower dead-socket cleanup. Only the
+      // socket that answered can vouch for its own client ID.
+      peer.pingTablet = (sent) => ws.ping(`tablet:${sent}`);
+      ws.on('pong', (data) => {
+        const info = clients.get(peer);
+        if (!data.length || info?.role !== 'tablet') return;
+        const text = data.toString();
+        if (!text.startsWith('tablet:')) return;
+        const reply = JSON.stringify({ v: PROTOCOL_VERSION, type: 'relay.tabletPong', clientId: info.clientId, sent: Number(text.slice(7)) });
+        for (const [other, client] of clients) if (client.role === 'show' && other.open) other.send(reply);
+      });
       watchTablet(ws, () => clients.get(peer)?.role === 'tablet');
       ws.on('error', () => ws.terminate());
       ws.on('message', (data) => connection.message(String(data)));
@@ -554,6 +566,13 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         return;
       }
       // ---- the projector screens (D348, D349): a page's clock ping; the supervisor's screens and «Identifica».
+      if (message.type === 'tablet.ping') {
+        if (self.role !== 'show' || typeof message.sent !== 'number') return;
+        for (const [other, info] of clients) {
+          if (info.role === 'tablet' && info.clientId === message.clientId && other.open) other.pingTablet?.(message.sent);
+        }
+        return;
+      }
       if (message.type === 'clock.ping') {
         const pong = self.role === 'unknown' ? null : clockPong(message, relayClockMs());
         if (pong) peer.send(pong);
