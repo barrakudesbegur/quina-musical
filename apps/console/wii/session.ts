@@ -37,7 +37,6 @@ export function wiiContext(state: ShowState | null, settings: { shake: boolean; 
   return {
     holdMode: talkMode(state),
     dpad: dpadSounds(state?.game),
-    fxAlternate: state?.game.fxAlternate,
     autoAdvance: state?.game.autoAdvance ?? true,
     canToggleClaimPad: canSend('toggleClaimPad', input) && state?.round.kind !== 'desgraciat' && state?.padOpen?.pad !== 'finale' && !state?.suspense,
     paused,

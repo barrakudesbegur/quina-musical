@@ -214,6 +214,10 @@ test('the entry check: types of known fields, extra fields allowed, unknown kind
   // The automatic sounds (D237): `autoSounds` since, `finalLapStinger` and `voicesOn` before; a sound added later passes.
   assert.equal('finalLapStinger' in changed.settings, false, 'the builder writes what the engine writes now');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, autoSounds: { ...AUTO_SOUNDS_DEFAULT, voices: false } } }).ok, 'autoSounds with the voices\' switch (until 5 Dec 2026), no finalLapStinger');
+  assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, fxUp: 'horn', fxRight: ['tada', 'boom'] } }).ok);
+  for (const fxLeft of [[], ['boom', 'boom'], ['unknown']]) {
+    assert.ok(!checkJournalEntry({ ...changed, settings: { ...changed.settings, fxLeft } }).ok);
+  }
   assert.ok(checkJournalEntry({ ...changed, settings: { ...LEGACY_SETTINGS, voicesOn: false } }).ok, 'an older engine: finalLapStinger and voicesOn, no autoSounds');
   assert.ok(checkJournalEntry({ ...changed, settings: { ...changed.settings, autoSounds: { ...AUTO_SOUNDS_DEFAULT, newSound: true } } }).ok, 'a sound added later');
   // The Phase's «songs until a winner» guess (before D335): absent since, a count in an older journal.

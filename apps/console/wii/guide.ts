@@ -5,13 +5,10 @@ import { wiiLegend, type WiiDpad, type WiiLegendItem } from '../../../packages/u
 import type { GameSettings } from '@quina/protocol';
 import { WII } from '../config.ts';
 import { soundText } from '../strings.ts';
-import { alternateFor, DPAD, dpadSounds } from './dpad.ts';
+import { DPAD, dpadSounds } from './dpad.ts';
 
 export function consoleWiiLegend(game?: GameSettings): WiiLegendItem[] {
   const sounds = dpadSounds(game);
-  const dpad = Object.fromEntries(DPAD.map((d) => {
-    const alternate = alternateFor(d, sounds, game?.fxAlternate);
-    return [d, soundText(sounds[d]) + (alternate ? ' / ' + soundText(alternate) : '')];
-  })) as Record<WiiDpad, string>;
+  const dpad = Object.fromEntries(DPAD.map(d => [d, sounds[d].map(soundText).join(' / ')])) as Record<WiiDpad, string>;
   return wiiLegend({ dpad, backHoldMs: WII.backHoldMs, suspenseWindow: WII.suspenseWindow });
 }

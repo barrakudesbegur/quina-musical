@@ -54,13 +54,12 @@ export interface WiiMappingConfig {
   aHoldMs: number;
   /** Entering Suspens: the window to cancel it in, and how many vibrations mark it (the last at its end). */
   suspenseWindow: { windowMs: number; pulses: number };
-  dpad: Readonly<Record<DpadButton, SoundName>>;
+  dpad: Readonly<Record<DpadButton, SoundName | readonly SoundName[]>>;
 }
 
 /** What the mapping needs to know about the show to toggle things. */
 export interface WiiContext {
   dpad?: WiiMappingConfig['dpad'];
-  fxAlternate?: boolean;
   /** The mode Parlem's and Aguanta's buttons show pressed (in a Check, its own Parlem: logic/check.ts talkMode). */
   holdMode: HoldMode | null;
   autoAdvance: boolean;
@@ -193,7 +192,7 @@ export class WiiMapper {
       case 'home':
         return ctx.canToggleClaimPad ? out({ cmd: 'toggleClaimPad' }) : [];
       default:
-        return out({ cmd: 'sfx', args: { name: this.effects.press(button, tMs, ctx.dpad ?? this.cfg.dpad, ctx.fxAlternate) } });
+        return out({ cmd: 'sfx', args: { name: this.effects.press(button, tMs, (ctx.dpad ?? this.cfg.dpad)[button]) } });
     }
   }
 
@@ -254,7 +253,6 @@ export class WiiMapper {
    * beats, and becomes final at the last one; one that ended by itself stops the remote's gentle vibration.
    */
   tick(tMs: number, ctx: WiiContext): WiiOutput[] {
-    if (!ctx.fxAlternate) this.effects.reset();
     const outs: WiiOutput[] = [...this.suspenseTick(tMs, ctx)];
     if (this.talkSince !== null && !this.talkFired && tMs - this.talkSince >= this.cfg.pauseHoldMs) {
       this.talkFired = true;

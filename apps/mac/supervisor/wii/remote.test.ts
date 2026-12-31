@@ -445,7 +445,7 @@ test('activity: battery rows only when its level changes; the drop and the recon
 
 test('D-pad alternation uses one command per edge, keeps rapid taps together and forgets a dropped remote', async () => {
   const t = await setup();
-  const game = { ...FIXTURES.play!(Date.now()).state.game, fxAlternate: true };
+  const game: ShowState['game'] = { ...FIXTURES.play!(Date.now()).state.game, fxUp: ['tada', 'anime-wow'] };
   t.relay.state('play', { game });
   const tap = async (direction: 'up' | 'down') => {
     await t.press(buttonsReport([direction]));

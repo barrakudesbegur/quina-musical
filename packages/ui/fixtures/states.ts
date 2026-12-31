@@ -714,7 +714,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   beforeStart: (now) => FIXTURES.before(now),
   wiiEffects: (now) => {
     const s = FIXTURES.interval(now).state;
-    return { state: { ...s, game: { ...s.game, fxAlternate: true } } };
+    return { state: { ...s, game: { ...s.game, fxUp: ['tada', 'anime-wow', 'horn'], fxLeft: ['among-us', 'duck-quack'] } } };
   },
   /** At the doors, «Llançament» playing (D138), 42 s in, with no music under it: «Ara sona» names it. */
   beforeThrow: (now) => {

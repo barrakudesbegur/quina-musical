@@ -10,7 +10,8 @@ import {
   SOUND_NAMES,
   CELEBRATION_MUSIC,
   CELEBRATION_CHOICES,
-  SFX_NAMES,
+  isEffectSelection,
+  type EffectSelection,
   AUTO_SOUNDS,
   BREAK_SETS,
   SOUND_TEST_KINDS,
@@ -29,7 +30,7 @@ import {
 } from './vocabulary.ts';
 
 /** `integers`: a list of integers, each within `min`–`max`, 1 to `maxItems` long, no repeats. */
-export type FieldType = 'string' | 'number' | 'boolean' | 'integer' | 'integers';
+export type FieldType = 'string' | 'number' | 'boolean' | 'integer' | 'integers' | 'effects';
 export interface FieldSpec {
   readonly type: FieldType;
   readonly optional?: boolean;
@@ -108,11 +109,10 @@ export const COMMANDS = Object.freeze({
     checkTalkAuto: { type: 'boolean', optional: true },
     lineMusic: { type: 'string', oneOf: CELEBRATION_CHOICES, optional: true },
     bingoMusic: { type: 'string', oneOf: CELEBRATION_CHOICES, optional: true },
-    fxAlternate: { type: 'boolean', optional: true },
-    fxUp: { type: 'string', oneOf: SFX_NAMES, optional: true },
-    fxRight: { type: 'string', oneOf: SFX_NAMES, optional: true },
-    fxDown: { type: 'string', oneOf: SFX_NAMES, optional: true },
-    fxLeft: { type: 'string', oneOf: SFX_NAMES, optional: true },
+    fxUp: { type: 'effects', optional: true },
+    fxRight: { type: 'effects', optional: true },
+    fxDown: { type: 'effects', optional: true },
+    fxLeft: { type: 'effects', optional: true },
     /** The phones' «LÍNIA!»/«QUINA!» over a card that completes one (GameSettings.announceWins, default true). The engine
      * only keeps and journals it. */
     announceWins: { type: 'boolean', optional: true },
@@ -421,6 +421,8 @@ export const isTestCommand = (cmd: unknown): cmd is TestCommandName => (TEST_COM
 // ---- types derived from the specs ------------------------------------------------------------------
 type ValueOf<F extends FieldSpec> = F extends { oneOf: readonly (infer O)[] }
   ? O
+  : F['type'] extends 'effects'
+    ? EffectSelection
   : F['type'] extends 'integers'
     ? number[]
   : F['type'] extends 'boolean'
@@ -543,6 +545,8 @@ function fieldError(key: string, field: FieldSpec, value: unknown): string | nul
       if (field.maxLength != null && value.length > field.maxLength) return `${key} is too long`;
       if (field.pattern && !field.pattern.test(value)) return `${key} has the wrong format`;
       return field.oneOf && !field.oneOf.includes(value) ? `${key} must be one of ${field.oneOf.join(', ')}` : null;
+    case 'effects':
+      return isEffectSelection(value) ? null : `${key} must be an effect name or a non-empty list of distinct effects`;
     case 'integers': {
       if (!Array.isArray(value) || !value.length) return `${key} must be a non-empty list of integers`;
       if (field.maxItems != null && value.length > field.maxItems) return `${key} has more than ${field.maxItems} items`;

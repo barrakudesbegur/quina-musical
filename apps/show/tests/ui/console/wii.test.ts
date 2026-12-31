@@ -2,7 +2,7 @@
 // alone with manual advance, and from the shake (D144–D148).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SUPERVISOR_CLIENT_ID } from '@quina/protocol';
+import { checkCommand, makeCommand, SUPERVISOR_CLIENT_ID } from '@quina/protocol';
 import { WII } from '../../../../console/config.ts';
 import { S } from '../../../../console/strings.ts';
 import { buttonChanges, parseReport, REPORT } from '../../../../console/wii/report.ts';
@@ -386,9 +386,9 @@ test("a refused command's press: Suspens and Aguanta are B's, the rest the key t
 });
 
 test('each Wii direction plays one effect immediately and alternates only between bursts', () => {
-  const ctx = { ...idle, fxAlternate: true };
   for (const dir of ['up', 'right', 'down', 'left'] as const) {
     const m = new WiiMapper(WII);
+    const ctx = { ...idle, dpad: { ...WII.dpad, [dir]: [WII.dpad[dir], 'horn', 'boom'] } };
     const key = (t: number, name: string) => {
       assert.deepEqual(m.press(dir, t, ctx), [{ command: { cmd: 'sfx', args: { name } }, rumble: 'tap' }]);
       assert.deepEqual(m.release(dir, ctx), []);
@@ -396,15 +396,16 @@ test('each Wii direction plays one effect immediately and alternates only betwee
     };
     for (let i = 0; i < 24; i++) key(i * 999, WII.dpad[dir]);
     const second = 23 * 999 + 1000;
-    key(second, WII.dpadAlternates[dir]);
-    key(second + 50, WII.dpadAlternates[dir]);
-    key(second + 1100, WII.dpad[dir]);
+    key(second, 'horn');
+    key(second + 50, 'horn');
+    key(second + 1100, 'boom');
+    key(second + 2100, WII.dpad[dir]);
   }
 });
 
 test('direction changes, single mode, custom mappings and remote drops preserve control', () => {
   const m = new WiiMapper(WII);
-  const ctx = { ...idle, fxAlternate: true };
+  const ctx: WiiContext = { ...idle, dpad: { ...WII.dpad, up: ['tada', 'anime-wow'], left: ['among-us', 'duck-quack'] } };
   const key = (dir: 'up' | 'left', t: number, context: WiiContext = ctx) => {
     const c = m.press(dir, t, context)[0].command;
     assert.ok(c?.cmd === 'sfx');
@@ -417,26 +418,28 @@ test('direction changes, single mode, custom mappings and remote drops preserve 
   assert.equal(key('up', 6, custom), 'horn');
   assert.equal(key('up', 2000, custom), 'horn');
   assert.equal(key('up', 2001), 'tada');
-  const reserved = { ...ctx, dpad: { ...WII.dpad, left: 'anime-wow' as const } };
-  assert.equal(key('up', 4000, reserved), 'tada', 'the other direction owns the alternate');
-  assert.equal(key('up', 4100), 'tada');
+  assert.equal(key('up', 4000), 'anime-wow');
+  assert.equal(key('up', 4100), 'anime-wow');
   m.reset();
   assert.equal(key('up', 5100), 'tada');
-  m.tick(5110, idle);
-  assert.equal(key('up', 6200), 'tada', 'switching off clears the old series even without a key press');
 });
 
-test('the Wii guide and the pad shortcuts describe the effective pairs, including custom reservations', async () => {
+test('the Wii guide and the pad shortcuts describe every chosen sound in order', async () => {
   const { consoleWiiLegend } = await import('../../../../console/wii/guide.ts');
   const { dpadOf } = await import('../../../../console/wii/dpad.ts');
   const { FIXTURES } = await import('../../../../../packages/ui/fixtures/states.ts');
-  const game = { ...FIXTURES.play!(0).state.game, fxAlternate: true };
-  const names = (g: typeof game) => consoleWiiLegend(g).find((i) => i.id === 'dpad')?.note ?? '';
-  assert.match(names(game), /Tatxan! \/ Anime wow/);
-  assert.match(names(game), /Trombó trist \/ Bum bum buaaa/);
+  const game = FIXTURES.wiiEffects!(0).state.game;
+  const note = consoleWiiLegend(game).find((i) => i.id === 'dpad')?.note ?? '';
+  assert.match(note, /Tatxan! \/ Anime wow \/ Botzina/);
   assert.equal(dpadOf('anime-wow', game), 'up');
-  const custom = { ...game, fxLeft: 'anime-wow' as const };
-  assert.doesNotMatch(names(custom), /Tatxan! \/ Anime wow/);
-  assert.equal(dpadOf('anime-wow', custom), 'left');
-  assert.equal(dpadOf('anime-wow', { ...game, fxAlternate: false }), null);
+  assert.equal(dpadOf('duck-quack', game), 'left');
+  assert.equal(dpadOf('horn', { ...game, fxUp: 'tada' }), null);
+});
+
+test('the assignment command accepts existing fixed names and ordered selections only', () => {
+  const cmd = makeCommand('setGame', { fxUp: 'horn', fxRight: ['tada', 'boom'] });
+  assert.equal(checkCommand(cmd).ok, true);
+  for (const fxUp of [[], ['horn', 'horn'], ['tada', 'unknown'], [42], true]) {
+    assert.equal(checkCommand({ ...cmd, fxUp }).ok, false);
+  }
 });

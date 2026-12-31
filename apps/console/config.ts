@@ -153,7 +153,6 @@ export const WII = Object.freeze({
   pauseHoldMs: 800,
   /** One direction keeps its effect through a rapid series. A new series starts at this gap. */
   dpadBurstMs: 1000,
-  dpadAlternates: { up: 'anime-wow', right: 'boom', down: 'bum-bum-buaaa', left: 'duck-quack' },
   /** The D-pad's four effects. */
   dpad: { up: 'tada', right: 'orchestra-hit', down: 'sad-trombone', left: 'among-us' },
   /**
@@ -189,4 +188,4 @@ export const WII = Object.freeze({
   batteryLow: 0.2,
   /** LED 1 lit: this remote is connected. */
   leds: 0x10,
-} as const satisfies Record<'dpad' | 'dpadAlternates', Record<'up' | 'right' | 'down' | 'left', SfxName>> & Record<string, unknown>);
+} as const satisfies Record<'dpad', Record<'up' | 'right' | 'down' | 'left', SfxName>> & Record<string, unknown>);

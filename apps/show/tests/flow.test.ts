@@ -201,13 +201,13 @@ test('suspense favours a rare earlier song and never hints at a miss', () => {
 
 test('the game journal restores both music choices, automatic Parlem and the remote assignment', () => {
   const h = flow();
-  h.send('setGame', { lineMusic: 'victory', bingoMusic: 'lastReveal', checkTalkAuto: false, fxUp: SFX_NAMES[1], fxAlternate: true });
+  h.send('setGame', { lineMusic: 'victory', bingoMusic: 'lastReveal', checkTalkAuto: false, fxUp: SFX_NAMES[1], fxRight: ['horn', 'boom'] });
   const restored = setup({ seed: 98, cards: allCards, restore: replayJournal(journalOf(h.log)) });
   assert.equal(restored.show.preferredMusic('line'), 'victory');
   assert.equal(restored.show.preferredMusic('bingo'), 'lastReveal');
   assert.equal(restored.show.game.checkTalkAuto, false);
   assert.equal(restored.show.game.fxUp, SFX_NAMES[1]);
-  assert.equal(restored.show.game.fxAlternate, true);
+  assert.deepEqual(restored.show.game.fxRight, ['horn', 'boom']);
 });
 
 test('spoken checks return to Parlem between hooks and use Correcte once per reveal, with a clean fanfare on a fast Celebrate', () => {

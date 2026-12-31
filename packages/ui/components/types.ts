@@ -171,6 +171,8 @@ export interface Level2 {
 
 /** A SoundPad cell (A9): its id, its name (never drawn: the accessible name and tooltip, D35), its remote key. */
 export interface SoundPadItem {
+  /** Only assignment pickers toggle a persistent selection. */
+  selected?: boolean;
   id: string;
   label: string;
   wii?: WiiKeySpec | null;
