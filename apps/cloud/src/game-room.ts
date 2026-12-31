@@ -785,6 +785,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
       }
       const next: RoomSnapshot = { ...this.room, ...folded, game: result.record, feed: changes.length > 0 ? { seq: this.room.feed.seq + 1, state } : this.room.feed };
       const live = result.record.liveCards;
+      if (game.liveCards && live?.edition !== game.liveCards.edition) delete next.followed;
       if (live?.enabled && live.since !== game.liveCards?.since && live.edition === this.env.EDITION && result.record.scene !== 'after') {
         // A pause does not discard a disconnected phone's observation, even if the laptop missed it.
         const ids = new Set(next.followed);
@@ -1473,9 +1474,9 @@ export class GameRoom extends DurableObject<RoomEnv> {
     // The current Game's resume code only while its round is in play (Q36): none at the doors, in a Break, at an intro or
     // after the night.
     const round = this.room.game && recordInPlay(this.room.game) ? this.room.game.round : null;
-    // Only the claims' entries and the cards in play, to flag accepted ones that didn't pass or weren't sold.
+    // Reconstruct the list at each decision, including late arrivals. Being listed does not establish a sale.
     const claims = new Map<string, JournalEntry[]>();
-    for (const row of this.rows("SELECT game_id, entry FROM journal WHERE kind IN ('cards.set', 'claim.opened', 'claim.decided') ORDER BY game_id, seq")) {
+    for (const row of this.rows("SELECT game_id, entry FROM journal WHERE kind IN ('cards.set', 'cards.followed', 'claim.opened', 'claim.decided') ORDER BY game_id, seq")) {
       const list = claims.get(String(row.game_id)) ?? [];
       list.push(JSON.parse(String(row.entry)) as JournalEntry);
       claims.set(String(row.game_id), list);
@@ -1528,7 +1529,7 @@ export class GameRoom extends DurableObject<RoomEnv> {
 
   private following(ws: WebSocket, attachment: PhoneAttachment, body: unknown): void {
     const game = this.room.game;
-    if (attachment.followingGame || !attachment.cards.length || !game || game.scene === 'after') return;
+    if (!game || game.scene === 'after' || !attachment.cards.length || attachment.followingGame === game.gameId) return;
     const m = body as Record<string, unknown> | null;
     if (m?.v !== PROTOCOL_VERSION || m.type !== 'phone.following' || m.edition !== this.env.EDITION || m.gameId !== game.gameId) return;
     ws.serializeAttachment({ ...attachment, followingGame: game.gameId } satisfies PhoneAttachment);

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { hangUp, laptop, now, phone, upload, v } from './clients.ts';
+import { getJson, hangUp, laptop, now, phone, upload, v } from './clients.ts';
+import { JournalBuilder } from '../support/journal-builder.ts';
+import type { GameSummary } from '../../src/api.ts';
 
 const gameId = 'g-live';
 const edition = '26';
@@ -18,6 +20,22 @@ async function subscribe(cards: string, message = follow) {
 }
 
 describe('private live cards', () => {
+  it('Admin and the export use the actual admissions at the time of each claim', async () => {
+    const b = new JournalBuilder('g-admissions');
+    b.entries.push({ ...active, kind: 'cards.set', gameId: b.gameId });
+    b.entries.push({ kind: 'cards.followed', gameId: b.gameId, atMs: b.nowMs, seq: 2, cards: [100], added: [] });
+    b.entries.push({ kind: 'cards.followed', gameId: b.gameId, atMs: b.nowMs, seq: 3, cards: [103, 200], added: [100, 103] });
+    b.startRound().land(1);
+    b.decide(b.claim(100, 'line'), 'valid', 'complete');
+    b.decide(b.claim(200, 'bingo'), 'valid', 'complete');
+    const { client } = await laptop(b.gameId);
+    expect((await upload(client, b.gameId, b.entries)).ackSeq).toBe(b.entries.length);
+    for (const route of ['/api/games', '/api/export']) {
+      const { games } = await getJson<{ games: Pick<GameSummary, 'gameId' | 'flaggedDecisions'>[] }>(route);
+      expect(games.find(g => g.gameId === b.gameId)?.flaggedDecisions).toMatchObject([{ cardId: 200, reasons: ['notSold'] }]);
+    }
+  });
+
   it('only confirms current subscriptions, catches up after losing the laptop and forgets the old Game', async () => {
     const mac = await laptop(gameId);
     const ready = await subscribe('1,3');
@@ -53,7 +71,15 @@ describe('private live cards', () => {
     await hangUp(back.client);
     const fresh = await laptop(next);
     await upload(fresh.client, next, [{ ...active, gameId: next }]);
+    // A socket that stayed open must confirm the new Game. Neither the old confirmation nor
+    // delayed packets or other editions are evidence that its cards belong to this Game.
+    ready.client.send(follow);
+    ready.client.send({ ...follow, gameId: next, edition: '99' });
+    ready.client.send({ v, type: 'clock.ping', id: 2, sentMs: 2 });
+    await ready.client.until((m) => (m as { type: string }).type === 'clock.pong', 'clock reply');
     await subscribe('9', { ...follow, gameId: next });
     expect(await fresh.client.next()).toMatchObject({ ...live, gameId: next, cards: [9] });
+    ready.client.send({ ...follow, gameId: next });
+    expect(await fresh.client.next()).toMatchObject({ ...live, gameId: next, cards: [9, 1, 3] });
   });
 });

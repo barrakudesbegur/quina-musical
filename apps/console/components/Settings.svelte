@@ -141,9 +141,11 @@
     } : undefined}
     liveOffline={!model.show.demo && links.feed !== 'up'}
     liveDisabled={!model.can('setLiveCards')}
+    liveMismatch={snap?.cards.liveEditionMismatch}
     count={snap?.cards.inPlayCount ?? 0}
     rules={{ known: model.padRules.known, max: CONSOLE.cardMax }}
-    special={(id) => model.catalog?.cards.get(id)?.type === 'especial'}
+    typeOf={(id) => model.catalog?.cards.get(id)?.type}
+    standing={snap?.round.kind === 'desgraciat' && !snap.outOfPlay}
     {code}
     recovery={snap?.resume ? snap.resume.recovery : model.savedRecovery?.includes('|') ? model.savedRecovery : null}
     saved={!snap?.resume || !model.online}

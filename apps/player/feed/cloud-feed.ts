@@ -80,7 +80,7 @@ export class CloudFeed implements PlayerFeed {
   readonly kind = 'cloud' as const;
   private readonly base: string;
   private readonly edition?: string;
-  private followed = false;
+  private followedGame: string | null = null;
   private cards: readonly number[];
   private readonly createSocket: (url: string) => SocketLike;
   private readonly timers: Timers;
@@ -187,7 +187,7 @@ export class CloudFeed implements PlayerFeed {
     this.drop();
     const socket = this.createSocket(this.url);
     this.socket = socket;
-    this.followed = false;
+    this.followedGame = null;
     this.sync = feedClock();
     this.line.opening();
     socket.onmessage = (event) => {
@@ -230,13 +230,13 @@ export class CloudFeed implements PlayerFeed {
     this.backoff.up(this.clockNow());
     this.connection.set(true);
     // Name the Game only after seeing it, including a phone already waiting when the Game starts.
-    // Once per connection. Changing cards or reconnecting opens a fresh socket. No IDs in the message.
+    // Confirm each new Game on this connection. A card edit or reconnect starts a fresh subscription.
     const state = this.follower.state;
-    if (!this.followed && this.cards.length && state?.gameId && state.scene !== 'after' &&
+    if (this.cards.length && state?.gameId && state.gameId !== this.followedGame && state.scene !== 'after' &&
         state.edition === this.edition && this.socket?.readyState === OPEN) {
       try {
         this.socket.send(JSON.stringify({ v: PROTOCOL_VERSION, type: 'phone.following', edition: this.edition, gameId: state.gameId }));
-        this.followed = true;
+        this.followedGame = state.gameId;
       } catch {
         // A reconnect gets a fresh snapshot and tries again.
       }

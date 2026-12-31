@@ -3,6 +3,7 @@
      engine merges them, so Admin never replaces the whole list and two devices at once keep each other's changes. They
      are Game data (the engine's journal, not the plan): in «La nit». -->
 <script lang="ts">
+  import LiveCardList from '../../../packages/ui/components/LiveCardList.svelte';
   import type { ShowStore } from '../../../packages/ui/client/show.svelte.ts';
   import type { CommandTracker } from '../state/commands.svelte.ts';
   import { cardTypeLabel, type PrintedCardType } from '../../../packages/ui/data/card-types.ts';
@@ -80,9 +81,16 @@
 
 <section class="panel surface cards-in-play" aria-labelledby="cards-title">
   <h2 class="panel__title" id="cards-title">{S.cards.title}</h2>
-  <p class="panel__help">{live ? live.enabled ? S.cards.live : S.cards.paused : S.cards.help}</p>
-  {#if live?.enabled && show.state?.round.kind === 'desgraciat' && !show.state.outOfPlay}
-    <p class="panel__help">{S.cards.deferred}</p>
+  {#if live && engine}
+    <p class="panel__help">{engine.liveEditionMismatch ? S.cards.mismatch : live.enabled ? S.cards.live : S.cards.paused} · {S.cards.count(engine.inPlayCount)}</p>
+    <LiveCardList
+      ranges={engine.inPlay}
+      {live}
+      typeOf={id => cardTypes?.get(id)}
+      standing={show.state?.round.kind === 'desgraciat' && !show.state.outOfPlay}
+    />
+  {:else}
+    <p class="panel__help">{S.cards.help}</p>
   {/if}
 
   <form class="cards-in-play__form" onsubmit={submit}>
@@ -102,7 +110,7 @@
     <div class="cards-in-play__preview" id="cards-preview" aria-live="polite">
       {#if preview.error}
         <p class="notice notice--error">{errorText(preview.error)}</p>
-      {:else}
+      {:else if text.trim()}
         <p class="cards-in-play__counts">
           <strong>{S.cards.count(preview.count)}</strong>
           {#if preview.types}
@@ -129,14 +137,16 @@
     {#if removed}<p class="notice notice--ok" role="status">{removed.excluded ? S.cards.excluded(removed.excluded) : S.cards.removed(removed.removed, removed.notIn)}</p>{/if}
   </form>
 
-  <p class="cards-in-play__engine">
-    {S.cards.engine}:
-    {#if engine && engine.inPlayCount}
-      <code>{engine.inPlay}</code> — {S.cards.engineCounts(engine.inPlayCount, engine.validCount, forRound)}.
-    {:else}
-      {S.cards.engineNone}.
-    {/if}
-  </p>
+  {#if !live}
+    <p class="cards-in-play__engine">
+      {S.cards.engine}:
+      {#if engine && engine.inPlayCount}
+        <code>{engine.inPlay}</code> — {S.cards.engineCounts(engine.inPlayCount, engine.validCount, forRound)}.
+      {:else}
+        {S.cards.engineNone}.
+      {/if}
+    </p>
+  {/if}
 </section>
 
 <style>

@@ -973,7 +973,8 @@ export class Show {
   /** The edition's Game plan (setPlan), or null: only the Schedule and the Interval's countdown read it. */
   plan: GamePlan | null = null;
   liveCards?: LiveCards;
-  private readonly freshGame: boolean;
+  private freshGame: boolean;
+  private manualField: boolean;
   private readonly printedTypes: ReadonlyMap<number, string>;
   cardsAtShuffle?: string;
   rehearsal = false;
@@ -1232,6 +1233,7 @@ export class Show {
     if (restore) for (const entry of restoreJournal ?? []) this.night.observe(entry);
     this.allCards = cards;
     this.freshGame = !restore;
+    this.manualField = Boolean(cardsInPlay);
     this.printedTypes = new Map(cards.map((card) => [card.id, card.type]));
     this.liveCards = restore?.liveCards;
     this.cardsAtShuffle = restore?.round?.cardsAtShuffle;
@@ -1399,6 +1401,7 @@ export class Show {
         try {
           const previous = this.cardsInPlay;
           this.setCards(c.ranges);
+          this.manualField = true;
           if (this.liveCards) {
             const kept = new Set(this.cardsInPlay);
             this.excludeCards([...this.liveCards.excluded, ...previous].filter((id) => !kept.has(id)));
@@ -1869,11 +1872,13 @@ export class Show {
     }) || c.shuffleAttempts == null || this.unknownCards([...parseCardRanges(saved.shuffle), ...parseCardRanges(saved.current)]).length)) {
       return refuse('Els cartrons de recuperació no corresponen a aquest codi o a aquesta edició.');
     }
-    // A code cannot repopulate a deliberately cleared ledger on a running game.
-    // On a fresh spare, an empty string is an explicit list. Only a bare code lacks one.
-    const emptySpare = this.freshGame && !this.roundInJournal && !this.cardsInPlay.length && !this.liveCards?.excluded.length;
-    const restoreCards = emptySpare ? saved?.current : undefined;
-    if (this.allCards.length && !this.cardsInPlay.length && restoreCards === undefined) return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
+    // Phones can arrive before a fresh spare receives the paste. Their list is not the operator's
+    // reconstruction of the original draw. An explicit empty list in the paste is still authoritative.
+    const untouchedSpare = this.freshGame && !this.roundInJournal && !this.manualField;
+    const restoreCards = untouchedSpare ? saved?.current : undefined;
+    if (this.allCards.length && (untouchedSpare || !this.cardsInPlay.length) && restoreCards === undefined) {
+      return this.reject(c.reqId, c.cmd, 'noCardsInPlay');
+    }
     const cardType = c.cardType ?? defaultCardType(c.kind);
     const side = c.side ?? DEFAULT_SIDE;
     const pool = this.roundPool(cardType, side);
@@ -1899,10 +1904,18 @@ export class Show {
     }
     if (lineFrom != null && lineFrom > c.position + 1) return refuse(`la línia no es pot haver confirmat a la cançó ${lineFrom + 1}: encara no ha sonat`);
     // Commit neither list until the seed, draw number, position and counted song have checked out.
+    // Plan B has no observation history. Pause until the presenter deliberately resumes detection.
+    // A full journal restore takes a different path and keeps the original detection setting.
+    this.freshGame = false;
     if (restoreCards !== undefined) {
       this.setCards(restoreCards);
-      this.saveCards();
+      // A spare's observations before the paste are not deferred entries of the recovered Desgraciat.
+      // The room can supply them again if the presenter later restarts detection.
+      if (this.liveCards) this.liveCards = { ...this.liveCards, seen: [] };
     }
+    if (this.liveCards?.enabled) {
+      this.setDetection(this.liveCards.edition, false);
+    } else if (restoreCards !== undefined) this.saveCards();
     this.setSoundTest(null);
     this.resumeRound({ number: c.round, kind: c.kind, cardType, side, pool, drawn, position: c.position, lineFrom, cardsAtShuffle });
   }
@@ -2597,6 +2610,7 @@ export class Show {
     this.cardsLastAdd = { reqId, added: formatCardRanges(added), alreadyIn: formatCardRanges(ids.filter((id) => have.has(id))) };
     if (!added.length) return;
     this.setCards(merged);
+    this.manualField = true;
     if (this.liveCards) this.excludeCards(this.liveCards.excluded.filter((id) => !ids.includes(id)));
     this.saveCards();
     this.cardsChanged();
@@ -2627,6 +2641,7 @@ export class Show {
       this.excludeCards([...before, ...exclude]);
       if (!removed.length && before.length === this.liveCards.excluded.length) return;
     } else if (!removed.length) return;
+    this.manualField = true;
     if (removed.length) this.setCards(left);
     this.saveCards();
     if (removed.length) this.cardsChanged();
@@ -4973,8 +4988,13 @@ export class Show {
     this.plan = plan;
     this.planVersion++;
     // Only a new Game takes the default. A paused or restored Game keeps its journal's choice.
-    if (plan?.edition && this.freshGame && !this.liveCards && !this.rehearsal && this.scene !== 'after' && this.printedTypes.size) {
-      this.setDetection(plan.edition, true);
+    if (plan?.edition && this.freshGame && !this.rehearsal && this.scene !== 'after' && this.printedTypes.size) {
+      const live = this.liveCards;
+      // The relay can replace an old cached plan. Rebind only an untouched game at the doors.
+      if (!live || (live.edition !== plan.edition && this.scene === 'before' && !this.manualField &&
+          !this.roundInJournal && !this.cardsInPlay.length && !live.seen.length && !live.excluded.length)) {
+        this.setDetection(plan.edition, live?.enabled ?? true);
+      }
     }
     // A Game that set no volume yet starts from the edition's (D139), never one mid-Game.
     if (plan?.volumes && !this.volumesSet) {
@@ -6432,6 +6452,7 @@ export class Show {
       heat: this.heatNow(),
       cards: {
         ...(this.plan && !this.rehearsal && this.scene !== 'after' ? { liveGame: this.gameId } : {}),
+        ...(this.liveCards && this.plan && this.liveCards.edition !== this.plan.edition ? { liveEditionMismatch: true as const } : {}),
         ...(this.liveCards ? { liveCards: this.liveCards } : {}),
         inPlay: this.cardsInPlayText,
         inPlayCount: this.cardsInPlay.length,

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import RecoveryCode from './RecoveryCode.svelte';
+  import LiveCardList from '../../../packages/ui/components/LiveCardList.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
   import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
@@ -20,7 +22,8 @@
   import { parseCardRanges, formatCardRanges, type LiveCards } from '@quina/protocol';
   interface Props {
     issue?: ReminderState;
-    special?: (id: number) => boolean;
+    typeOf: (id: number) => string | undefined;
+    standing: boolean;
     code?: string | null;
     recovery?: string | null;
     saved?: boolean;
@@ -29,6 +32,7 @@
     live?: LiveCards;
     onlive?: (on: boolean) => void;
     liveDisabled?: boolean;
+    liveMismatch?: boolean;
     liveOffline?: boolean;
     count: number;
     rules: CardsAddRules;
@@ -48,7 +52,8 @@
 
   let {
     issue,
-    special = () => false,
+    typeOf,
+    standing,
     code,
     recovery,
     saved,
@@ -56,6 +61,7 @@
     live,
     onlive,
     liveDisabled,
+    liveMismatch = false,
     liveOffline,
     count,
     rules,
@@ -69,7 +75,7 @@
   const uid = $props.id();
   const list = $derived.by(() => {
     const ids = parseCardRanges(inPlay);
-    return [ids.filter((id) => !special(id)), ids.filter((id) => special(id))];
+    return [ids.filter((id) => typeOf(id) !== 'especial'), ids.filter((id) => typeOf(id) === 'especial')];
   });
 
   /** The typing is over (the field left, or a button pressed): only then a problem shows, in red (modern-web-guidance
@@ -80,19 +86,9 @@
   /** The answer the field was typed in again after (it no longer shows). */
   let dismissed = $state.raw<CardsAddOutcome | null>(null);
 
-  // Keep the ends of each interval together when a long mixed list wraps.
-  const numbers = (ids: number[]) => formatCardRanges(ids).replaceAll('-', '‑') || '—';
   const shown = $derived(outcome !== dismissed ? outcome : null);
   const toAdd = $derived(cardsToAdd(inPlay, value, rules));
   const toRemove = $derived(cardsToRemove(inPlay, value, rules, live?.enabled ? live.excluded : undefined));
-  const deferred = $derived.by(() => {
-    const known = new Set([...parseCardRanges(inPlay), ...(live?.excluded ?? [])]);
-    return live?.seen.filter((id) => !known.has(id)) ?? [];
-  });
-  const manual = $derived.by(() => {
-    const seen = new Set(live?.seen);
-    return parseCardRanges(inPlay).filter((id) => !seen.has(id));
-  });
   /** The red line: the engine's refusal, else, once the typing is over, the pressed button's problem (or, the field
    *  left, one both buttons share). */
   const typedProblem = $derived.by(() => {
@@ -108,7 +104,7 @@
       ? S.cardsAdd.done({ count: shown.addedCount, ranges: shown.added }, { count: shown.alreadyCount, ranges: shown.alreadyIn }, count)
       : shown?.kind === 'removed'
         ? live?.enabled
-          ? 'Exclusió aplicada. Per desfer-la, fes servir «Afegeix».'
+          ? 'Exclusió aplicada.'
           : S.cardsAdd.removed({ count: shown.removedCount, ranges: shown.removed }, { count: shown.notInCount, ranges: shown.notIn }, count)
         : null,
   );
@@ -179,17 +175,12 @@
   </div>
   {#if issue}<Reminder {issue} />{/if}
   {#if onlive}
-    <Switch size="s" label="Detecció automàtica" checked={live?.enabled ?? false} disabled={liveDisabled} onchange={onlive}
-      note={live?.enabled && liveOffline ? 'Sense connexió al núvol. Pots afegir cartrons a mà.' :
-        live && !live.enabled ? 'En pausa. Es conserven els cartrons en joc.' :
-        'Afegeix els cartrons que la gent segueix al mòbil. No confirma cap venda.'}
+    <Switch size="s" label="Detecció automàtica" checked={!liveMismatch && (live?.enabled ?? false)} disabled={liveMismatch || liveDisabled} onchange={onlive}
+      note={liveMismatch ? 'El pla és d’una altra edició' : live?.enabled && liveOffline ? 'Sense connexió al núvol' : null}
     />
   {/if}
   {#if live}
-    <div class="ranges">
-      <span>Normals <b>{list[0].length}</b></span>
-      <span>Especials <b>{list[1].length}</b></span>
-    </div>
+    <LiveCardList ranges={inPlay} {live} {typeOf} {standing} />
   {:else}
     <div class="ranges">
       {#each list as group, i}<span>{i ? 'Especials' : 'Normals'} <b>{group.length ? formatCardRanges(group) : '—'}</b></span>{/each}
@@ -240,35 +231,7 @@
       {#if toRemove.ranges}{live?.enabled ? 'Per excloure' : 'En joc'} <b>{toRemove.removedRanges}</b>{/if}
     {/if}
   </div>
-  {#if live}
-    {#if deferred.length}
-      <p>Els nous cartrons detectats entraran després del Desgraciat. Fes servir «Afegeix» per incloure’ls ara.</p>
-    {/if}
-    <details class="live-cards">
-      <summary>{live.seen.length} al mòbil · {manual.length} només a mà · {live.excluded.length === 1 ? '1 exclòs' : live.excluded.length + ' exclosos'}</summary>
-      <div class="ranges">
-        {#if deferred.length}<span>Per a les quines següents <b>{numbers(deferred)}</b></span>{/if}
-        <span>Només a mà <b>{numbers(manual)}</b></span>
-        <span>Exclosos <b>{numbers(live.excluded)}</b></span>
-        {#each list as group, i}
-          <span>{i ? 'Especials' : 'Normals'} en joc <b>{numbers(group)}</b></span>
-        {/each}
-        <span>Vistos al mòbil <b>{numbers(live.seen)}</b></span>
-      </div>
-      {#if live.excluded.length}<p>Els exclosos només tornen a entrar amb «Afegeix».</p>{/if}
-    </details>
-  {/if}
   {#if code}
-    <div id="code" tabindex="-1" class="hrow code">
-      <span>{saved ? 'Últim codi desat' : 'Codi de recuperació'}</span>
-      <output class="reveal">{code}</output>
-    </div>
-    {#if recovery}
-      <details class="live-cards recovery">
-        <summary>Codi amb els cartrons</summary>
-        <label for={uid + '-recovery'}>Copia la línia sencera i enganxa-la a «Recupera amb el codi» del Mac de recanvi.</label>
-        <textarea id={uid + '-recovery'} rows="2" readonly value={recovery} onfocus={(e) => e.currentTarget.select()}></textarea>
-      </details>
-    {/if}
+    {#key recovery ?? code}<RecoveryCode {code} {recovery} {saved} />{/key}
   {/if}
 </form>

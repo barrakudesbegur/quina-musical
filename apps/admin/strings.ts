@@ -132,11 +132,11 @@ export const S = {
   cards: {
     title: 'Cartrons en joc',
     help: "Els cartrons venuts, per rangs: «1-180, 200-215, 400-460». «Afegeix» els suma als que ja hi ha i «Treu» els treu, com a la consola: mai se substitueix tota la llista. Cada quina només compta els del tipus que hi juga.",
-    live: 'Detecció automàtica activa. Els cartrons que la gent segueix al mòbil s’afegeixen a la llista. Això no confirma cap venda. «Exclou» també bloqueja números que encara no hi són.',
-    paused: 'Detecció automàtica en pausa. Es conserven els cartrons en joc i les exclusions. Pots corregir la llista a mà.',
-    deferred: 'Al Desgraciat, els nous cartrons detectats entren a la quina següent. Per incloure’ls ara, fes servir «Afegeix».',
+    live: 'Detecció automàtica activa',
+    mismatch: 'El pla és d’una altra edició',
+    paused: 'Detecció automàtica en pausa',
     exclude: 'Exclou',
-    excluded: (ranges: string) => `Exclusió aplicada (${ranges}). Fes servir «Afegeix» per desfer-la.`,
+    excluded: (ranges: string) => `Exclusió aplicada (${ranges}).`,
     label: 'Rangs de cartrons',
     count: (n: number) => plural(n, 'cartró', 'cartrons'),
     /** How many cards of a printed type ("Cartró normal: 180"). */

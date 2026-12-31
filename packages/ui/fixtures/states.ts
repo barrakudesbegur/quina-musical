@@ -691,7 +691,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const state = FIXTURES.interval(now).state;
     return { state: { ...state, cards: {
       ...state.cards, liveGame: 'demo', inPlay: '1-4, 8, 12, 501-503', inPlayCount: 9, validCount: 6,
-      liveCards: { enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 501, 502, 503], excluded: [5] },
+      liveCards: { enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 100, 501, 502, 503], excluded: [5] },
     } } };
   },
   liveCardsRecovery: (now) => {
@@ -699,7 +699,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     const code = 'Q5D-0000001-1-S' + state.current!.songId + '-TNORMAL';
     return { state: { ...state,
       cards: { ...state.cards, liveGame: 'demo', liveCards: {
-        enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 217], excluded: [220],
+        enabled: true, edition: '26', since: 1, seen: [1, 2, 4, 5, 8, 217, 219], excluded: [220],
       } },
       resume: {
         round: 5, kind: 'desgraciat', cardType: 'normal', shuffleSeed: 1, shuffleAttempts: 0,
@@ -710,7 +710,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   },
   liveCardsEmpty: (now) => {
     const state = FIXTURES.before(now).state;
-    return { state: { ...state, cards: { ...state.cards, liveGame: 'demo', inPlay: '', inPlayCount: 0, validCount: 0 } } };
+    return { state: { ...state, cards: {
+      ...state.cards, liveGame: 'demo', inPlay: '', inPlayCount: 0, validCount: 0,
+      liveCards: { enabled: true, edition: '26', since: 1, seen: [], excluded: [] },
+    } } };
   },
   before: (now) => {
     const s = baseState(now);

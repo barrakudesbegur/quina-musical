@@ -172,7 +172,22 @@ function setup(cards: number[] = [57, 123], edition?: string) {
   return { feed, sockets, timers, line, visibility, updates, advance: (ms: number) => (now += ms) };
 }
 
-test('a waiting phone confirms the Game on its first live snapshot and again only on a fresh subscription', () => {
+test('an open subscription confirms each new Game once, after receiving its matching snapshot', () => {
+  const { feed, sockets } = setup([100], '26');
+  feed.start();
+  const socket = sockets[0];
+  socket.open();
+  socket.deliver(snapshot(1));
+  socket.deliver({ ...snapshot(2), state: { ...emptyPublicState('27'), gameId: 'other-edition' } });
+  socket.deliver({ ...snapshot(3), state: { ...emptyPublicState('26'), gameId: 'old', scene: 'after' } });
+  const next = { ...emptyPublicState('26'), gameId: 'next' };
+  socket.deliver({ ...snapshot(4), state: next });
+  socket.deliver({ ...snapshot(5), state: next });
+  assert.equal(sockets.length, 1);
+  assert.deepEqual(socket.sent.map(m => JSON.parse(m).gameId), ['g', 'next']);
+});
+
+test('a waiting phone confirms the Game on its first live snapshot and again on a fresh subscription', () => {
   const { feed, sockets } = setup([57], '26');
   feed.start();
   sockets[0].open();
