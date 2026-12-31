@@ -732,6 +732,7 @@
   data-drum={drum || undefined}
   data-shared={shared || undefined}
   data-swiping={following || glide ? 'true' : undefined}
+  data-swipe-full={following && (plan?.fromCollapse === 0 || plan?.toCollapse === 0) ? true : undefined}
   data-swipe-fade={following && plan?.fade ? true : undefined}
   data-stuck={backing > 0 || undefined}
   data-anim="home-swipe"

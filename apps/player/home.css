@@ -228,7 +228,8 @@
 
 /* A horizontal drag can hold any intermediate collapse indefinitely. Keep the fading title
    below the window as its centre rises 42px and its bottom edge rises another 32px. */
-.ara[data-swiping][data-drum] .reel__words[data-look='full'] {
+/* If a drag catches an unfinished vertical collapse, keep its existing caption transform. */
+.ara[data-swipe-full][data-drum] .reel__words[data-look='full'] {
   transform-origin: top;
   translate: 0 calc(-4.625rem * var(--reel-c));
   scale: calc(1 - var(--reel-c));
