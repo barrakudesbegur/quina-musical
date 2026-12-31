@@ -53,9 +53,7 @@
   const faded = $derived(rowFaded(availability));
   const refuses = $derived(rowRefuses(availability, closed));
   const priceText = $derived(price.from ? O.from(euro(price.cents)) : euro(price.cents));
-  // Keep the original label on the order. The menu names the rate because the card can play immediately.
-  const showRate = $derived(host.normalCardsInPlay === true && entry.id === store.config.cardEntries.normal && !faded && !store.block);
-  const title = $derived(entryTitle(showRate && entry.priceLabel !== undefined ? { name: entry.name, priceLabel: O.cardRate(entry.priceLabel) } : entry));
+  const title = $derived(entryTitle(entry, host.activeCardEntryId));
   const offSale = $derived(availability.kind === 'unavailable' ? (availability.reason ?? O.unavailable) : null);
 
   const uid = $props.id();

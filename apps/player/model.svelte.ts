@@ -640,11 +640,12 @@ export class PlayerApp {
     const app = this;
     return {
       cue: (cue) => app.cue(cue),
-      get normalCardsInPlay() {
+      get activeCardEntryId() {
         const { scene, round, state } = app;
-        if (scene !== 'roundStart' && scene !== 'play' && scene !== 'check' && scene !== 'celebration') return false;
+        const store = app.ordering.store;
+        if (!store || store.block || (scene !== 'roundStart' && scene !== 'play' && scene !== 'check' && scene !== 'celebration')) return null;
         const active = state?.intro ?? (round?.ended ? null : round);
-        return active?.kind === 'normal' && roundCardType(active) === 'normal';
+        return active?.kind === 'normal' && roundCardType(active) === 'normal' ? store.config.cardEntries.normal : null;
       },
       get soundsOn() {
         return app.soundsOn;

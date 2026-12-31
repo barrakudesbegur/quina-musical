@@ -18,6 +18,7 @@ import {
 } from '../../../../packages/comandes/index.ts';
 import { unitsOf, type CartLine, type CartPick, type EntryLookup } from './cart.ts';
 import { countedNameOf } from './line-name.ts';
+import { O } from '../strings.ts';
 
 /** The most a stepper offers on a row or the product page (UX.md § 4.4: 1 to 20, or to `remaining`). */
 export const MAX_QUANTITY = 20;
@@ -189,12 +190,12 @@ export function lastPastOrder(pastOrders: readonly Order[]): Order | null {
 }
 
 /**
- * An entry's name as a row, the product page and the Cistella write it, with its price label after it when it has one
- * (comandes ADR 0013, the cards: «Cartró normal · Des de la Quina 3»): `quiet` is drawn muted, `label` is the whole for
- * screen readers.
+ * Menu and product detail both name the active card's rate because it can play immediately.
+ * Preserve the original price label for checkout validation and the stored order (comandes ADR 0013).
  */
-export function entryTitle(entry: Pick<MenuEntry, 'name' | 'priceLabel'>): { readonly name: string; readonly quiet: string | null; readonly label: string } {
-  const quiet = entry.priceLabel === undefined || entry.priceLabel === '' ? null : entry.priceLabel;
+export function entryTitle(entry: MenuEntry, activeCardEntryId?: string | null): { readonly name: string; readonly quiet: string | null; readonly label: string } {
+  const raw = entry.priceLabel;
+  const quiet = raw === undefined || raw === '' ? null : entry.id === activeCardEntryId && !rowFaded(rowState(entry)) ? O.cardRate(raw) : raw;
   return { name: entry.name, quiet, label: quiet === null ? entry.name : `${entry.name} · ${quiet}` };
 }
 

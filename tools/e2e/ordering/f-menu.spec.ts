@@ -242,6 +242,12 @@ test.describe('the bar drawer: menu, product page, cart bar (agent F)', () => {
         await page.waitForTimeout(700);
         await shot(page, 'active-card-full');
         await section.screenshot({ path: path.join(SHOTS, `f-${String(size.width)}-active-card.png`), animations: 'disabled' });
+        await row(page, 'Cartró normal').locator('.product-row__open').click();
+        const detail = page.getByTestId('product');
+        await expect(detail).toBeVisible();
+        await page.waitForTimeout(700);
+        await shot(page, 'active-card-detail');
+        await expect(detail.getByTestId('price-label')).toContainText('Preu de la Quina 4');
       });
 
       test('3.11 and live changes: a card «Durant la quina» refuses with its reason, then comes back at the new price; a price and a sell-out reach the rows and the bar', async ({ page }) => {

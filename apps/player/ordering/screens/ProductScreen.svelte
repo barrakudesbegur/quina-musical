@@ -80,6 +80,7 @@
   let note = $state(start.note);
   let quantity = $state(start.quantity);
 
+  const priceLabel = $derived(entry === null ? null : entryTitle(entry, host.activeCardEntryId).quiet);
   const groups = $derived(entry === null ? [] : productGroups(entry));
   /** The group the player opened again with «Canvia» (null: the first one not done is open). */
   let opened = $state<string | null>(null);
@@ -334,7 +335,7 @@
 
     <div class="product__head">
       <div class="product__name">
-        <span>{entry.name}{#if entryTitle(entry).quiet !== null}<span class="product__label" data-testid="price-label">&nbsp;· {entryTitle(entry).quiet}</span>{/if}</span>
+        <span>{entry.name}{#if priceLabel !== null}<span class="product__label" data-testid="price-label">&nbsp;· {priceLabel}</span>{/if}</span>
         {#if entry.alcohol}<AdultsMark size="m" />{/if}
         <span class="product__price"><RollingNumber value={euro(unit)} font="body" size="m" /></span>
       </div>
