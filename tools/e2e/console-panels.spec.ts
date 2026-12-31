@@ -518,3 +518,32 @@ test('the Desgraciat keypad leaves standing card numbers visible and tappable on
     await relay.stop();
   }
 });
+
+test('rapid Wii picker edits compose before the first reply and an occupied key needs confirmation', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(relay.url + '/console/?demo=interval');
+    await page.locator('.header__menu').click();
+    await page.locator('.phone-jumps button').last().click();
+    await page.locator('#equipment .fxkey').first().click();
+    const picker = page.locator('.fx-pop:popover-open');
+    const sent = () => page.evaluate(() => (window as { __quinaDemoLog?: { cmd: string; fxUp?: string[] }[] })
+      .__quinaDemoLog?.filter(c => c.cmd === 'setGame') ?? []);
+    const tada = picker.locator('[data-sound="tada"]');
+    await expect(tada).toHaveAttribute('aria-pressed', 'true');
+    await tada.press('Space');
+    expect(await sent()).toHaveLength(0);
+    // The demo logs commands without echoing any snapshot.
+    await picker.evaluate(root => {
+      for (const id of ['horn', 'boom', 'buzzer', 'boom']) root.querySelector<HTMLButtonElement>(`[data-sound="${id}"]`)!.click();
+    });
+    expect((await sent()).at(-1)?.fxUp).toEqual(['tada', 'horn', 'buzzer']);
+    await picker.locator('[data-sound="among-us"]').click();
+    const swap = picker.getByRole('button', { name: /Intercanvia/ });
+    await expect(swap).toContainText('Among Us');
+    expect(await sent()).toHaveLength(4);
+    await swap.click();
+    expect((await sent()).at(-1)).toMatchObject({ fxUp: ['among-us', 'horn', 'buzzer'], fxLeft: 'tada' });
+  } finally { await relay.stop(); }
+});

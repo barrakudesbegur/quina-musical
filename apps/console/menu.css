@@ -2214,7 +2214,7 @@
   }
   .console .fx-pop .sound-pad {
     --sound-pad-cell: clamp(40px, calc((50dvh - 150px) / 4), 64px);
-    --sound-pad-art: 34px;
+    --sound-pad-art: 32px;
   }
   .console .fx-pop .sound-pad button[aria-pressed=true] {
     --sound-pad-fill: var(--color-gold);
@@ -2228,7 +2228,7 @@
     right: 3px;
   }
   .console .fx-pop .pad-corner .wii-key {
-    --wii-a: 18px;
+    --wii-a: 16px;
     --wii-halo: 0;
   }
   /* The pad corner belongs to the cell, so the pressed face only changes its lighting. */
@@ -2243,7 +2243,7 @@
     touch-action: manipulation;
   }
   .console .fx-pop .fxchoices .sound-icon {
-    translate: -1px 2px;
+    translate: 0 2px;
   }
   .console .fx-pop .current-pad {
     position: absolute;
@@ -2251,27 +2251,30 @@
     left: 3px;
     display: grid;
     place-items: center;
-    min-width: 17px;
-    height: 17px;
+    min-width: 16px;
+    height: 16px;
     border-radius: var(--radius-pill);
     background: var(--color-ink);
     color: var(--color-paper);
-    font: 900 12px/1 var(--font-body);
+    font: 900 11px/1 var(--font-body);
   }
   .console .fx-pop .fx-hint {
     margin-top: 10px;
-    min-height: 38px;
+    min-height: 44px;
     display: grid;
     align-items: center;
     font: 800 14px/1.2 var(--font-body);
     color: var(--sub);
   }
-  @media (max-height: 680px) {
+  @media (max-height: 680px), (max-width: 354px) {
+    .console .fx-pop .current-pad {
+      left: 2px;
+    }
     .console .fx-pop .fxchoices .pad-corner .wii-key {
       --wii-a: 15px;
     }
     .console .fx-pop .fxchoices {
-      --sound-pad-art: 29px;
+      --sound-pad-art: 26px;
     }
   }
   .console .fx-pop .fxchoices .sound-icon {

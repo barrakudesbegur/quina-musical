@@ -2,8 +2,10 @@
   import { guardPickerDismissal } from '../../../packages/ui/components/picker-dismiss.ts';
   import { SFX_NAMES, type SfxName } from '@quina/protocol';
   import { DPAD, FX_FIELD, dpadSounds } from '../wii/dpad.ts';
+  import { WII } from '../config.ts';
   import { soundText } from '../strings.ts';
   import WiiKey from '../../../packages/ui/components/WiiKey.svelte';
+  import MiniButton from '../../../packages/ui/components/MiniButton.svelte';
   import SoundPad from '../../../packages/ui/components/SoundPad.svelte';
   import Icon from '../../../packages/ui/icons/Icon.svelte';
   import SoundIcon from './SoundIcon.svelte';
@@ -11,7 +13,24 @@
   const model = getConsole();
   const sounds = getConsoleSounds();
   type Direction = (typeof DPAD)[number];
-  const dpad = $derived(dpadSounds(model.show.state?.game));
+  const saved = $derived(dpadSounds(model.show.state?.game));
+  // A second tap can precede the show's first snapshot. Compose edits on the last order
+  // sent for that key. The remote still plays only the show's confirmed assignments.
+  let pending = $state.raw<Partial<typeof saved>>({});
+  const dpad = $derived({ ...saved, ...pending });
+  $effect(() => {
+    const waiting = DPAD.filter(dir => pending[dir]);
+    if (!waiting.length) return;
+    if (!model.show.connected || waiting.every(dir => pending[dir]?.join() === saved[dir].join())) {
+      pending = {};
+    }
+  });
+  // Unrelated snapshots must not extend the wait after a refusal or a concurrent edit.
+  $effect(() => {
+    if (!Object.keys(pending).length) return;
+    const expiry = setTimeout(() => { pending = {}; }, WII.assignmentWaitMs);
+    return () => clearTimeout(expiry);
+  });
   // Vite fingerprints local preview clips for both the offline show and the cloud console.
   const clips = import.meta.glob<string>('../../../data/media/fx/*.mp3', { eager: true, query: '?url', import: 'default' });
 
@@ -117,16 +136,25 @@
     active = dir;
     aim();
   }
+  function save(changes: Partial<typeof saved>, dir: Direction, other?: Direction) {
+    const fields = Object.fromEntries(DPAD.flatMap(key => {
+      const list = changes[key];
+      return list ? [[FX_FIELD[key], list.length === 1 ? list[0] : list]] : [];
+    }));
+    if (!model.act('setGame', fields)) return false;
+    pending = { ...pending, ...changes };
+    confirmChange(dir, other);
+    return true;
+  }
   function applyTransfer() {
     if (!transfer || !model.can('setGame')) return;
     const { other, name, swap } = transfer;
     const [first, ...rest] = dpad[active];
-    if (!model.act('setGame', {
-      [FX_FIELD[active]]: swap ? [name, ...rest] : [...dpad[active], name],
-      [FX_FIELD[other]]: swap ? first : dpad[other].filter(id => id !== name),
-    })) return;
+    if (!save({
+      [active]: swap ? [name, ...rest] : [...dpad[active], name],
+      [other]: swap ? [first] : dpad[other].filter(id => id !== name),
+    }, active, other)) return;
     requested = null;
-    confirmChange(active, other);
     popup.querySelector<HTMLButtonElement>(`[data-sound="${name}"]`)?.focus();
   }
   function assign(id: string, dir: Direction) {
@@ -147,9 +175,7 @@
       return;
     }
     const next = selected ? current.filter(s => s !== name) : [...current, name];
-    if (!model.act('setGame', { [FX_FIELD[dir]]: next.length === 1 ? next[0] : next })) return;
-    confirmChange(dir, undefined);
-    if (selected) return;
+    if (!save({ [dir]: next }, dir) || selected) return;
     // The Mac's default output can be the PA. Never send 'sfx' to audition an assignment.
     if (sounds.showLaptop) return;
     const clip = new Audio(clips['../../../data/media/fx/' + name + '.mp3']);
@@ -232,9 +258,13 @@
         />
         <div class="fx-hint" role="status">
           {#if transfer}
-            <button type="button" class="helpkey" onclick={applyTransfer}>
-              {transfer.swap ? `Intercanvia ${soundText(transfer.name)} i ${soundText(dpad[active][0])}` : `Mou ${soundText(transfer.name)} de ${directionName(transfer.other)} a ${header}`}
-            </button>
+            <MiniButton
+              size="s"
+              color="gold"
+              label={transfer.swap ? 'Intercanvia' : `Mou ${soundText(transfer.name)}`}
+              sub={transfer.swap ? `${soundText(transfer.name)} ↔ ${soundText(dpad[active][0])}` : `${directionName(transfer.other)} → ${header}`}
+              onclick={applyTransfer}
+            />
           {:else}
             {message || 'Toca per afegir o treure sons. Si en tries més d’un, s’alternen.'}
           {/if}
