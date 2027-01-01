@@ -86,7 +86,8 @@ export const S = {
     keypad: 'Introdueix el número al portàtil.',
     keypadMany: 'Introdueix els números al portàtil.',
     unsent: 'Sense enviar',
-    check: 'Comprova el show al portàtil.',
+    showAbsent: 'El show no respon',
+    check: 'Comprova el portàtil.',
     lastRemote: 'Sense confirmar',
   },
 

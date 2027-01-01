@@ -33,7 +33,11 @@ test('a disconnected tablet offers the last remote, keeps its shortcuts, and for
     await expect(next).toBeEnabled();
     // A vanished show cannot be controlled by the remote, even if its supervisor is still present.
     show.close();
-    await expect(fallback).toContainText('Comprova el show al portàtil.');
+    await expect(fallback.getByRole('heading')).toHaveAccessibleName('El show no respon');
+    await expect(fallback).toContainText('Comprova el portàtil.');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(fallback.getByRole('heading')).toHaveAccessibleName('El show no respon');
+    await page.setViewportSize({ width: 1024, height: 768 });
     await expect(fallback).not.toContainText('Wii');
     show = await peer(relay.ws, 'show', 'show');
     show.send({ ...state, atMs: Date.now() });

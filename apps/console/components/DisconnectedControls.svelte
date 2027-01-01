@@ -30,8 +30,12 @@
     <span class="symbol"><Icon name={remote ? 'wii-remote' : 'laptop'} alone /></span>
     <div>
       <h2 id={uid}>
-        <span class="wide">{S.offline.controls}</span>
-        <span class="compact">{S.offline.compact}</span>
+        {#if model.showAbsent}
+          {S.offline.showAbsent}
+        {:else}
+          <span class="wide">{S.offline.controls}</span>
+          <span class="compact">{S.offline.compact}</span>
+        {/if}
       </h2>
       {#if entries.length}
         <p class="entries"><span class="visually-hidden">{S.offline.unsent} </span>{entries.join(' · ')}</p>
