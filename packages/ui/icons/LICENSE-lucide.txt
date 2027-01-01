@@ -1,4 +1,4 @@
-Lucide (https://lucide.dev), v1.94.0: the icons snail, turtle, person-walking, car and rocket in line.ts.
+Lucide (https://lucide.dev), v1.94.0: the icons snail, turtle, person-walking, car-front and rocket in line.ts.
 
 
 ISC License

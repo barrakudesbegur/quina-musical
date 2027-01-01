@@ -46,7 +46,7 @@ test('the Pace stops are 11 · 14 · 17 · 21 · 30 s, the sub-steps 15 · 19 ·
   assert.deepEqual([...PACE_PRESETS_SEC], [11, 14, 17, 21, 30]);
   assert.deepEqual(PACE_STEPS_SEC, [11, 14, 15, 17, 19, 21, 25, 30]);
   assert.deepEqual(PACE_STOPS_SEC, [30, 21, 17, 14, 11]);
-  assert.equal(PACE_STOP_ICONS[14], 'car');
+  assert.equal(PACE_STOP_ICONS[14], 'car-front');
   assert.equal(S.pace.stopLabel(S.pace.names[14], 14), 'Ràpid, 14 s');
   assert.deepEqual(PACE_RAIL_STEPS_SEC, [30, 25, 21, 19, 17, 15, 14, 11]);
 });

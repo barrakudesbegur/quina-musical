@@ -5,12 +5,12 @@ import { PACE_PRESETS_SEC, PACE_STEPS_SEC, paceStepSec, type PaceInfo, type Roun
 import type { IconName } from '../../../packages/ui/components/types.ts';
 import { DEFAULT_PACE_SEC } from './engine-rules.ts';
 
-/** The drawn stops, slow on the left (Lucide's snail, turtle, walker, car and rocket: packages/ui/icons/line.ts). */
+/** The drawn stops, slow on the left (Lucide's snail, turtle, walker, car-front and rocket: packages/ui/icons/line.ts). */
 export const PACE_STOP_ICONS: Readonly<Record<(typeof PACE_PRESETS_SEC)[number], IconName>> = {
   30: 'snail',
   21: 'turtle',
   17: 'person-walking',
-  14: 'car',
+  14: 'car-front',
   11: 'rocket',
 };
 /** The stops left → right (slowest first). */
