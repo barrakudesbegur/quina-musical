@@ -233,6 +233,7 @@
             {card}
             others={app.data.cards.filter((c) => c.id !== card.id)}
             onsave={(to, name, identity) => app.editCard(card.id, to, name, identity)}
+            onremove={() => app.removeCard(card.id)}
             onclose={closeTop}
           />
         {/if}
@@ -242,7 +243,7 @@
         <ConfirmSheet
           name="remove"
           title={S.removeTitle(cardId)}
-          text={`${card?.name ? `${card.name}. ` : ''}${S.removeText}`}
+          text={S.removeText(card?.name)}
           yes={S.removeYes}
           no={S.removeNo}
           onyes={() => app.removeCard(cardId)}

@@ -139,16 +139,16 @@ export const S = {
   catalogError: 'No s’han pogut carregar els cartrons. Ho tornem a provar…',
   /** The card's edit drawer (the user's phone test, 27 Nov): just «Editar». */
   editTitle: 'Editar',
+  editCard: (id: number) => `Editar el ${card(id).toLowerCase()}`,
   iconLabel: 'Icona',
   iconHint: 'Cada cartró en té una de diferent',
   iconTaken: (icon: string, owner: string) => `${icon}: ja la fa servir ${owner}`,
   nameLabel: 'Nom (opcional)',
   namePlaceholder: 'Per exemple: Àvia',
   save: 'Desar',
-  /** The rename sheet's way out: it closes without saving the new name (D164, D188, D201). */
-  renameDiscard: 'Descarta els canvis',
+  removeCard: 'Treure el cartró',
   removeTitle: (id: number) => `Treure el ${card(id).toLowerCase()}?`,
-  removeText: 'Deixaràs de veure’l en aquest mòbil. El pots tornar a afegir quan vulguis.',
+  removeText: (name?: string | null) => `${name ? `${name}. ` : ''}Deixaràs de veure’l en aquest mòbil. El pots tornar a afegir quan vulguis.`,
   removeYes: 'Sí, treure’l',
   removeNo: 'Mantén el cartró',
   /** The remaining-songs pill's words (#72; the pill itself shows only the number, or the rosette at 0). */

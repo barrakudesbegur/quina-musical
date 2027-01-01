@@ -9,8 +9,10 @@
   // itself with a closing countdown (a ring that empties over the hold, and «Es tanca»), which a touch on the card
   // stops. Reduced motion: a fade, and never a peek.
   import { onMount } from 'svelte';
+  import Button from '../../../packages/ui/components/Button.svelte';
   import { lightDismiss } from '../../../packages/ui/components/top-layer.ts';
   import { touchRelease } from '../../../packages/ui/sounds/touch.ts';
+  import { PLAYER } from '../actions.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import { morphCard } from '../device/card-morph.ts';
   import { inStep } from '../device/in-step.ts';
@@ -44,6 +46,9 @@
   /** The peek's countdown runs (until a touch on the card, or the end). */
   let counting = $state(false);
   let closing = false;
+  // A manually opened card shares a scrollable dialog with Editar. The gaps inside
+  // that dialog must dismiss just like its backdrop, only for a press and release there.
+  let outsidePointer: number | null = null;
   let opening: Animation[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -101,7 +106,7 @@
     finish();
   }
 
-  /** A touch on the card stops the peek's countdown: the player is looking at it. */
+  /** A touch or keyboard interaction stops the preview's countdown. */
   function hold(): void {
     if (!counting) return;
     clearTimeout(timer);
@@ -117,9 +122,13 @@
     return () => cancelAnimationFrame(raf);
   });
 
-  // The card leaves the round's playing cards (a round of another type starts): nothing to show.
+  // The editor can remove or renumber the open card. Dismiss its empty dialog immediately
+  // so focus can return to the new tile, even if the remaining cards still use tiles.
   $effect(() => {
-    if (!view) void close(false);
+    if (!view && dialog?.open && !closing) {
+      dialog.close();
+      onclosed(false);
+    }
   });
 </script>
 
@@ -130,6 +139,8 @@
   aria-label={view ? S.tileLabel(view.saved) : undefined}
   {...{ closedby: 'any' }}
   data-anim="tile-open"
+  onpointerdown={e => { outsidePointer = !peek && e.button === 0 && e.target === dialog ? e.pointerId : null; }}
+  onpointerup={e => { if (outsidePointer === e.pointerId && e.target === dialog) void close(false); }}
   oncancel={(e) => {
     e.preventDefault();
     void close(false);
@@ -138,7 +149,13 @@
   <!-- Its way out for screen readers (the focus starts here); a tap outside, Esc and Back close it too. -->
   <button type="button" class="card-pop__close visually-hidden" onclick={() => void close(false)}>{S.closeCard}</button>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="card-pop__card" bind:this={card} tabindex="-1" onpointerdown={hold}>
+  <div
+    class="card-pop__card"
+    bind:this={card}
+    tabindex="-1"
+    onpointerdown={hold}
+    onkeydown={e => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') hold(); }}
+  >
     {#if view}
       <CardPanel
         {view}
@@ -161,5 +178,15 @@
       </svg>
       <span>{S.peekClosing}</span>
     </p>
+  {/if}
+  {#if view && !peek}
+    <!-- Only an explicit tile tap offers editing. Even a held preview stays read-only. -->
+    <Button
+      {...PLAYER.editCard}
+      class="card-pop__edit"
+      aria-label={S.editCard(cardId)}
+      aria-haspopup="dialog"
+      onclick={() => { if (!closing) app.open({ kind: 'rename', cardId }); }}
+    />
   {/if}
 </dialog>

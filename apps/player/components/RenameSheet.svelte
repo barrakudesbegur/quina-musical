@@ -1,19 +1,22 @@
 <script lang="ts">
-  // «Editar», a card's edit drawer (from Ajustos): its number, its optional name ("Àvia") and its icon. The number is
+  // «Editar», from an expanded tile or Ajustos: its number, its optional name ("Àvia") and its icon. The number is
   // the same NumberField as «Afegir cartró», typed on the phone's own number keyboard, with the QR button at its end:
   // the camera opens as its own drawer stacked over this one (as the pad's, D141) and writes the number it finds.
   // A number that isn't a card, or is another of the player's cards, turns the field red with the reason under it.
   // It holds a form, so it drags stiff (§8 Y3, `drawer-drag`), and closing it with an edit not saved (✕, ‹, a drag, the
-  // back gesture) asks first, as the pad does (PadLeave, `pad-leave`); its own «Descartar» doesn't ask.
+  // back gesture) asks first, as the pad does (PadLeave, `pad-leave`).
+  import { tick } from 'svelte';
   import Button from '../../../packages/ui/components/Button.svelte';
+  import IconButton from '../../../packages/ui/components/IconButton.svelte';
   import NumberField from '../../../packages/ui/components/NumberField.svelte';
   import TextField from '../../../packages/ui/components/TextField.svelte';
-  import { PLAYER } from '../actions.ts';
+  import { PLAYER, PLAYER_ICONS } from '../actions.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import type { SavedCard } from '../logic/storage.ts';
   import { S } from '../strings.ts';
   import IconPicker from './IconPicker.svelte';
   import Drawer from './Drawer.svelte';
+  import ConfirmSheet from './ConfirmSheet.svelte';
   import PadLeave from './PadLeave.svelte';
   import QrButton from './QrButton.svelte';
   import QrScan from './QrScan.svelte';
@@ -23,6 +26,7 @@
     others,
     number = $bindable(),
     onsave,
+    onremove,
     onclose,
   }: {
     card: SavedCard;
@@ -31,6 +35,7 @@
     number?: string;
     /** Saves the edit; returns the error to show (the number isn't a card…), or null. */
     onsave: (to: number, name: string, identity: number) => string | null;
+    onremove: () => void;
     onclose: () => void;
   } = $props();
   // The drawer edits a copy of what it opened with.
@@ -50,6 +55,7 @@
 
   /** The leave question is open; `proceed` closes the drawer the way the player asked. */
   let leaving = $state<{ proceed: () => void } | null>(null);
+  let removing = $state<HTMLElement | null>(null);
   const edited = $derived(number !== String(card.id) || value !== (card.name ?? '') || identity !== card.color);
 
   function canClose(proceed: () => void): boolean {
@@ -62,6 +68,13 @@
     number = String(cardId);
     scanOpen = false;
     found += 1;
+  }
+
+  async function keepCard(): Promise<void> {
+    const trigger = removing;
+    removing = null;
+    await tick();
+    trigger?.focus({ preventScroll: true });
   }
 
   // A new number clears the old refusal.
@@ -109,10 +122,23 @@
       onselect={(n) => (identity = n)}
     />
     <div class="rename__actions">
+      <IconButton {...PLAYER_ICONS.removeCard} aria-haspopup="dialog" onclick={e => (removing = e.currentTarget)} />
       <Button {...PLAYER.renameSave} type="submit" />
-      <Button {...PLAYER.renameDiscard} onclick={onclose} />
     </div>
   </form>
+  {#if removing}
+    <!-- A local step like the scanner. All dismissals return to the intact draft. Only the
+         original saved card can be removed, even after typing a different number or name. -->
+    <ConfirmSheet
+      name="remove"
+      title={S.removeTitle(card.id)}
+      text={S.removeText(card.name)}
+      yes={S.removeYes}
+      no={S.removeNo}
+      onyes={onremove}
+      onclose={keepCard}
+    />
+  {/if}
   {#if scanning}
     <Drawer name="qr" title={S.qrTitle} bind:open={scanOpen} onclose={() => (scanning = false)}>
       <QrScan onfound={scanned} onwrite={() => (scanOpen = false)} />
