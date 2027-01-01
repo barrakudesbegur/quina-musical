@@ -33,13 +33,6 @@ function windowsAt(record: GameRecord | null): Record<(typeof TYPES)[number], Sa
 }
 
 const onSale = (cents: number, priceRound: number): Partial<SaleWindow> => ({ why: 'onSale', availability: { kind: 'available' }, priceCents: cents, priceRound });
-const playing = (cents: number | null, priceRound: number | null): Partial<SaleWindow> => ({
-  why: 'playing',
-  // Off sale to the players' phones only: the staff sell it (D496).
-  availability: { kind: 'unavailable', reason: SALE_REASONS.playing, audience: 'customers' },
-  priceCents: cents,
-  priceRound,
-});
 /** Its last round on: off sale to everyone, staff included (a card sold then plays nothing more). */
 const lastPlaying: Partial<SaleWindow> = { why: 'playing', availability: { kind: 'unavailable', reason: SALE_REASONS.playing }, priceCents: null, priceRound: null };
 const noneLeft: Partial<SaleWindow> = { why: 'noRoundsLeft', availability: { kind: 'unavailable', reason: SALE_REASONS.offSale }, priceCents: null, priceRound: null, priceLabel: null };
@@ -61,12 +54,12 @@ describe('the sale windows through the 2026 night (D192, D403)', () => {
   });
 
   for (const n of [1, 2, 3, 4, 5, 7, 8, 9, 10]) {
-    it(`round ${String(n)} (a regular Quina): normal cards are off sale from its Intro to its Bingo; the especial sells at 5 €`, () => {
+    it(`round ${String(n)} (a regular Quina): normal cards sell at the next price from its Intro to its Bingo; the especial sells at 5 €`, () => {
       for (const moment of ['intro', 'shuffled', 'play', 'check'] as const) {
-        expectWindows(`${moment} ${String(n)}`, { normal: playing(normalBefore(n + 1), n + 1), especial: onSale(500, n + 1) });
+        expectWindows(`${moment} ${String(n)}`, { normal: onSale(normalBefore(n + 1), n + 1), especial: onSale(500, n + 1) });
         assert.deepEqual(saleMoment(recordAt(`${moment} ${String(n)}`)), { kind: 'playing', round: n, roundKind: 'normal', cardType: 'normal' });
       }
-      // Its Bingo ends it: the next round's price at once, through its Celebration and the Break.
+      // The price stays the same through the Celebration and Break.
       for (const moment of ['won', 'celebration', 'break'] as const) {
         expectWindows(`${moment} ${String(n)}`, { normal: onSale(normalBefore(n + 1), n + 1), especial: onSale(500, n + 1) });
       }
@@ -77,9 +70,9 @@ describe('the sale windows through the 2026 night (D192, D403)', () => {
     expectWindows('break 5', { normal: onSale(750, 6), especial: onSale(500, 6) });
   });
 
-  it('the Desgraciat (round 6): special cards off sale, normal cards at 7.50 € (D403); its last standing ends it', () => {
+  it('the Desgraciat (round 6): special cards on sale, normal cards at 7.50 € (D403); its last standing ends it', () => {
     for (const moment of ['intro', 'shuffled', 'play', 'check'] as const) {
-      expectWindows(`${moment} 6`, { normal: onSale(750, 7), especial: playing(500, 7) });
+      expectWindows(`${moment} 6`, { normal: onSale(750, 7), especial: onSale(500, 7) });
       assert.deepEqual(saleMoment(recordAt(`${moment} 6`)), { kind: 'playing', round: 6, roundKind: 'desgraciat', cardType: 'especial' });
     }
     expectWindows('won 6', { normal: onSale(750, 7), especial: onSale(500, 7) });
@@ -123,7 +116,7 @@ describe('the price label (comandes ADR 0013): «Des de la Quina N», N the firs
     assert.deepEqual(windowsAt(null).normal.priceLabel, 'Des de la Quina 1');
     assert.deepEqual(normalAt('won 2'), [1200, 'Des de la Quina 3']);
     assert.deepEqual(normalAt('break 2'), [1200, 'Des de la Quina 3']);
-    // Off sale while Quina 3 plays, its price and label already Quina 4's (what it sells at once Quina 3 is won).
+    // During Quina 3 the price and label are already Quina 4's.
     assert.deepEqual(normalAt('play 3'), [1050, 'Des de la Quina 4']);
   });
 
@@ -176,7 +169,7 @@ describe('the price label (comandes ADR 0013): «Des de la Quina N», N the firs
 describe('the boundary’s edges', () => {
   const plan = NIGHT_PLAN;
 
-  it('an undo: Enrere at an Intro out of a Break goes back to the Break, and the type sells again', () => {
+  it('an undo: Enrere at an Intro out of a Break goes back to the Break, and the old price comes back', () => {
     const b = new JournalBuilder('g-undo').cards('1-399');
     b.startRound('normal', undefined, 'normal', 1).land(12);
     const win = b.claim(150, 'bingo');
@@ -215,7 +208,7 @@ describe('the boundary’s edges', () => {
     b.resume(8, 20, { side: 2 });
     assert.deepEqual(saleMoment(replayJournal(b.entries)), { kind: 'playing', round: 8, roundKind: 'normal', cardType: 'normal' });
     const [normal, especial] = saleWindows({ plan, record: replayJournal(b.entries), cardTypes: TYPES, prices: PRICES }).windows;
-    assert.equal(normal?.why, 'playing');
+    assert.equal(normal?.why, 'onSale');
     assert.equal(normal?.priceCents, normalBefore(9));
     assert.equal(especial?.why, 'onSale');
   });
@@ -236,7 +229,7 @@ describe('the boundary’s edges', () => {
     const b = new JournalBuilder('g-odd').startRound('normal', undefined, 'especial', 1);
     const [normal, especial] = saleWindows({ plan, record: replayJournal(b.entries), cardTypes: TYPES, prices: PRICES }).windows;
     assert.equal(normal?.why, 'onSale');
-    assert.equal(especial?.why, 'playing');
+    assert.equal(especial?.why, 'onSale');
   });
 
   it('a type with no price in card-types.json: its availability still, with no price', () => {
@@ -251,7 +244,7 @@ describe('the boundary’s edges', () => {
   });
 });
 
-describe('every phase of the 2026 plan (D403, D496, D81): what each card entry says to comandes', () => {
+describe('every phase of the 2026 plan (mid-round purchases, D81): what each card entry says to comandes', () => {
   it('NIGHT_PLAN is data/editions/2026.plan.json’s rounds', () => {
     const real = JSON.parse(readFileSync(new URL('../../../../data/editions/2026.plan.json', import.meta.url), 'utf8')) as { rounds: { number: number; kind: string; cardType: string; side: number }[] };
     const shape = (rounds: readonly { number: number; kind: string; cardType?: string; side?: number }[]) => rounds.map((r) => [r.number, r.kind, r.cardType, r.side]);
@@ -262,7 +255,6 @@ describe('every phase of the 2026 plan (D403, D496, D81): what each card entry s
   const short = (w: SaleWindow): string =>
     [w.availability.kind === 'available' ? 'on' : `${w.availability.reason} (${w.availability.audience === 'customers' ? 'players' : 'everyone'})`, w.priceCents ?? '-', w.priceLabel ?? '-'].join(' · ');
   const N = (cents: number, quina: number) => `on · ${String(cents)} · Des de la Quina ${String(quina)}`;
-  const NPlaying = (cents: number, quina: number) => `Durant la quina (players) · ${String(cents)} · Des de la Quina ${String(quina)}`;
   const BOTH = 'on · 500 · Desgraciat i Quina Especial';
   const ONLY = 'on · 500 · Només la Quina Especial';
   const GONE = 'Ja no es ven (everyone) · - · -';
@@ -270,16 +262,16 @@ describe('every phase of the 2026 plan (D403, D496, D81): what each card entry s
   const TABLE: [string, string, string][] = [
     ['doors', N(1500, 1), BOTH],
     ...[1, 2, 3, 4, 5].flatMap((n): [string, string, string][] => [
-      [`intro ${String(n)}`, NPlaying(1500 - 150 * n, n + 1), BOTH],
+      [`intro ${String(n)}`, N(1500 - 150 * n, n + 1), BOTH],
       [`won ${String(n)}`, N(1500 - 150 * n, n + 1), BOTH],
       [`break ${String(n)}`, N(1500 - 150 * n, n + 1), BOTH],
     ]),
-    ['intro 6', N(750, 6), 'Durant la quina (players) · 500 · Només la Quina Especial'],
-    ['play 6', N(750, 6), 'Durant la quina (players) · 500 · Només la Quina Especial'],
+    ['intro 6', N(750, 6), ONLY],
+    ['play 6', N(750, 6), ONLY],
     ['won 6', N(750, 6), ONLY],
     ['break 6', N(750, 6), ONLY],
     ...[7, 8, 9, 10].flatMap((n): [string, string, string][] => [
-      [`intro ${String(n)}`, NPlaying(1500 - 150 * n + 150, n), ONLY],
+      [`intro ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
       [`won ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
       [`break ${String(n)}`, N(1500 - 150 * n + 150, n), ONLY],
     ]),

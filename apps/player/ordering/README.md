@@ -230,9 +230,9 @@ animates its own steps and plays a cancel or an expiry it shows.
   card and the pill's alert and name (`pill.ts`, in place of «T'ho portaran» / «Arriba a la taula B3») use them; the
   switch is its own pill event, `brought` (`pill-alerts.ts pillEventOf`, info, the `pickupBrought` cue and buzz), also
   after a «Passa a la barra» it ended (`infoAfterAttention`). The push is the cloud's (`brought`, UX.md § 9).
-- **The cards' availability** (D403, D496): the cloud sends «Durant la quina» to the players only (`audience:
-  'customers'`) and «Ja no es ven» to everyone; `menu-rows.ts rowState` says which (`forPlayers`), and only the first
-  gets the row's «Es torna a vendre…» note. The sections follow comandes's order (D495: Begudes, Menjar, Cartrons).
+- **The cards' availability.** Customers and staff can order during play while a later round uses the card.
+  The price changes at the Intro. The last round of a type still closes sales at its Intro. Older D496
+  customer-only restrictions remain readable. The sections follow comandes's order (D495).
 - **Line names** (comandes ADR 0011, 6aebd48): every order line reads in one line by the name comandes kept on it.
   `logic/line-name.ts`: `lineNameOf(line)` (the wire's `lineName`, else the product's name with no plural of its own,
   for an older comandes), `countedNameOf` («Estrella», «2 Estrelles», «2 × Patates xips»), `quietPartOf` (a card's

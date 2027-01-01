@@ -180,7 +180,7 @@
             {/if}
           </div>
           {#if peek?.status === 'ok'}
-            <Switch layout="inline" class="search-tab__future" icon="eye" label={S.cerca.showFuture} checked={search.cardFuture} onchange={(on) => (search.cardFuture = on)} />
+            <Switch layout="track" class="search-tab__future" icon="crystal-ball" label={S.cerca.showFuture} checked={search.cardFuture} onchange={(on) => (search.cardFuture = on)} />
           {/if}
         </div>
       </div>

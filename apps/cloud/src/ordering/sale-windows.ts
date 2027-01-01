@@ -3,13 +3,8 @@
 // reading of the rule: room.ts sends what it gives to comandes's card entries (D401), so cards ordered from a phone, sold
 // at the bar and sold between the tables all follow it (D403: "it covers every sale").
 //
-// The rule (D403, the user's "cards cannot be sold during rounds, except if the card type is from a different round",
-// amended by D496: "they cannot be purchased when a round of that type is being played and, of course, after the last
-// round of its kind … the staff can sell it any moment"):
-// - while a round is being played, the card type it plays is `unavailable` («Durant la quina») to customers only
-//   (`audience: 'customers'`: the players' phones; comandes's members sell it as available) while a later round of
-//   that type remains; in the last round of its kind (Quina 10, the Quina Especial) to everyone, staff included, since a
-//   card sold then plays nothing more (the lead's call, 4 Dec); another type sells;
+// Players and staff can buy a card during play while a later round still uses it. The price still updates at the Intro.
+// - the final round of a type (Quina 10, the Quina Especial) still takes it off sale to everyone at its Intro;
 // - otherwise a type sells at the coming round's price (D61, protocol roundCardPrice); before the night, Quina 1's;
 // - a type no round from the coming one on plays is off sale: normal cards after Quina 10, the especial card once the
 //   Especial has started (D192's order: Quines 1–5, the Desgraciat, the Descans, Quines 6–10, the Especial);
@@ -39,8 +34,7 @@ export type SaleMoment =
  *   (apps/show/engine/src/show/show.ts) sets the scene `roundStart` and journals `scene.changed` with that round, which
  *   the record keeps as `intro` (packages/protocol/journal.ts applyEntry › 'scene.changed'). The round's public Shuffle
  *   comes next (`newRound` → `round.started`, which ends the intro and makes it `record.round` while the scene stays
- *   `roundStart`), and it avoids Ties among the cards in play (GLOSSARY › Tie), so a card of its type must not be sold
- *   from the Intro on: the last cards sold are entered as cards in play (D234) before the Shuffle. A manual resume
+ *   `roundStart`). Sales during play do not change the original Shuffle. A manual resume
  *   (`round.resumed`, plan B) puts the round straight in `play`.
  * - **End: the confirmed Bingo** (GLOSSARY › Round: "from its first song until a Bingo is confirmed"). The engine's
  *   `celebrate` takes "a valid Bingo (the round is over)" (show.ts), journalled as `claim.decided` with verdict `valid`
@@ -48,7 +42,7 @@ export type SaleMoment =
  *   adds to `winners`. No song lands after it: the scene rules (packages/protocol/scenes.ts) allow Next only in a Line's
  *   Celebration. A late Claim in its Celebration (its Check, `checkFromCelebration`) changes nothing: the round is over.
  * - **Undo:** Enrere at an Intro that came out of a Break goes back to it (show.ts `backToBreak`, scene `interval`), so
- *   the type is on sale again. Enrere in play undoes a landing (`landing.undone`): the round goes on. Nothing undoes a
+ *   the previous price and availability return. Enrere in play undoes a landing (`landing.undone`): the round goes on. Nothing undoes a
  *   Bingo once it is confirmed.
  * - Between rounds: the doors (`before`; the engine may already have drawn round 1's Queue there at boot, which doesn't
  *   start it), a Break (`interval`, the Descans included), and a won round's Celebration. After the night: `after`
@@ -90,12 +84,12 @@ function roundWon(record: GameRecord, round: number): boolean {
   return record.winners.some((w) => w.round === round && (w.kind === 'bingo' || w.kind === 'standing'));
 }
 
-/** How a type stands: on sale; `playing`, a round of it is being played; `noRoundsLeft`, no round from the coming one on plays it; `over`, after the night. */
+/** How a type stands: on sale; `playing`, its last round is being played; `noRoundsLeft`, no round from the coming one on plays it; `over`, after the night. */
 export type SaleWhy = 'onSale' | 'playing' | 'noRoundsLeft' | 'over';
 
 /**
  * comandes's availability for a card entry (its domain.md › Menu entry), as far as quina sets it. `audience: 'customers'`:
- * off sale to the players' phones only (D496); without it, to everyone.
+ * off sale to the players' phones only (earlier D496 sync records); without it, to everyone.
  */
 export type SaleAvailability = { kind: 'available' } | { kind: 'unavailable'; reason: string; audience?: 'customers' };
 
@@ -106,7 +100,7 @@ export interface SaleWindow {
   availability: SaleAvailability;
   /**
    * The round its price is for (D61: the coming round): while it sells, the coming round; while a round of it is being
-   * played, the one after (what it sells at once the round is over). null when none is left.
+   * played, the one after (as soon as the Intro starts). null when none is left.
    */
   priceRound: number | null;
   /** What a card costs then, in cents (protocol roundCardPrice). null with no round left, or no price in card-types.json. */
@@ -147,12 +141,8 @@ function windowOf(cardType: string, moment: SaleMoment, plan: Pick<GamePlan, 'ro
   const priceRound = left ? from : null;
   const priceCents = priceRound !== null && price ? roundCardPrice(plan, priceRound, price) : null;
   const priceLabel = priceRound !== null && priceCents !== null ? labelOf(plan, priceRound, cardType, price) : null;
-  if (moment.kind === 'playing' && moment.cardType === cardType) {
-    // The staff sell it while a later round of its type remains; in its last round it plays nothing more.
-    const availability: SaleAvailability = left
-      ? { kind: 'unavailable', reason: SALE_REASONS.playing, audience: 'customers' }
-      : { kind: 'unavailable', reason: SALE_REASONS.playing };
-    return { cardType, why: 'playing', availability, priceRound, priceCents, priceLabel };
+  if (!left && moment.kind === 'playing' && moment.cardType === cardType) {
+    return { cardType, why: 'playing', availability: unavailable(SALE_REASONS.playing), ...none };
   }
   if (!left) return { cardType, why: 'noRoundsLeft', availability: unavailable(SALE_REASONS.offSale), ...none };
   return { cardType, why: 'onSale', availability: { kind: 'available' }, priceRound, priceCents, priceLabel };
