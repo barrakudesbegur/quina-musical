@@ -100,6 +100,7 @@ export const ACTIVITY_PRIVATE_FIELDS: ReadonlySet<string> = new Set(['name', 'no
 export function activityCommandFields(command: Readonly<Record<string, unknown>>, privateFields: ReadonlySet<string> = ACTIVITY_PRIVATE_FIELDS): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(command)) {
+    if (key === 'press') continue;
     if (key === 'v' || key === 'type' || key === 'cmd' || key === 'reqId' || key === 'from') continue;
     out[key] = privateFields.has(key) ? (value === null || value === undefined || value === '' ? value : '(kept out)') : value;
   }

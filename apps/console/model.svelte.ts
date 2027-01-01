@@ -208,7 +208,7 @@ export class ConsoleModel {
   /** Who hears a refusal the lock explains (the Wii controller rumbles its «no» for the remote's). */
   private readonly lockRefusalListeners = new Set<(reqId: string) => void>();
   /** The claim the pad sent last: the engine's `unknownCard` rejection brings it back, its chips marked (D126). */
-  private padSent: { reqId: string; claim: CommandFields['claim'] } | null = null;
+  private padSent: { reqId: string; claim: CommandFields['claim']; draft: ClaimPadState; revision?: number; expired?: boolean } | null = null;
   /** What the claim pad did about the round's Hold (F8: no song lands while it's open; logic/claim-pad.ts). Not reactive. */
   private padHold: PadHold = NO_PAD_HOLD;
   private padTalk: 'release' | 'stay' | null = null;
@@ -370,7 +370,21 @@ export class ConsoleModel {
         const kept = acceptUpcoming(event, this.show.state);
         if (kept) this.upcoming = kept;
       }
+      if (event.type === 'command.rejected' && event.reason === 'stalePress' && this.padSent?.reqId === event.reqId) {
+        this.padSent.expired = true;
+      }
       if (event.type === 'state') {
+        // The pad's Hold can still be active after a delayed claim. On the same target, let the
+        // presenter retry or cancel. Never replay a claim or release a different song's Hold.
+        if (this.padSent?.expired) {
+          const { draft, revision } = this.padSent;
+          this.padSent = null;
+          if (!this.pad && !this.finalePad && revision !== undefined && event.controls?.revision === revision &&
+              (!event.padOpen || isOwnId(event.padOpen.clientId, this.clientId))) {
+            this.pad = draft;
+            this.padPressesSeen = NO_PAD_PRESSES;
+          }
+        }
         // «Cartrons venuts»: the engine merged this console's add (`cards.lastAdd` names its reqId), or took out its
         // remove's (`cards.lastRemove`).
         const sent = this.cardsSent;
@@ -472,7 +486,7 @@ export class ConsoleModel {
     else this.sent.remember(reqId);
     // A claim sent from the pad (its «Comprovar», or A) closes it; a refused number brings it back.
     if (cmd === 'claim' && reqId !== null && this.pad) {
-      this.padSent = { reqId, claim: args[0] as CommandFields['claim'] };
+      this.padSent = { reqId, claim: args[0] as CommandFields['claim'], draft: this.pad, revision: this.show.state?.controls?.revision };
       this.pad = null;
     }
     // The finalists sent from their pad («Començar final» or «Afegir a la final», A, the laptop's key) close it, and its
@@ -851,7 +865,7 @@ export class ConsoleModel {
       return;
     }
     // The pad's claim refused for any other reason (the toast says why): the round plays on, as when the pad closes.
-    if (sent?.reqId === rejection.reqId) {
+    if (sent?.reqId === rejection.reqId && !sent.expired) {
       this.padSent = null;
       this.releasePadHold();
     }

@@ -571,3 +571,68 @@ test("Q34: padPress counts the presses of the open pad for its console; refused 
   from(h, TABLET, 'padOpen', { pad: 'finale' });
   assert.deepEqual([padOf(h)?.pad, padOf(h)?.presses], ['finale', 0]);
 });
+
+test('a late Next does not move the game or count as a handoff, a fresh one does', () => {
+  const h = setup({ settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  const get = makeCommand('getState');
+  const response = h.dispatch(get).find(e => e.type === 'emit' && e.message.type === 'state');
+  assert.ok(response?.type === 'emit' && response.message.type === 'state');
+  const state = response.message;
+  assert.equal(state.controls?.replyTo, get.reqId);
+  const press = { revision: state.controls!.revision, atMs: state.atMs };
+  h.advance(2.1);
+  for (const from of ['tablet', 'cloud:tablet']) {
+    assert.deepEqual(rejected(h.dispatch({ ...makeCommand('next'), from, press })), ['stalePress']);
+    assert.equal(h.show.transition, null);
+  }
+  assert.deepEqual(rejected(h.dispatch({ ...makeCommand('next'), from: 'tablet', press: { ...press, atMs: h.env.nowMs() } })), []);
+  assert.ok(h.show.transition);
+});
+
+test('an earlier press never advances an identical song after a rewind', () => {
+  const h = setup({ settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  h.send('next');
+  h.until(() => h.show.position === 1 && h.show.status === 'playing');
+  const stale = h.show.snapshot();
+  h.send('back');
+  h.send('next');
+  h.until(() => h.show.position === 1 && h.show.status === 'playing');
+  const current = h.show.snapshot();
+  assert.equal(current.current?.songId, stale.current?.songId);
+  assert.notEqual(current.controls?.revision, stale.controls?.revision);
+  const press = { revision: stale.controls!.revision, atMs: current.atMs };
+  assert.deepEqual(rejected(h.dispatch({ ...makeCommand('next'), from: 'tablet', press })), ['stalePress']);
+  assert.equal(h.show.transition, null);
+});
+
+nodeTest('malformed tap metadata cannot disable the time or revision check', () => {
+  for (const press of [null, {}, { atMs: 1, revision: 1.1 }, { atMs: NaN, revision: 1 }, { atMs: 1, revision: 1, extra: true }]) {
+    assert.ok(!checkCommand({ ...makeCommand('next'), press }).ok);
+  }
+});
+
+test('a late Next cannot override a newer hold on the Mac, a deliberate Next still can', () => {
+  const h = setup({ settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  const next = () => {
+    const s = h.show.snapshot();
+    return { ...makeCommand('next'), from: 'tablet', press: { atMs: s.atMs, revision: s.controls!.revision } };
+  };
+  const old = next();
+  h.advance(0.1);
+  h.send('hold', { on: true, duck: false });
+  h.advance(0.55);
+  assert.deepEqual(rejected(h.dispatch(old)), ['stalePress']);
+  assert.equal(h.show.hold?.ducked, false);
+  assert.equal(h.show.transition, null);
+  assert.deepEqual(rejected(h.dispatch(next())), []);
+  assert.ok(h.show.transition);
+});

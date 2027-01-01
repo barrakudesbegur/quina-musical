@@ -729,6 +729,9 @@ export interface IntroInfo {
 export interface ShowState {
   v: ProtocolVersion;
   type: 'state';
+  /** PRIVATE: consecutive snapshots for the same presenter action share a revision. Only a fresh
+   * answer to getState names its request. Older engines omit this field. */
+  controls?: { revision: number; replyTo?: string };
   /** Increases with every snapshot. */
   seq: number;
   atMs: number;

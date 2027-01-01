@@ -13,7 +13,11 @@ import { WiiSession, type WiiHost } from '../../../../console/wii/session.ts';
 /** A connected client whose sent commands are kept. */
 function client(): { client: ShowClient; sent: () => { cmd: string; reqId: string }[] } {
   const frames: string[] = [];
-  const transport: Transport = { connected: true, connect: (handlers) => handlers.open(), send: (text) => (frames.push(text), true) };
+  const transport: Transport = { connected: true, connect: (handlers) => {
+    handlers.open();
+    handlers.message(JSON.stringify({ v: 1, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show' }] }));
+    handlers.message(JSON.stringify(FIXTURES.play!(Date.now()).state));
+  }, send: (text) => (frames.push(text), true) };
   const c = new ShowClient({ role: 'tablet', label: 'Taula', transport }).start();
   return { client: c, sent: () => frames.map((f) => JSON.parse(f)).filter((m) => m.type === 'cmd') };
 }
@@ -119,6 +123,8 @@ test('a reopened relay needs fresh client and cloud messages before remote contr
   const page = new ShowClient({ role: 'tablet', transport }).start();
   const members = JSON.stringify({ v: 1, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show' }] });
   handlers.message(members);
+  assert.equal(page.showOnline, false);
+  handlers.message(JSON.stringify(FIXTURES.play!(Date.now()).state));
   assert.ok(page.showOnline);
   transport.connected = false;
   handlers.close();
@@ -128,5 +134,7 @@ test('a reopened relay needs fresh client and cloud messages before remote contr
   assert.equal(page.linkCloud, null);
   assert.equal(page.notice, null);
   handlers.message(members);
+  assert.equal(page.showOnline, false);
+  handlers.message(JSON.stringify(FIXTURES.play!(Date.now()).state));
   assert.ok(page.showOnline);
 });

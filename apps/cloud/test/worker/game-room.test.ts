@@ -424,7 +424,8 @@ describe('consoles through the cloud', () => {
       expect(got.type).toBe('cloud.command');
       return (got as Extract<CloudMessage, { type: 'cloud.command' }>).command;
     };
-    expect((await commandOf(again3f2a, { v, type: 'cmd', cmd: 'hold', reqId: 'a-1', on: true })).from).toBe('cloud:Tauleta-3f2a');
+    const press = { atMs: Date.now(), revision: 7 };
+    expect(await commandOf(again3f2a, { v, type: 'cmd', cmd: 'hold', reqId: 'a-1', press, on: true })).toMatchObject({ from: 'cloud:Tauleta-3f2a', press });
     expect((await commandOf(b, { v, type: 'cmd', cmd: 'hold', reqId: 'b-1', on: false, from: 'cloud:Tauleta-3f2a' })).from).toBe('cloud:Mobil_admin-x1y2');
     const unstamped = await commandOf(odd, { v, type: 'cmd', cmd: 'hold', reqId: 'odd-1', on: true, from: 'cloud:Tauleta-3f2a' });
     expect('from' in unstamped).toBe(false);

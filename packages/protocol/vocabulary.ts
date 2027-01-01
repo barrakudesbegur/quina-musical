@@ -228,7 +228,7 @@ export const isSoundName = (value: unknown): value is SoundName =>
 /** Reasons a command may be rejected (`command.rejected.reason`). */
 export const REJECT_REASONS = [
   'invalid', 'locked', 'busy', 'endOfQueue', 'nothingToUndo', 'notHolding', 'notReady', 'decodeFailed', 'planFailed',
-  'unknownSfx', 'unknownCommand', 'noSuspense', 'wrongScene', 'unknownClaim', 'cannotResume',
+  'unknownSfx', 'unknownCommand', 'noSuspense', 'stalePress', 'wrongScene', 'unknownClaim', 'cannotResume',
   // Plan B: a resume code needs the sold cards first, or the Shuffle it rebuilds ignores them (empty possible winners).
   'noCardsInPlay',
   // A Claim under review keeps the round in its Check until the Review ends (D118–D121).

@@ -2157,6 +2157,37 @@ test('until the answer sounds, nothing the room hears, a projector is sent or a 
   }
 });
 
+test('a late tap meant to stop the heartbeat cannot cue a failure or reveal another song', () => {
+  for (const good of [false, true]) {
+    const h = flow();
+    landSongs(h, good ? 4 : 3);
+    h.send('claim', { cardId: good ? card.id : loser.id });
+    h.send('checkNext', { claimId: 'cl-1', step: 0 });
+    const answerAt = h.show.check!.buildup!.at;
+    h.advance(answerAt - h.clock.t - 0.1);
+    const tap = () => {
+      const s = h.show.snapshot();
+      return { v: 1, type: 'cmd', cmd: 'checkNext', reqId: 'tablet-' + s.seq, from: 'tablet',
+        claimId: 'cl-1', step: 1, press: { atMs: s.atMs, revision: s.controls!.revision } };
+    };
+    const during = tap();
+    h.advance(0.15);
+    const justAnswered = tap();
+    h.advance(0.5);
+    for (const late of [during, justAnswered]) {
+      const out = h.dispatch(late);
+      assert.deepEqual(rejected(out), ['stalePress']);
+      assert.deepEqual(sfxNames(out), []);
+      assert.equal(h.show.check!.info.cue, null);
+      assert.equal(h.show.check!.info.revealed.length, 1);
+    }
+    const fresh = h.dispatch(tap());
+    assert.deepEqual(rejected(fresh), []);
+    if (good) assert.equal(h.show.check!.info.revealed.length, 2);
+    else assert.deepEqual(sfxNames(fresh), [FLOW.failureFanfare]);
+  }
+});
+
 test('a press as the suspense runs out ends it, never the answer it was meant for', () => {
   const h = flow();
   landSongs(h, 3);

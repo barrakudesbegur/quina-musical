@@ -10,3 +10,6 @@ export function sameTablet(a: string, b: string): boolean {
   const key = tab.exec(a)?.[1];
   return key !== undefined && key === tab.exec(b)?.[1] && a.startsWith('cloud:') === b.startsWith('cloud:');
 }
+
+/** One tablet round trip, including the delay between the show's snapshot and the tablet receiving it. */
+export const TABLET_PRESS_MS = 1_500;

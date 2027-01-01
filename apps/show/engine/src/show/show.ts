@@ -108,7 +108,7 @@ import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam }
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource, type LoopKind } from '../plan/beat.ts';
 import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { freshPossibleWin } from '../game/presenter.ts';
-import { isCloudConsoleId, reqIdVia, sameTablet } from '@quina/protocol';
+import { isCloudConsoleId, reqIdVia, sameTablet, TABLET_PRESS_MS } from '@quina/protocol';
 import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
@@ -1050,6 +1050,8 @@ export class Show {
   publicSent: NightSchedule['public'] | null = null;
   publicCheckAt = 0;
   seq = 0;
+  private controlKey = '';
+  private controlRevision = 0;
   transitionCount = 0;
   /** Climbs ('line', 'bingo') whose "final lap" stinger already played this round. */
   readonly stingerClimbs = new Set<ClimbTarget>();
@@ -1283,6 +1285,20 @@ export class Show {
   }
 
   // ------------------------------------------------------------------------------------- public API
+  /** A new action target invalidates taps in flight. A clock refresh, volume change or a press's own
+   * two-level lock must not. The landing count distinguishes replaying the same song after Back. */
+  private controlsRevision(): number {
+    const check = this.check?.info;
+    const key = JSON.stringify([this.gameId, this.round.startedAtMs, this.scene, this.intro?.sinceMs, this.intro?.welcome,
+      this.position, this.landings.length, this.pause?.sinceMs, this.transition?.id,
+      check?.claimId, check?.startAtMs, check?.reviewing, check?.cue, this.celebrationNext?.claimId]);
+    if (key !== this.controlKey) {
+      this.controlKey = key;
+      this.controlRevision = Math.max(this.controlRevision + 1, Math.floor(this.env.nowMs()));
+    }
+    return this.controlRevision;
+  }
+
   command(message: unknown): Effect[] {
     const check = checkCommand(message);
     if (!check.ok) {
@@ -1292,6 +1308,23 @@ export class Show {
     const c = check.command;
     const reqId = c.reqId;
     const cmd: string = c.cmd;
+    // A socket may deliver a buffered tap after losing its connection. Check before any handoff or action.
+    if (c.press) {
+      const age = this.env.nowMs() - c.press.atMs;
+      // A heartbeat and the reveal or cue after it share a step number. The same grace period
+      // as checkNext applies at press time too, even when the frame arrives after the grace.
+      const answered = this.check?.answeredAt;
+      const meantForHeartbeat = c.cmd === 'checkNext' && answered != null &&
+        c.press.atMs < this.env.toEpochMs(answered + FLOW.check.suspense.latePressSec);
+      // A newer Hold wins over a travelling Next. Compare elapsed time, not the audio output
+      // timestamp (it includes speaker latency). Other paired hold/release actions keep their order.
+      const beforeHold = c.cmd === 'next' && this.hold && age > Math.ceil((this.env.now() - this.hold.since) * 1000);
+      if (age < -50 || age > TABLET_PRESS_MS || c.press.revision !== this.controlsRevision() || meantForHeartbeat || beforeHold) {
+        this.reject(reqId, c.cmd, 'stalePress');
+        this.emitState();
+        return this.flush();
+      }
+    }
     // A locked page (no "Start show" click yet) still answers, and may be resumed by hand before the click (or, in a
     // test run, reset to a new Game).
     if (this.status === 'locked' && c.cmd !== 'unlock' && c.cmd !== 'getState' && c.cmd !== 'getJournal' && c.cmd !== 'resumeAt' && c.cmd !== 'testReset') {
@@ -1631,7 +1664,7 @@ export class Show {
       this.tabletChosenByAction = true;
     }
     this.maybeAutoCheck();
-    this.emitState();
+    this.emitState(c.cmd === 'getState' ? c.reqId : undefined);
     return this.flush();
   }
 
@@ -6339,6 +6372,7 @@ export class Show {
     return {
       type: 'state',
       seq: ++this.seq,
+      controls: { revision: this.controlsRevision() },
       atMs: this.env.nowMs(),
       status: this.status,
       pending: this.pending ? 'next' : null,
@@ -6485,10 +6519,11 @@ export class Show {
     this.out.push({ type: 'emit', message: makeEvent(event) });
   }
 
-  emitState() {
+  emitState(replyTo?: string) {
     this.syncTabletWait();
     this.refreshBeat();
     const state = this.snapshot();
+    if (replyTo && state.controls) state.controls.replyTo = replyTo;
     this.publicSent = state.schedule.night?.public ?? null;
     this.emit(state);
   }
