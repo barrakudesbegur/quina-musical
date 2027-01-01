@@ -26,6 +26,7 @@ import {
   type CommandName,
   type GameRecord,
 } from '@quina/protocol';
+import { tabletProbe } from './tablet-probe.ts';
 import { apply } from './effects.ts';
 import { drumEffect, drumSnapshot } from './drum.ts';
 import { loopBeat } from '../plan/beat.ts';
@@ -282,10 +283,12 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
         resumedFrom = choice.source;
       } else if (options.continueGame) throw new NothingToContinue();
     }
+    const probe = tabletProbe(host);
     const created = new Show({
       env: {
         now: () => ctx.currentTime,
         nowMs: host.nowMs,
+        tabletReady: probe.ready,
         toEpochMs: (t) => host.clock.ctxToEpochMs(t),
         analysis: (id) => loader.get(id)?.analysis ?? null,
         checkBeat: (now) => core.checkPlayer.beat(now),
@@ -332,11 +335,13 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     bus.on((message, { local }) => {
       if (!local && isRelayMode(message)) core.relayTestMode = message.test;
       if (!local && isRecord(message) && message.type === 'cmd' && testToolAllowed(message.cmd)) command(created, message);
+      if (!local && isRecord(message) && message.type === 'relay.tabletPong') probe.acknowledge(message.clientId, message.sent);
       // Who is connected: a two-level button held on a console that left is let go (D234).
       if (!local && isRecord(message) && message.type === 'relay.clients' && Array.isArray(message.clients)) {
-        const clients = message.clients.flatMap((c: unknown) => isRecord(c) && typeof c.clientId === 'string' ? [{ id: c.clientId, role: c.role, presenter: c.presenter === true }] : []);
+        const clients = message.clients.flatMap((c: unknown) => isRecord(c) && typeof c.clientId === 'string' ? [{ id: c.clientId, role: c.role, presenter: c.presenter === true, remoteTablet: c.remoteTablet === true }] : []);
         const presenters = clients.filter(c => c.id && (c.role === 'tablet' || (c.role === 'console' && c.presenter)));
-        core.run(created.clientsChanged(clients.map(c => c.id), presenters.map(c => c.id)));
+        const remote = presenters.filter(c => c.role === 'console' || c.remoteTablet);
+        core.run(created.clientsChanged(clients.map(c => c.id), presenters.map(c => c.id), remote.map(c => c.id)));
       }
       // The edition's plan, pushed by the relay: the Schedule and the Interval's countdown follow it.
       if (!local && isRecord(message) && message.type === 'relay.plan') {

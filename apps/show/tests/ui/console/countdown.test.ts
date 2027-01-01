@@ -99,6 +99,7 @@ test('elapsedSec never goes negative', () => {
 test('the auto badge: auto-advance on or off, the same in the final Phase (D387)', () => {
   const s = baseState(1_800_000_000_000);
   assert.equal(autoModeOn(s), true);
+  assert.equal(autoModeOn({ ...s, waitingForTablet: 'line' }), false);
   assert.equal(autoModeOn({ ...s, game: { ...s.game, autoAdvance: false } }), false);
   assert.equal(autoModeOn({ ...s, phase: 'final' }), true, 'the final Phase keeps it on');
 });

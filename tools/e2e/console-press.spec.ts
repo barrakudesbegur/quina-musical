@@ -153,3 +153,32 @@ test('Wii HOME on the Mac opens and dismisses Comprovar on the tablet without cl
     await relay.stop();
   }
 });
+
+test('tablet recovery keeps the disabled Auto switch and status beside each other above manual Next', async ({ browser }) => {
+  const relay = await startRelay();
+  const page = await browser.newPage({ isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  try {
+    await page.goto(relay.url + '/console/?demo=waitingForTablet');
+    const toggle = page.getByTestId('advance-switch');
+    await expect(toggle).toBeDisabled();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    const next = page.locator('.thumb-cluster__slot--next');
+    await expect(next.locator('.button')).toBeEnabled();
+    await expect(next.getByRole('status')).toContainText('Esperant la tauleta');
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1024, 768], [1194, 834]]) {
+      await page.setViewportSize({ width, height });
+      const fits = await next.evaluate(slot => {
+        const rect = (selector: string) => slot.querySelector(selector)!.getBoundingClientRect();
+        const chip = rect('.chip');
+        const label = slot.querySelector('.chip__label')!;
+        return label.scrollWidth === label.clientWidth && chip.left > rect('.switch').right &&
+          chip.right < rect('.button').right && chip.bottom < rect('.button__head').top;
+      });
+      expect(fits, String(width)).toBe(true);
+    }
+  } finally {
+    await page.close();
+    await relay.stop();
+  }
+});

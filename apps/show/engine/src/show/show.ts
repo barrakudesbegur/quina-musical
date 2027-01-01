@@ -107,6 +107,8 @@ import { deckTimeline } from '../plan/timeline.ts';
 import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam } from '../plan/repeat.ts';
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource, type LoopKind } from '../plan/beat.ts';
 import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
+import { freshPossibleWin } from '../game/presenter.ts';
+import { isCloudConsoleId, reqIdVia, sameTablet } from '@quina/protocol';
 import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
@@ -763,6 +765,8 @@ export interface CheckRun {
 
 /** Everything the machine needs from the outside world. Times: `now` audio-clock seconds, `nowMs` epoch ms. */
 export interface Env {
+  /** Ask the relay for a fresh pong when Auto approaches its deadline (live engine only). */
+  tabletReady?: (clientId: string) => boolean;
   now: () => number;
   nowMs: () => number;
   toEpochMs: (ctxSec: number) => number;
@@ -1194,6 +1198,14 @@ export class Show {
   // The headless Mac hosts the Wii Remote. HOME goes to the presenter who last drove the round.
   private tablets: readonly string[] = [];
   private presenter: string | null = null;
+  // The Wii HOME destination can fall back to the laptop. For Auto we need to remember
+  // which remote actually ran the round, even when it disappears from the relay.
+  private remoteTablets: readonly string[] = [];
+  private activeTablet: string | null = null;
+  private tabletChosenByAction = false;
+  private silentTablet: string | null = null;
+  private waitingForTablet: 'line' | 'bingo' | null = null;
+  private resumeAfterTablet: number | null = null;
   /** A console's open pad (Q33, the state's `padOpen`); `until`: when it clears unless its console says it again (audio
    * clock). Not journaled. */
   padOpen: { pad: ConsolePad; clientId: string; ready: boolean; presses: number; sinceMs: number; until: number } | null = null;
@@ -1611,6 +1623,13 @@ export class Show {
         c satisfies never;
         this.reject(reqId, cmd, 'unknownCommand');
     }
+    // A read-only watcher, a refreshed label or a Wii action is not a presenter handoff.
+    if (c.from && this.remoteTablets.includes(c.from) && reqIdVia(c.reqId) !== 'wii' &&
+        ['roundIntro', 'newRound', 'next', 'hold', 'pause', 'suspense', 'claim', 'checkNext'].includes(c.cmd) &&
+        !this.out.some((e) => e.type === 'reject')) {
+      this.activeTablet = c.from;
+      this.tabletChosenByAction = true;
+    }
     this.maybeAutoCheck();
     this.emitState();
     return this.flush();
@@ -1659,22 +1678,30 @@ export class Show {
     if (this.suspense) this.tickSuspense(this.suspense, now);
     this.tickStay(now);
     this.tickLoop(now);
-    if (this.status === 'playing' && this.timers.autoAt != null && now >= this.timers.autoAt) {
-      this.timers.autoAt = null;
-      this.next(null);
+    const cur = this.current;
+    const active = this.activeTablet;
+    const stage = active && !isCloudConsoleId(active) ? this.remoteTablets.find(id => sameTablet(active, id)) : undefined;
+    if (this.silentTablet && (stage !== this.silentTablet || this.env.tabletReady?.(stage))) {
+      this.silentTablet = null;
       this.emitState();
     }
-    const cur = this.current;
-    if (cur && !this.transition && !this.pending) {
-      if (this.status === 'playing') {
-        const spin = this.spin();
-        if (this.autoAdvanceAllowed() && now >= this.runOutAt(cur, 0, 0) - spin.dTarget - 1) {
+    if (this.status === 'playing' && !this.transition && !this.pending && !this.waitingForTablet &&
+        (this.resumeAfterTablet === null || !this.padOpen)) {
+      const fallback = cur && this.autoAdvanceAllowed() ? this.runOutAt(cur, 0, 0) - this.spin().dTarget - 1 : Infinity;
+      const deadline = Math.max(this.resumeAfterTablet ?? 0, Math.min(this.timers.autoAt ?? Infinity, fallback));
+      // Start half a second early. A stale connection must not carry a winning song
+      // past either deadline while the general heartbeat is still counting misses.
+      const silent = stage && deadline - now <= 0.5 && this.env.tabletReady?.(stage) === false;
+      if (now >= deadline) {
+        if (silent && freshPossibleWin(this)) this.silentTablet = stage;
+        // Both the scheduled press and the song-end fallback must pass the same last check.
+        this.syncTabletWait();
+        if (!this.waitingForTablet) {
           this.timers.autoAt = null;
           this.next(null);
-          this.emitState();
         }
+        this.emitState();
       }
-      // A song left playing never runs out: it starts again (tickStay, a Repeat).
     }
     this.previewSpin(now);
   }
@@ -1683,7 +1710,10 @@ export class Show {
    * The relay's client list (`relay.clients`): a two-level button held on a console that has left is let go (D234), so
    * a dropped link never locks the others.
    */
-  clientsChanged(clientIds: readonly string[], tablets: readonly string[] = []): Effect[] {
+  clientsChanged(clientIds: readonly string[], tablets: readonly string[] = [], remoteTablets: readonly string[] = []): Effect[] {
+    const wasAway = this.tabletAway();
+    this.remoteTablets = remoteTablets;
+    this.chooseStageTablet();
     this.tablets = tablets;
     if (this.presenter && !tablets.includes(this.presenter)) this.presenter = null;
     const held = this.twoLevelHeld;
@@ -1697,6 +1727,7 @@ export class Show {
       this.padOpen = null;
       this.emitState();
     }
+    if (wasAway !== this.tabletAway()) this.emitState();
     return this.flush();
   }
 
@@ -1763,6 +1794,7 @@ export class Show {
     if (drawn.tied) this.out.push({ type: 'log', level: 'warn', message: `round ${number}: every Shuffle up to ${FLOW.shuffleMaxAttempts} had a Tie; kept the last` });
     this.position = -1;
     this.resetLive({ keepMusic });
+    this.chooseStageTablet();
     this.landings = [];
     // The round's Claims, Check, Celebration and Interval end with it; the Winners stay with the Game.
     this.claims = [];
@@ -3054,6 +3086,55 @@ export class Show {
     return this.game.autoAdvance;
   }
 
+  private chooseStageTablet(): void {
+    // At the doors and before the first Spin a departed setup page has no claim on the round.
+    // Once play starts keep the chosen presenter even if a passive screen stays behind.
+    if (this.position < 0 && !this.transition && this.tabletAway()) {
+      this.activeTablet = null;
+      this.tabletChosenByAction = false;
+    }
+    // On a Wii-led night the only remote may never send an action. Once chosen,
+    // a passive second screen cannot take its place just by staying connected.
+    if (!this.tabletChosenByAction && (!this.activeTablet || isCloudConsoleId(this.activeTablet))) {
+      // Prefer the direct stage connection over an idle cloud page, regardless of join order.
+      const direct = this.remoteTablets.filter((id) => !isCloudConsoleId(id));
+      if (direct.length === 1) this.activeTablet = direct[0];
+      else if (!this.activeTablet && this.remoteTablets.length === 1) this.activeTablet = this.remoteTablets[0];
+    }
+  }
+
+  private tabletAway(): boolean {
+    const active = this.activeTablet;
+    return active !== null && !this.remoteTablets.some((id) => sameTablet(active, id));
+  }
+
+  /** Re-evaluate on a landing, a card or claim change and a disconnect, before state is
+   * published. This is a gate on automatic Next only. No playhead or Auto setting changes. */
+  private syncTabletWait(): void {
+    if (this.scene !== 'play' || this.status !== 'playing' || !this.current || this.pause ||
+        this.suspense || this.transition || (this.pending && this.pending.reqId !== null) ||
+        !this.game.autoAdvance || this.position + 1 >= this.queue.length) {
+      this.waitingForTablet = null;
+      this.silentTablet = null;
+      this.resumeAfterTablet = null;
+      return;
+    }
+    const win = this.tabletAway() || this.silentTablet ? freshPossibleWin(this) : null;
+    if (win) {
+      this.waitingForTablet = win;
+      this.timers.autoAt = null;
+      this.resumeAfterTablet = null;
+      // The next song might still be decoding after an automatic press.
+      if (this.pending?.reqId === null) this.pending = null;
+    } else if (this.waitingForTablet && !this.padOpen) {
+      this.waitingForTablet = null;
+      // As after Aguanta, schedule a fresh phrase and keep Repeat available even
+      // at a song's very end. A late card correction can also clear the wait.
+      this.resumeAfterTablet = this.pressAfterRelease(this.env.now());
+      this.timers.autoAt = this.resumeAfterTablet;
+    }
+  }
+
   // -------------------------------------------------------------------------------------- Hold
   /**
    * `hold` from Parlem's or Aguanta's button (the consoles', the remote's − / + and B, the Mac's ⏯), with «Anunci»
@@ -3208,7 +3289,8 @@ export class Show {
     const cur = this.current;
     if (!cur || this.loop || this.holdMusic || this.transition || this.pending || this.suspense) return;
     // Any Hold over the song (Aguanta, Parlem ducked), or auto-advance off with nobody pressing Next.
-    const leftPlaying = this.status === 'hold' ? this.hold != null : this.status === 'playing' && !this.autoAdvanceAllowed();
+    const leftPlaying = this.status === 'hold' ? this.hold != null : this.status === 'playing' &&
+      (!this.autoAdvanceAllowed() || this.waitingForTablet !== null || this.resumeAfterTablet !== null);
     if (!leftPlaying || now < cur.endCtx - REPEAT.lookSec) return;
     const seam = this.seamOf(cur.songId);
     if (!seam) return;
@@ -3547,7 +3629,7 @@ export class Show {
       return;
     }
     const completes = this.phaseStep(last.position)?.completes ?? 0;
-    this.timers.autoAt = this.autoPressAfter(this.autoFrom ?? last.T, completes, this.env.now() + 1);
+    this.timers.autoAt = this.autoPressAfter(this.autoFrom ?? last.T, completes, Math.max(this.env.now() + 1, this.resumeAfterTablet ?? 0));
   }
 
   panic() {
@@ -6291,6 +6373,7 @@ export class Show {
       prizes: { revealed: this.prizesRevealed.map((r) => ({ ...r })) },
       pace: { sec: this.game.pace, firstPlaySec: round2(firstPlaySec(this.game.pace)), defaultSec: this.autoPace(), auto: !this.game.paceLocked, nudge: round2(this.nudge), slotSec: round2(spin.slot), spinSec: round2(spin.dTarget) },
       schedule: { ...schedule, roundDriftSec: Math.round(schedule.roundDriftSec), gameDriftSec: schedule.gameDriftSec == null ? null : Math.round(schedule.gameDriftSec), night: schedule.night ?? null, played: this.night.playedRounds() },
+      ...(this.waitingForTablet ? { waitingForTablet: this.waitingForTablet } : {}),
       autoAtMs: toMs(this.timers.autoAt),
       autoFromMs: this.timers.autoAt == null ? null : toMs(this.autoFrom),
       comingSpin: this.comingSpin
@@ -6402,6 +6485,7 @@ export class Show {
   }
 
   emitState() {
+    this.syncTabletWait();
     this.refreshBeat();
     const state = this.snapshot();
     this.publicSent = state.schedule.night?.public ?? null;

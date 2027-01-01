@@ -47,8 +47,8 @@ export function autoAdvanceStatus(state: ShowState): AutoAdvance {
 
 /** Auto-advance applies now (the green badge on the ring): it is on, in every Phase (D387: the final Phase no longer
  *  turns it off). */
-export function autoModeOn(state: Pick<ShowState, 'game'>): boolean {
-  return state.game.autoAdvance;
+export function autoModeOn(state: Pick<ShowState, 'game' | 'waitingForTablet'>): boolean {
+  return state.game.autoAdvance && !state.waitingForTablet;
 }
 
 /**

@@ -217,6 +217,8 @@ export const S = {
         .join(': '),
     /** «Avança sol» (auto-advance): the switch on Següent's corner, as the ring's badge. */
     advance: 'Avança sol',
+    waitingForTablet: 'Esperant la tauleta',
+    possiblePrize: (prize: 'line' | 'bingo') => prize === 'line' ? 'Possible línia' : 'Possible quina',
     advanceNote: 'Avanç automàtic: la cançó següent arriba sola, al ritme',
     /** The slider's stops by their seconds, slow to fast (snail, turtle, walker, rabbit, rocket). */
     names: { 30: 'Molt lent', 21: 'Tranquil', 17: 'Normal', 14: 'Ràpid', 11: 'Molt ràpid' } as Readonly<Partial<Record<number, string>>>,
