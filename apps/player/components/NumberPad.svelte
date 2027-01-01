@@ -90,6 +90,7 @@
   let armed = $state(false);
   /** A fresh form after «+ Un altre» (`pad-again`): it comes in again from the right. */
   let round = $state(0);
+  const uid = $props.id();
   let drawer: Drawer | undefined = $state();
   let stage: HTMLDivElement | undefined = $state();
   let disc: HTMLSpanElement | undefined = $state();
@@ -249,26 +250,27 @@
           </span>
           <p class="pad-saved__title">{S.savedTitle(saved.id)}</p>
           {#if saved.name}<p class="pad-saved__name">{saved.name}</p>{/if}
-          <div class="pad-saved__yours">
-            <p class="pad-saved__yours-label">{S.savedYours(cards.length)}</p>
-            <ul class="pad-saved__marks">
-              {#each cards as card (card.id)}
-                <li class="pad-saved__mark-item" data-new={card.id === saved.id ? 'true' : undefined}>
-                  <CardMark identity={card.color} decorative />
-                  <span class="visually-hidden">{card.name ?? S.cardNumber(card.id)}</span>
-                </li>
-              {/each}
-            </ul>
-          </div>
-          <p class="pad-saved__ask">{full ? S.savedFull(PLAYER_CONFIG.maxCards) : S.addAnotherAsk}</p>
-          {#if !full && cards.length === 1}<p class="pad-saved__hint">{S.addAnotherHint}</p>{/if}
+          {#if cards.length > 1}
+            <div class="pad-saved__yours">
+              <p class="pad-saved__yours-label">{S.savedYours(cards.length)}</p>
+              <ul class="pad-saved__marks">
+                {#each cards as card (card.id)}
+                  <li class="pad-saved__mark-item" data-new={card.id === saved.id ? 'true' : undefined}>
+                    <CardMark identity={card.color} decorative />
+                    <span class="visually-hidden">{card.name ?? S.cardNumber(card.id)}</span>
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/if}
         </div>
       {/if}
     </div>
     <div class="number-pad__footer">
       <Button {...PLAYER.save} class="number-pad__save" inert={saved !== null} disabled={!saved && !rules.canSave} onclick={save} />
       {#if saved}
-        <div class="number-pad__then" data-anim="pad-saved" inert={!armed} bind:this={then}>
+        <div class="number-pad__then" role="group" aria-labelledby="{uid}-ask" data-anim="pad-saved" inert={!armed} bind:this={then}>
+          <p class="pad-saved__ask" id="{uid}-ask">{full ? S.savedFull(PLAYER_CONFIG.maxCards) : S.addAnotherAsk}</p>
           {#if !full}<Button {...PLAYER.addAnother} class="number-pad__again" onclick={again} />{/if}
           <Button {...PLAYER.padDone} class="number-pad__done" onclick={done} />
         </div>
