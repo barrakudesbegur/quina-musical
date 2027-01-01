@@ -29,15 +29,15 @@
   const pace = (over: Partial<PaceInfo>): Partial<FullState> => ({ pace: { ...play.pace, ...over } });
 
   const PACE = [
-    { caption: '«Auto» on (navy), the night 6 min late: «↑ 6%» in gold; the handle at Auto’s exact Pace, 13,2 s (no snapping), the rabbit’s icon, the mark in its dent; no ring with Auto on', model: stub('nightLate') },
+    { caption: '«Auto» on (navy), the night 6 min late: «↑ 6%» in gold; the handle at Auto’s exact Pace, 13,2 s (no snapping), the car’s icon, the mark in its dent; no ring with Auto on', model: stub('nightLate') },
     { caption: '«Auto» on, 3 min early: «↓ 5%» in cyan, the handle at 14,7 s', model: stub('nightEarly') },
-    { caption: 'by hand on the walker (17 s): a white «Auto» still shows what it would do, a gold chip; the mark on the rabbit (13,2 s), so the rabbit is ringed', model: stub('nightHand') },
-    { caption: 'by hand on the rabbit: its ring under the handle, the mark just beside the dent', model: stub('nightHandRabbit') },
+    { caption: 'by hand on the walker (17 s): a white «Auto» still shows what it would do, a gold chip; the mark on the car (13,2 s), so the car is ringed', model: stub('nightHand') },
+    { caption: 'by hand on the car: its ring under the handle, the mark just beside the dent', model: stub('nightHandCar') },
     { caption: 'by hand on a sub-step (19 s, not drawn): the handle between the turtle and the walker, showing the turtle (a tie goes to the slower stop)', model: stub('nightHandSub') },
     { caption: 'the Especial in Auto: the lock (never steered), the handle on the walker, its own 17 s', model: stub('nightEspecial') },
     { caption: 'the Especial by hand on the turtle: the walker ringed under the mark', model: stub('nightEspecialHand') },
     { caption: 'without the night’s target (no planned start): Auto reads the round’s own nudge, «↑ 5%»', model: stub('play') },
-    { caption: 'a Pace by hand off every step (an older laptop’s 16 s): the handle between the walker and the rabbit; ‹ › go to the next step either way', model: stub('play', pace({ sec: 16, firstPlaySec: 20.57, auto: false, nudge: 1, slotSec: 16 })) },
+    { caption: 'a Pace by hand off every step (an older laptop’s 16 s): the handle between the walker and the car; ‹ › go to the next step either way', model: stub('play', pace({ sec: 16, firstPlaySec: 20.57, auto: false, nudge: 1, slotSec: 16 })) },
   ];
 
   // The generic StopSlider: four drawn stops, a sub-step between each two, the mark and its ring.
@@ -45,7 +45,7 @@
   const DEMO_STOPS = [
     { value: 1, icon: 'snail' as const, label: 'Lent' },
     { value: 3, icon: 'person-walking' as const, label: 'Normal' },
-    { value: 5, icon: 'rabbit' as const, label: 'Ràpid' },
+    { value: 5, icon: 'car' as const, label: 'Ràpid' },
     { value: 7, icon: 'rocket' as const, label: 'Molt ràpid' },
   ];
 
@@ -91,7 +91,7 @@
   <h2 id="cmp-pace">Console · «Ritme» and «Recuperar el show» (3 Dec; the slider 19 Dec)</h2>
   <p class="ds-prose">
     «Ritme» (Q35; the user’s approved console of 19 Dec): <code>[Auto] [‹] rail [›]</code>, the StopSlider. The stops,
-    slow on the left: snail 30 s, turtle 21, walker 17, rabbit 14, rocket 11; the sub-steps 25, 19 and 15 between them.
+    slow on the left: snail 30 s, turtle 21, walker 17, car 14, rocket 11; the sub-steps 25, 19 and 15 between them.
     A tap, a drag, ‹ › (or the laptop’s + and −) picks the Pace by hand, and it stays across rounds and Breaks until the
     presenters pick another or «Auto». «Auto» is navy when on, white when off, and always shows its recommendation (the
     night’s steering: «↑ 6%» late, «↓ 5%» early; the lock in the Especial and the Desgraciat). The mark is Auto’s exact

@@ -8,7 +8,7 @@ import { knots, nearestStep, nearestStop, placeOf, ringedStop, stepFrom, RING_RE
 import { NIGHT, PACE } from '../../../engine/src/config.ts';
 import { HEAT_BANDS } from '../../../../console/logic/engine-rules.ts';
 import { activeHoldMode, holdPress } from '../../../../console/logic/hold-modes.ts';
-import { PACE_RAIL_STEPS_SEC, PACE_STOPS_SEC, autoPace, handleSec, paceStep } from '../../../../console/logic/pace-panel.ts';
+import { PACE_RAIL_STEPS_SEC, PACE_STOP_ICONS, PACE_STOPS_SEC, autoPace, handleSec, paceStep } from '../../../../console/logic/pace-panel.ts';
 import { phaseZones, zoneColumns, zoneMarks } from '../../../../console/logic/phase-zones.ts';
 import { AUTO_LIMITS, autoOutOfRoom, cloudView, headerChips, linksOf, nightDriftChip, phonesCount } from '../../../../console/logic/status.ts';
 import { S } from '../../../../console/strings.ts';
@@ -46,13 +46,15 @@ test('the Pace stops are 11 · 14 · 17 · 21 · 30 s, the sub-steps 15 · 19 ·
   assert.deepEqual([...PACE_PRESETS_SEC], [11, 14, 17, 21, 30]);
   assert.deepEqual(PACE_STEPS_SEC, [11, 14, 15, 17, 19, 21, 25, 30]);
   assert.deepEqual(PACE_STOPS_SEC, [30, 21, 17, 14, 11]);
+  assert.equal(PACE_STOP_ICONS[14], 'car');
+  assert.equal(S.pace.stopLabel(S.pace.names[14], 14), 'Ràpid, 14 s');
   assert.deepEqual(PACE_RAIL_STEPS_SEC, [30, 25, 21, 19, 17, 15, 14, 11]);
 });
 
 test('the rail: the stops evenly spaced, the sub-steps halfway, any value in proportion, beyond the ends held on it', () => {
   const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
   assert.deepEqual(ks.map((k) => [k.value, Math.round(k.place * 100) / 100]), [[30, 0.1], [25, 0.2], [21, 0.3], [19, 0.4], [17, 0.5], [15, 0.6], [14, 0.7], [11, 0.9]]);
-  assert.ok(Math.abs(placeOf(13.2, ks) - 0.7533) < 0.001, "Auto's 13,2 s, a quarter of the way from the rabbit to the rocket");
+  assert.ok(Math.abs(placeOf(13.2, ks) - 0.7533) < 0.001, "Auto's 13,2 s, a quarter of the way from the car to the rocket");
   assert.equal(placeOf(60, ks), 0);
   assert.equal(placeOf(8, ks), 1);
   assert.ok(placeOf(9.8, ks) > 0.97 && placeOf(9.8, ks) < 1, "Auto's fastest, 9,8 s (×0.7): past the rocket, still on the rail");
@@ -63,7 +65,7 @@ test('a tap or a drag settles on the nearest stop or sub-step; a tie goes to the
   const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
   assert.equal(nearestStep(0, ks), 30);
   assert.equal(nearestStep(0.42, ks), 19);
-  assert.equal(nearestStep(0.8, ks), 14, 'halfway between the rabbit and the rocket: the rabbit');
+  assert.equal(nearestStep(0.8, ks), 14, 'halfway between the car and the rocket: the car');
   assert.equal(nearestStep(0.81, ks), 11);
   assert.equal(nearestStep(1, ks), 11);
   // The handle's icon: the nearest stop, a tie to the slower (19 s shows the turtle).
@@ -79,7 +81,7 @@ test('‹ and › (and the laptop’s + and −) step to the next stop or sub-st
   assert.equal(stepFrom(14, 1, ks), 11);
   assert.equal(stepFrom(30, -1, ks), null);
   assert.equal(stepFrom(11, 1, ks), null);
-  assert.equal(stepFrom(13.2, -1, ks), 14, "from Auto's 13,2 s, ‹ goes to the rabbit");
+  assert.equal(stepFrom(13.2, -1, ks), 14, "from Auto's 13,2 s, ‹ goes to the car");
   assert.equal(stepFrom(13.2, 1, ks), 11);
   assert.equal(stepFrom(16, -1, ks), 17, 'from an off-step 16 s');
   assert.equal(stepFrom(16, 1, ks), 15);
@@ -117,15 +119,15 @@ test('the ring: on the stop whose ring the mark visibly touches (21 px + 8 px on
   const ks = knots(PACE_STOPS_SEC, PACE_RAIL_STEPS_SEC);
   assert.equal(RING_REACH_PX, 29);
   // The tablet lying down: a 340 px rail (options-13's table).
-  assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 340), 14, "Auto's usual 13,2 s rings the rabbit");
+  assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 340), 14, "Auto's usual 13,2 s rings the car");
   assert.equal(ringedStop(14.7, PACE_STOPS_SEC, ks, 340), 14);
-  assert.equal(ringedStop(15.1, PACE_STOPS_SEC, ks, 340), null, 'between the rabbit and the walker');
+  assert.equal(ringedStop(15.1, PACE_STOPS_SEC, ks, 340), null, 'between the car and the walker');
   assert.equal(ringedStop(17, PACE_STOPS_SEC, ks, 340), 17, "the Especial's 17 s");
   assert.equal(ringedStop(26, PACE_STOPS_SEC, ks, 340), 30);
   assert.equal(ringedStop(12.2, PACE_STOPS_SEC, ks, 340), 11);
   assert.equal(ringedStop(null, PACE_STOPS_SEC, ks, 340), null);
   assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 0), null, 'not laid out yet');
-  // Upright the rail is wider (536 px): the same 13,2 s sits 28.6 px from the rabbit, still ringed; 12,9 s isn't.
+  // Upright the rail is wider (536 px): the same 13,2 s sits 28.6 px from the car, still ringed; 12,9 s isn't.
   assert.equal(ringedStop(13.2, PACE_STOPS_SEC, ks, 536), 14);
   assert.equal(ringedStop(12.9, PACE_STOPS_SEC, ks, 536), null);
 });

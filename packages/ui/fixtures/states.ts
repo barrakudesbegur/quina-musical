@@ -794,14 +794,14 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   // console/options-13.html). Shot with the clock at 8:31 pm on 27 Dec (the Break at 8:47 pm), so the target end reads
   // 9:52 pm. Auto at its exact Pace (14 s × 0.94 = 13,2 s), by hand on a stop and a sub-step, the Especial, «Avança
   // sol» off, a Check and a Break Auto shortened to 2:25.
-  /** Auto on, the night 6 min late: «Auto ↑ 6%», the handle on the rabbit at 13,2 s, the mark in its dent. */
+  /** Auto on, the night 6 min late: «Auto ↑ 6%», the handle on the car at 13,2 s, the mark in its dent. */
   nightLate: (now) => ({ state: nightState(now, 81, 6, { paceFactor: 0.94, breakSec: 145 }) }),
   /** Auto on, 3 min early: «↓ 5%», the handle at 14,7 s. */
   nightEarly: (now) => ({ state: nightState(now, 81, -3, { paceFactor: 1.05, breakSec: 240 }) }),
-  /** By hand on the walker (17 s), 2 min late: a white «Auto» with its gold «↑ 6%», the rabbit ringed under the mark. */
+  /** By hand on the walker (17 s), 2 min late: a white «Auto» with its gold «↑ 6%», the car ringed under the mark. */
   nightHand: (now) => ({ state: nightHandState(nightState(now, 81, 2, { paceFactor: 0.94, breakSec: 145 }), 17) }),
-  /** By hand on the rabbit (14 s): the ring under the handle, the mark just beside the dent. */
-  nightHandRabbit: (now) => ({ state: nightHandState(nightState(now, 81, 7, { paceFactor: 0.94, breakSec: 145 }), 14) }),
+  /** By hand on the car (14 s): the ring under the handle, the mark just beside the dent. */
+  nightHandCar: (now) => ({ state: nightHandState(nightState(now, 81, 7, { paceFactor: 0.94, breakSec: 145 }), 14) }),
   /** By hand on a sub-step (19 s): the handle between the turtle and the walker, showing the turtle. */
   nightHandSub: (now) => ({ state: nightHandState(nightState(now, 81, 3, { paceFactor: 0.94, breakSec: 145 }), 19) }),
   /** The Especial in Auto: the lock, the handle on the walker (its own 17 s), the mark in its dent. */
