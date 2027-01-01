@@ -45,7 +45,7 @@
   const DEMO_STOPS = [
     { value: 1, icon: 'snail' as const, label: 'Lent' },
     { value: 3, icon: 'person-walking' as const, label: 'Normal' },
-    { value: 5, icon: 'car' as const, label: 'Ràpid' },
+    { value: 5, icon: 'car-front' as const, label: 'Ràpid' },
     { value: 7, icon: 'rocket' as const, label: 'Molt ràpid' },
   ];
 
