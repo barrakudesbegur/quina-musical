@@ -13,7 +13,7 @@ test('the gate: commands come only from the consoles and the cloud link; getJour
   for (const testMode of [false, true]) {
     for (const role of ALL_ROLES) {
       for (const cmd of COMMAND_NAMES.filter((c) => !isTestCommand(c))) {
-        const expected = role !== 'unknown' && COMMANDERS.includes(role) && (cmd !== 'getJournal' || role === 'cloud');
+        const expected = role !== 'unknown' && COMMANDERS.includes(role) && (cmd !== 'getJournal' || role === 'cloud') && !(testMode && cmd === 'setLiveCards');
         assert.equal(relayAcceptsCommand(cmd, role, testMode), expected, `${cmd} from ${role}${testMode ? ' (test mode)' : ''}`);
       }
     }
@@ -58,7 +58,11 @@ for (const testMode of [true, false]) {
         const mode = await p.hears((m) => m.type === 'relay.mode', 'relay.mode');
         assert.deepEqual(mode, { v: PROTOCOL_VERSION, type: 'relay.mode', test: testMode });
       }
+      await show.hears((m) => m.type === 'relay.plan', 'relay.plan');
+      assert.ok(show.heard.findIndex(m => m.type === 'relay.mode') < show.heard.findIndex(m => m.type === 'relay.plan'));
       // Each socket's commands, then a getState to know they have all been through (the relay forwards in order).
+      tablet.send({ v: 1, type: 'cloud.followed', cards: [1] });
+      cloud.send({ v: 1, type: 'cloud.followed', cards: [2] });
       tablet.send(cmd('testJump', 'tablet-jump', { round: 3 }));
       tablet.send(cmd('testReset', 'tablet-reset'));
       tablet.send(cmd('getState', 'tablet-done'));
@@ -67,6 +71,8 @@ for (const testMode of [true, false]) {
       cloud.send(cmd('getState', 'cloud-done'));
       await show.hears((m) => m.reqId === 'tablet-done', "the tablet's getState");
       await show.hears((m) => m.reqId === 'cloud-done', "the cloud's getState");
+      assert.deepEqual(show.heard.filter((m) => m.type === 'cloud.followed').map((m) => m.cards), testMode ? [] : [[2]]);
+      for (const p of [tablet, drum]) assert.ok(!p.heard.some((m) => m.type === 'cloud.followed'));
       const reached = show.heard.filter((m) => m.type === 'cmd').map((m) => m.reqId);
       assert.deepEqual(reached.filter((id) => id === 'tablet-jump' || id === 'tablet-reset'), testMode ? ['tablet-jump', 'tablet-reset'] : [], "a LAN console's test tools");
       assert.deepEqual(reached.filter((id) => id === 'cloud-jump' || id === 'cloud-reset'), [], 'never from the cloud link');

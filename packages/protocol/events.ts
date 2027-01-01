@@ -174,6 +174,10 @@ export interface GameSettings {
 }
 
 export interface CardsInfo {
+  /** Only the presenter console gets this. Absent on older shows and while rehearsing. */
+  liveGame?: string;
+  liveEditionMismatch?: true;
+  liveCards?: import('./live-cards.ts').LiveCards;
   /** The cards in play as entered, for example "1-180, 200-215". */
   inPlay: string;
   inPlayCount: number;
@@ -196,7 +200,7 @@ export interface CardsInfo {
    * have taken them out a moment before), each as ranges ("" for none). Null until one; not journaled. Optional in the
    * type only.
    */
-  lastRemove?: { reqId: string; removed: string; notIn: string } | null;
+  lastRemove?: { reqId: string; removed: string; notIn: string; excluded?: string } | null;
 }
 
 export interface PossibleWinner {
@@ -930,6 +934,8 @@ export interface ShowState {
 
 /** What `resumeAt` needs, plus `text`, the same as a short code to note on paper (protocol/resume.ts). */
 export interface ResumeToken {
+  /** Optional private paste for a spare, including the original draw field and the current list. */
+  recovery?: string;
   round: number;
   kind: RoundKind;
   /** The round's card type (the Queue depends on it). Optional in the type only: the engine always sends it; a token

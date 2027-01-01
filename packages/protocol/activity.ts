@@ -102,7 +102,9 @@ export function activityCommandFields(command: Readonly<Record<string, unknown>>
   for (const [key, value] of Object.entries(command)) {
     if (key === 'press') continue;
     if (key === 'v' || key === 'type' || key === 'cmd' || key === 'reqId' || key === 'from') continue;
-    out[key] = privateFields.has(key) ? (value === null || value === undefined || value === '' ? value : '(kept out)') : value;
+    // The Mac start sheet and the engine's resume command can both carry private card ranges.
+    const recovery = key === 'recovery' || (command.cmd === 'start' && key === 'code' && typeof value === 'string' && value.includes('|'));
+    out[key] = recovery || privateFields.has(key) ? (value === null || value === undefined || value === '' ? value : '(kept out)') : value;
   }
   return out;
 }

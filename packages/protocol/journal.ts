@@ -8,6 +8,7 @@
 // restarts fresh. PRIVATE as a whole: it holds the Queues and the Winners' names.
 import { DEFAULT_SIDE, defaultCardType, type AutoSounds, type CheckOutcome, type ClimbTarget, type MusicSet, type RoundKind, type ShowScene, type SoundSettings, type WinKind } from './vocabulary.ts';
 import { addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from './winner-register.ts';
+import { includeFollowed } from './live-cards.ts';
 import type { GameSettings, WinnerInfo } from './events.ts';
 
 /**
@@ -78,7 +79,9 @@ export interface RoundStartedEntry extends EntryBase {
  * to `position` already counted (their real times are unknown: they count from this entry's `atMs`).
  */
 export interface RoundResumedEntry extends EntryBase {
+  cardsAtShuffle?: string;
   kind: 'round.resumed';
+  spared?: number[];
   round: number;
   roundKind: RoundKind;
   /** As in `round.started`. */
@@ -100,6 +103,8 @@ export interface RoundResumedEntry extends EntryBase {
 /** A song landed and counts from now. */
 export interface SongLandedEntry extends EntryBase {
   kind: 'song.landed';
+  /** All standing cards were spared at this landing (D180). */
+  spared?: true;
   round: number;
   /** Its Queue index. */
   position: number;
@@ -134,7 +139,10 @@ export interface LineConfirmedEntry extends EntryBase {
 /** The cards in play changed (the ranges as entered; empty clears them). */
 export interface CardsSetEntry extends EntryBase {
   kind: 'cards.set';
+  /** Replace the spare's pre-paste phone history, including in the room. */
+  recovered?: true;
   ranges: string;
+  liveCards?: import('./live-cards.ts').LiveCards;
 }
 
 /** A setting changed. `settings` holds all of them, as they are now. */
@@ -290,6 +298,9 @@ export type JournalEntry =
   | LandingUndoneEntry
   | LineConfirmedEntry
   | CardsSetEntry
+  // Only previously unseen printed numbers, once per Game. Never a repeated snapshot per phone.
+  // Added IDs can include an earlier observation. An explicit empty list means no new cards in play.
+  | (EntryBase & { kind: 'cards.followed'; cards: number[]; added?: number[]; deferred?: true })
   | SettingsChangedEntry
   | SceneChangedEntry
   | ClaimOpenedEntry
@@ -311,6 +322,7 @@ type WithoutBase<E> = E extends unknown ? Omit<E, keyof EntryBase> : never;
 export type JournalEntryBody = WithoutBase<JournalEntry>;
 
 export interface RecordedLanding {
+  spared?: true;
   position: number;
   songId: number;
   atMs: number;
@@ -327,6 +339,8 @@ export interface LandedHook {
 
 /** The last round started, as the journal knows it (GameRecord.round): in play, or out of play the round before. */
 export interface RecordedRound {
+  /** The cards at the original Shuffle. Later observations never change its Queue or these ranges. */
+  cardsAtShuffle?: string;
   number: number;
   kind: RoundKind;
   /** The printed card type it plays. Optional in the type only: the reducer always fills it (defaultCardType(kind)
@@ -382,6 +396,7 @@ export interface GameRecord {
   /** The last entry's `seq` (0 for an empty journal). */
   seq: number;
   cardsInPlay: string;
+  liveCards?: import('./live-cards.ts').LiveCards;
   settings: JournalSettings | null;
   /** The last round started (`round.started`, `round.resumed`): the round in play, or out of play (F73: in a Break, at
    * the next round's intro, after the night) the round before. Null before the night's first Shuffle. */
@@ -570,6 +585,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       foldRecordHooks(record, entry.round);
       record.settings = { ...entry.settings };
       record.round = {
+        cardsAtShuffle: record.cardsInPlay,
         number: entry.round,
         kind: entry.roundKind,
         cardType: entry.cardType ?? defaultCardType(entry.roundKind),
@@ -597,6 +613,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       foldRecordHooks(record, entry.round);
       record.settings = { ...entry.settings };
       record.round = {
+        ...(entry.cardsAtShuffle !== undefined ? { cardsAtShuffle: entry.cardsAtShuffle } : {}),
         number: entry.round,
         kind: entry.roundKind,
         cardType: entry.cardType ?? defaultCardType(entry.roundKind),
@@ -608,7 +625,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
         position: entry.position,
         climbingTo: entry.roundKind === 'desgraciat' ? 'standing' : entry.lineConfirmedFrom != null ? 'bingo' : 'line',
         climbFrom: entry.lineConfirmedFrom ?? 0,
-        landings: entry.queue.slice(0, entry.position + 1).map((songId, position) => ({ position, songId, atMs: entry.atMs, undone: false })),
+        landings: entry.queue.slice(0, entry.position + 1).map((songId, position) => ({ position, songId, atMs: entry.atMs, undone: false, ...(entry.spared?.includes(position) ? { spared: true as const } : {}) })),
         shuffleSeed: entry.shuffleSeed,
         shuffleAttempts: entry.shuffleAttempts,
         ...(entry.drumSeed != null ? { drumSeed: entry.drumSeed } : {}),
@@ -624,7 +641,7 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       const round = currentRound(record, entry);
       if (round.queue[entry.position] !== entry.songId) throw new JournalError(`entry ${entry.seq}: song ${entry.songId} is not at Queue index ${entry.position}`);
       round.position = entry.position;
-      round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false, ...(entry.hookId != null ? { hookId: entry.hookId } : {}) });
+      round.landings.push({ position: entry.position, songId: entry.songId, atMs: entry.atMs, undone: false, ...(entry.spared ? { spared: true as const } : {}), ...(entry.hookId != null ? { hookId: entry.hookId } : {}) });
       return;
     }
     case 'landing.undone': {
@@ -640,8 +657,14 @@ function applyEntry(record: GameRecord, entry: JournalEntry): void {
       round.climbFrom = entry.fromPosition;
       return;
     }
+    case 'cards.followed':
+      if (!record.liveCards?.enabled) throw new JournalError(`entry ${entry.seq}: card detection is off`);
+      Object.assign(record, includeFollowed(record.liveCards, record.cardsInPlay, entry.cards, entry.deferred ? [] : entry.added ?? entry.cards));
+      return;
     case 'cards.set':
       record.cardsInPlay = entry.ranges;
+      if (entry.liveCards) record.liveCards = structuredClone(entry.liveCards);
+      else delete record.liveCards;
       return;
     case 'prizes.revealed':
       if (!record.prizesRevealed.some((r) => r.round === entry.round && r.by === entry.by)) record.prizesRevealed.push({ round: entry.round, by: entry.by });

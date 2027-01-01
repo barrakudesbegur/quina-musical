@@ -66,3 +66,13 @@ test('a valid card that is not among the cards in play is flagged as not sold, f
     ],
   );
 });
+
+test('a pending phone observation is not in play until its neighbour admits both', () => {
+  const b = new JournalBuilder('g-pending').cards('').startRound().land(1);
+  b.entries.push({ kind: 'cards.followed', gameId: b.gameId, seq: b.entries.length + 1, atMs: b.nowMs, cards: [100], added: [] });
+  b.decide(b.claim(100, 'line'), 'valid', 'complete');
+  b.entries.push({ kind: 'cards.followed', gameId: b.gameId, seq: b.entries.length + 1, atMs: b.nowMs, cards: [103], added: [100, 103] });
+  b.decide(b.claim(100, 'line'), 'valid', 'complete');
+  b.decide(b.claim(103, 'line'), 'valid', 'complete');
+  assert.deepEqual(flaggedDecisions(b.entries).map(f => f.cardId), [100]);
+});

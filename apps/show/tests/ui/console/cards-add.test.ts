@@ -190,3 +190,11 @@ test('«Treu»: its button, its command in the console, and its toast name', () 
   assert.ok((CONSOLE_COMMANDS as readonly string[]).includes('removeCardsInPlay'));
   assert.equal(commandText('removeCardsInPlay'), 'Treure cartrons');
 });
+
+test('live detection can also exclude numbers before their first observation', () => {
+  assert.equal(cardsToRemove('1-4', '5', PRINTED).ranges, null, 'manual-only mode is unchanged');
+  assert.equal(cardsToRemove('1-4', '5', PRINTED, []).ranges, '5');
+  assert.equal(cardsToRemove('1-4', '5', PRINTED, [5]).ranges, null);
+  assert.deepEqual(cardsToRemove('1-4', '4-6', PRINTED, [5]).removed, [4, 6]);
+  assert.equal(cardsToRemove('1-4', '501', PRINTED, []).ranges, null);
+});

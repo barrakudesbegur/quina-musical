@@ -515,8 +515,9 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         const drum = latestDrum.current();
         if (drum && receives(self, 'drum')) peer.send(drum);
         for (const text of screens.hello(self.role)) peer.send(text);
-        peer.send(JSON.stringify(planMessage(PLAN.current())));
+        // The show's plan can start phone detection. Establish rehearsal isolation first.
         peer.send(JSON.stringify(relayModeMessage(TEST_MODE)));
+        peer.send(JSON.stringify(planMessage(PLAN.current())));
         if (isConsole(self)) for (const [clientId, status] of remoteStatuses) if (clientId !== self.clientId) peer.send(JSON.stringify(status));
         if (isConsole(self)) peer.send(linkCloudText());
         if (isConsole(self) && secureAddress?.url) peer.send(JSON.stringify(relaySecureMessage(secureAddress.url)));
@@ -531,6 +532,13 @@ export async function startRelay(opts: RelayOptions): Promise<Relay> {
         // Its drops too (the remote's range, wii/drops.ts): every console's chip and the Mac app warn of them.
         const { clientId: _from, ...report } = status;
         rememberRemote(peer, self.clientId, report);
+        return;
+      }
+      // Observations are never console commands. Only the laptop's link can deliver them, to
+      // the engine alone. The engine checks game, edition, activation and printed card IDs.
+      if (message.type === 'cloud.followed') {
+        if (self.role !== 'cloud' || TEST_MODE) return;
+        for (const [other, info] of clients) if (info.role === 'show' && other.open) other.send(JSON.stringify(message));
         return;
       }
       // The consoles connected to the cloud (D234's lock through it): kept per link socket, sent out in relay.clients.

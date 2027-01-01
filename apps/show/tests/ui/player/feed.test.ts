@@ -146,7 +146,7 @@ class FakeVisibility implements VisibilitySource {
   }
 }
 
-function setup(cards: number[] = [57, 123]) {
+function setup(cards: number[] = [57, 123], edition?: string) {
   const sockets: FakeSocket[] = [];
   const timers = new FakeTimers();
   const line = new FakeTimers();
@@ -154,6 +154,7 @@ function setup(cards: number[] = [57, 123]) {
   let now = 1_000_000;
   const feed = new CloudFeed({
     url: 'wss://h/feed',
+    edition,
     cards,
     createSocket: (u) => {
       const s = new FakeSocket(u);
@@ -170,6 +171,40 @@ function setup(cards: number[] = [57, 123]) {
   feed.subscribe((u) => updates.push(u));
   return { feed, sockets, timers, line, visibility, updates, advance: (ms: number) => (now += ms) };
 }
+
+test('an open subscription confirms each new Game once, after receiving its matching snapshot', () => {
+  const { feed, sockets } = setup([100], '26');
+  feed.start();
+  const socket = sockets[0];
+  socket.open();
+  socket.deliver(snapshot(1));
+  socket.deliver({ ...snapshot(2), state: { ...emptyPublicState('27'), gameId: 'other-edition' } });
+  socket.deliver({ ...snapshot(3), state: { ...emptyPublicState('26'), gameId: 'old', scene: 'after' } });
+  const next = { ...emptyPublicState('26'), gameId: 'next' };
+  socket.deliver({ ...snapshot(4), state: next });
+  socket.deliver({ ...snapshot(5), state: next });
+  assert.equal(sockets.length, 1);
+  assert.deepEqual(socket.sent.map(m => JSON.parse(m).gameId), ['g', 'next']);
+});
+
+test('a waiting phone confirms the Game on its first live snapshot and again on a fresh subscription', () => {
+  const { feed, sockets } = setup([57], '26');
+  feed.start();
+  sockets[0].open();
+  sockets[0].deliver({ ...snapshot(1), state: emptyPublicState('26') });
+  assert.deepEqual(sockets[0].sent, []);
+  sockets[0].deliver(snapshot(2));
+  sockets[0].deliver(snapshot(3));
+  assert.deepEqual(sockets[0].sent.map((m) => JSON.parse(m)), [{ v: 1, type: 'phone.following', gameId: 'g', edition: '26' }]);
+  feed.setCards([1, 2]);
+  sockets[1].open();
+  sockets[1].deliver(snapshot(4));
+  assert.deepEqual(sockets[1].sent, sockets[0].sent);
+  feed.setCards([3]);
+  sockets[2].open();
+  sockets[2].deliver({ ...snapshot(5), state: { ...emptyPublicState('27'), gameId: 'other' } });
+  assert.deepEqual(sockets[2].sent, []);
+});
 
 test('CloudFeed connects with the cards, goes online with the first snapshot, follows deltas', () => {
   const { feed, sockets, updates } = setup();

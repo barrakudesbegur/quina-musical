@@ -3,7 +3,7 @@
 // because a refused entry stops the laptop's uploads and with them the phones (docs/requirements/operations.md,
 // D65). It flags instead, in Admin's Games and the export:
 // - a card accepted although its Check didn't pass (a win by hand from a Review, or an older journal's override);
-// - a card accepted although it isn't among the cards in play: not sold (`notSold`, as the console warns).
+// - a card accepted outside the list in play (legacy reason `notSold`). A phone observation cannot establish a sale.
 // Pure.
 import { isPassingOutcome, parseCardRanges, type CheckOutcome, type JournalEntry, type WinKind } from '@quina/protocol';
 
@@ -25,15 +25,20 @@ export interface FlaggedDecision {
 
 /**
  * Accepted claims to look at, in journal order. `notPassing` needs the journalled outcome (an older journal has
- * none); `notSold` needs the cards in play (`cards.set`) to be journalled before the decision.
+ * none); `notSold` needs the cards in play (`cards.set`, `cards.followed`) to be journalled before the decision.
  */
 export function flaggedDecisions(entries: readonly JournalEntry[]): FlaggedDecision[] {
   const opened = new Map<string, { cardId: number; kind: WinKind }>();
+  let excluded = new Set<number>();
   let inPlay: Set<number> | null = null;
   const flagged: FlaggedDecision[] = [];
   for (const entry of entries) {
-    if (entry.kind === 'cards.set') inPlay = cardsInPlay(entry.ranges);
-    else if (entry.kind === 'claim.opened') opened.set(entry.claimId, { cardId: entry.cardId, kind: entry.winKind });
+    if (entry.kind === 'cards.set') {
+      inPlay = cardsInPlay(entry.ranges);
+      excluded = new Set(entry.liveCards?.excluded);
+    } else if (entry.kind === 'cards.followed' && !entry.deferred) {
+      for (const id of entry.added ?? entry.cards) if (!excluded.has(id)) inPlay?.add(id);
+    } else if (entry.kind === 'claim.opened') opened.set(entry.claimId, { cardId: entry.cardId, kind: entry.winKind });
     else if (entry.kind === 'claim.decided' && entry.verdict === 'valid') {
       const claim = opened.get(entry.claimId);
       if (!claim) continue;
@@ -48,7 +53,7 @@ export function flaggedDecisions(entries: readonly JournalEntry[]): FlaggedDecis
   return flagged;
 }
 
-/** The cards in play a `cards.set` names; null when its ranges can't be read (then nothing is flagged as not sold). */
+/** The cards in play a `cards.set` names; null when its ranges can't be read (then nothing is flagged as outside the list). */
 function cardsInPlay(ranges: string): Set<number> | null {
   try {
     return new Set(parseCardRanges(ranges));

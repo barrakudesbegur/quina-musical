@@ -21,6 +21,7 @@
 //                  cloud.need    entries are missing: send again from fromSeq
 //                  cloud.conflict the cloud has a different entry `seq` for this Game: stop uploading, a person decides
 //                  cloud.refused a message it could not take (bad shape, broken entry)
+//                  cloud.followed private card observations since activation, including catch-up on hello
 //                  cloud.command a console's command (checked), for the show: the link hands it to the relay
 //                  cloud.consoles how many consoles listen through the cloud (the link forwards more while > 0), and
 //                                their ids (`cloud:<hello clientId>`, D234's lock): on the link's hello and whenever a
@@ -309,7 +310,7 @@ export interface CloudActivityAck {
   nowMs: number;
 }
 
-export type CloudMessage = CloudSpotify | CloudActivityAck | CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
+export type CloudMessage = (import('@quina/protocol').FollowedCards & { nowMs: number }) | CloudSpotify | CloudActivityAck | CloudWelcome | CloudAck | CloudNeed | CloudConflict | CloudRefused | CloudCommand | CloudConsoles | CloudScreens | CloudPlan | CloudJournal | CloudResume | CloudNotice;
 
 export const CLOSE = Object.freeze({
   /** Another laptop connected and took over: don't reconnect. */
@@ -481,5 +482,5 @@ export function linkMessage<M extends LinkMessage>(body: Omit<M, 'v' | 'sentAtMs
 export function isCloudMessage(value: unknown): value is CloudMessage {
   if (!isRecord(value) || value.v !== PROTOCOL_VERSION || typeof value.type !== 'string') return false;
   if (value.type === 'cloud.spotify') return readSpotifyControl(value.control) !== null;
-  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume', 'cloud.notice', 'cloud.activityAck'].includes(value.type);
+  return ['cloud.welcome', 'cloud.ack', 'cloud.need', 'cloud.conflict', 'cloud.refused', 'cloud.command', 'cloud.followed', 'cloud.consoles', 'cloud.screens', 'cloud.plan', 'cloud.journal', 'cloud.resume', 'cloud.notice', 'cloud.activityAck'].includes(value.type);
 }

@@ -82,7 +82,7 @@ export interface GameSummary {
    * gives the whole Queue; organizers only, never on a screen by default.
    */
   resumePoint: ResumeToken | null;
-  /** Accepted claims to look at: their Check didn't pass (a win by hand, D121) or their card wasn't sold (domain/flags.ts). Usually empty. */
+  /** Accepted claims to look at: their Check didn't pass (a win by hand, D121) or their card was outside the list in play (domain/flags.ts). Usually empty. */
   flaggedDecisions: FlaggedDecision[];
 }
 

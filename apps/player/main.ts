@@ -81,7 +81,7 @@ async function createFeed(choice: FeedChoice): Promise<PlayerFeed> {
     const { DevRelayFeed } = await import('./feed/relay-feed.ts');
     return new DevRelayFeed();
   }
-  return new CloudFeed({ url: defaultFeedBase(location), visibility: document, onBuild: (build) => builds.heard(build) });
+  return new CloudFeed({ url: defaultFeedBase(location), edition, visibility: document, onBuild: (build) => builds.heard(build) });
 }
 
 /** A demo runs on memory storage holding the demo's cards, so it never touches the player's real ones. */

@@ -55,7 +55,7 @@ const NIGHT = planOf(['normal', 'desgraciat', 'normal']);
 /** The doors of a night on QUEUE, with `plan` (none: a dev run) and the runtime's `env` hooks. */
 function doors(plan: GamePlan | null = NIGHT, env: Partial<Env> = {}): Harness {
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: false, env });
-  if (plan) h.show.setPlan(plan);
+  if (plan) h.setPlan(plan);
   h.send('unlock');
   return h;
 }
@@ -285,7 +285,7 @@ dataTest("an older engine's journal that drew round 1 at boot: at round 1's intr
   expectOutOfPlay('round 1 intro', intro, NIGHT, { previous: null, next: comingRound(NIGHT, 1) });
   // A restart from that journal comes back to the same reading.
   const r = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', restore: replayJournal(journalOf(h.log)), startSec: 0.5 });
-  r.show.setPlan(NIGHT);
+  r.setPlan(NIGHT);
   expectOutOfPlay('round 1 intro, restarted', r.show.snapshot(), NIGHT, { previous: null, next: comingRound(NIGHT, 1) });
 });
 
@@ -310,7 +310,7 @@ dataTest("no work on a finished Queue: from a Bingo's Celebration to the next Sh
     seed: 3, cards: allCards, cardsInPlay: '1-200', fixedQueue: QUEUE, settings: { autoAdvance: false }, shuffled: false,
     decoded: (id) => !(decoding && id === after), env: { random: () => (draws++, random()) },
   });
-  h.show.setPlan(NIGHT);
+  h.setPlan(NIGHT);
   h.send('unlock');
   toBingo(h);
   assert.equal(h.show.queue[h.show.position + 1], after);
@@ -442,7 +442,7 @@ dataTest('a Pace picked at the doors is the one round 1 starts with; with none, 
 dataTest('no resume code out of play: none at the doors, in a Break, at an intro or after the night; one from each Shuffle (Q36)', () => {
   // A drawn Queue (the fixed test Queue has no code).
   const h = setup({ seed: 3, cards: allCards, cardsInPlay: '1-200', settings: { autoAdvance: false }, shuffled: false });
-  h.show.setPlan(NIGHT);
+  h.setPlan(NIGHT);
   h.send('unlock');
   const code = () => h.show.snapshot().resume?.text ?? null;
   assert.equal(code(), null, 'the doors');

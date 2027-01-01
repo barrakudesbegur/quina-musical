@@ -28,5 +28,6 @@ export * from './tablet.ts';
 export * from './site-version.ts';
 export * from './activity.ts';
 export * from './phone.ts';
+export * from './live-cards.ts';
 export * from './review.ts';
 export * from './lan-address.ts';

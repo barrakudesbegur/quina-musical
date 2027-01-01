@@ -3,7 +3,7 @@
 // Known fields must have the right type; extra fields are allowed, so an additive protocol change doesn't stall
 // uploads. An unknown `kind` is refused, because the cloud can't replay what it doesn't know.
 // There is one checker per kind, so tsc flags a kind added to the protocol until it gets one here.
-import { CHECK_OUTCOMES, MUSIC_SETS, PHONE_MOTION_MODES, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
+import { arePhoneCards, CHECK_OUTCOMES, MUSIC_SETS, PHONE_MOTION_MODES, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
 import { CLOUD } from '../config.ts';
 import { isEffectSelection } from '@quina/protocol';
 
@@ -131,6 +131,8 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
     side,
   },
   'round.resumed': {
+    cardsAtShuffle: optional(text(2000, true)),
+    spared: optional(songIds),
     round,
     roundKind,
     queue: songIds,
@@ -146,10 +148,21 @@ const KINDS: Record<JournalEntryKind, Record<string, FieldCheck>> = {
     cardType,
     side,
   },
-  'song.landed': { round, position, songId: integer(0) },
+  'song.landed': { round, position, songId: integer(0), spared: optional(value => value === true ? null : 'true when present') },
   'landing.undone': { round, position, songId: integer(0) },
   'line.confirmed': { round, fromPosition: integer(-1, 4999) },
-  'cards.set': { ranges: text(2000, true) },
+  'cards.followed': {
+    deferred: optional((value) => value === true ? null : 'true when present'),
+    cards: (value) => arePhoneCards(value) && value.length && new Set(value).size === value.length ? null : 'distinct phone card numbers',
+    added: optional((value) => arePhoneCards(value) && new Set(value).size === value.length ? null : 'distinct added card numbers'),
+  },
+  'cards.set': {
+    ranges: text(2000, true),
+    recovered: optional(value => value === true ? null : 'true when present'),
+    liveCards: optional((value) => !isRecord(value) || !arePhoneCards(value.seen) || !arePhoneCards(value.excluded) ||
+      (value.inferred !== undefined && !arePhoneCards(value.inferred))
+      ? 'live card numbers' : fieldsError(value, { edition: text(2), enabled: boolean, since: integer(1) })),
+  },
   // `targetEndMs`: the round's target set again («Auto» picked during a round, Q35); absent otherwise.
   'settings.changed': { settings, targetEndMs: optional(finite) },
   // `sinceMs`: back in a scene it had left (F56: Enrere at a round's intro, back to the Break), since when it was on.

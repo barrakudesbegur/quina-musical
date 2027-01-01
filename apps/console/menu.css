@@ -3254,7 +3254,12 @@
     color: var(--sub);
     min-height: 37px;
   }
+  .console .desk .code-value {
+    flex: 1;
+    min-width: 0;
+  }
   .console .desk .code output {
+    display: block;
     user-select: all;
     -webkit-user-select: all;
     color: var(--fg);

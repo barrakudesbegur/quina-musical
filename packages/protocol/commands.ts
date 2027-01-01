@@ -173,6 +173,8 @@ export const COMMANDS = Object.freeze({
   /** A claimed Line passed its Check: the Phase starts climbing towards the Bingo. A manual override for when
    * no Check was run (a valid Line's cue confirms it by itself); allowed in play and in the Celebration. */
   confirmLine: {},
+  /** Opt this Game into following anonymous phone card numbers. Pausing keeps the current list. */
+  setLiveCards: { targetGame: { type: 'string', maxLength: 100 }, on: { type: 'boolean' } },
   /** Cards in play for the whole game, as ranges ("1-180, 200-215, 400-460"); empty clears them. */
   setCardsInPlay: { ranges: { type: 'string', allowEmpty: true, maxLength: 2000 } },
   /**
@@ -224,6 +226,7 @@ export const COMMANDS = Object.freeze({
    * position) is refused as `cannotResume` instead of resumed wrongly.
    */
   resumeAt: {
+    recovery: { type: 'string', optional: true, maxLength: 14200 },
     round: { type: 'integer', min: 1, max: 20 },
     kind: { type: 'string', oneOf: ROUND_KINDS },
     shuffleSeed: { type: 'integer', min: 0, max: 4294967295 },

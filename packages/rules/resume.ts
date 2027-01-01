@@ -2,7 +2,7 @@
 // while a round is in play (`state.resume`, PRIVATE to tablets; none between rounds, Q36), for example "Q3N-4K7XM2P-17-S41-L12". The console keeps the latest
 // one on this device, so a replacement laptop can be resumed from the tablet even with the old laptop and
 // the cloud gone. Presenters can also type a code noted on paper. Pure: storage and sending live in the model.
-import { formatResumeToken, parseResumeToken, type CommandFields, type ResumePoint, type ResumeToken, type RoundKind } from '@quina/protocol';
+import { formatResumeToken, parseResumeToken, readRecoveryCards, type CommandFields, type ResumePoint, type ResumeToken, type RoundKind } from '@quina/protocol';
 
 export interface ResumeDraft {
   point: ResumePoint | null;
@@ -15,6 +15,11 @@ export interface ResumeDraft {
 export function readResume(raw: string): ResumeDraft {
   const trimmed = raw.trim();
   if (!trimmed) return { point: null, text: null, error: 'empty' };
+  if (trimmed.includes('|')) {
+    const saved = readRecoveryCards(trimmed);
+    return saved ? { point: { ...saved.point, recovery: trimmed }, text: saved.code, error: null }
+      : { point: null, text: null, error: 'invalid' };
+  }
   const point = parseResumeToken(trimmed);
   if (!point) return { point: null, text: null, error: 'invalid' };
   return { point, text: formatResumeToken(point), error: null };
@@ -26,6 +31,7 @@ export function resumeCommand(point: ResumePoint): CommandFields['resumeAt'] {
     round: point.round,
     kind: point.kind,
     shuffleSeed: point.shuffleSeed,
+    ...(point.recovery ? { recovery: point.recovery } : {}),
     position: point.position,
     lineConfirmedFrom: point.lineConfirmedFrom,
     lastSongId: point.lastSongId,
@@ -42,7 +48,7 @@ export function resumeCommand(point: ResumePoint): CommandFields['resumeAt'] {
  * else what was kept before (a snapshot without one, as a replacement laptop's at the doors, changes nothing).
  */
 export function nextSavedCode(saved: string | null, live: ResumeToken | null | undefined, afterRound = false): string | null {
-  return live?.text ?? (afterRound ? null : saved);
+  return live?.recovery ?? live?.text ?? (afterRound ? null : saved);
 }
 
 /** What the preview shows, in counting terms (songs are numbered from 1 on screen). */

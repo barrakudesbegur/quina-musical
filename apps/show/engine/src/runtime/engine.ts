@@ -17,6 +17,7 @@ import {
   checkGamePlan,
   isPoolId,
   isRelayMode,
+  isFollowedCards,
   isSide,
   isTestCommand,
   makeCommand,
@@ -333,7 +334,11 @@ export function createEngine(host: EngineHost, options: EngineOptions): Engine {
     if (activity) recordSafely(() => activity.begin(created, round && resumedFrom ? { from: resumedFrom, round: round.number, position: round.position } : null), recordError);
     if (round) host.log.info(`resumed game ${created.gameId} (${resumedFrom}): round ${round.number}, song ${round.position + 1} of ${round.queue.length}`);
     bus.on((message, { local }) => {
-      if (!local && isRelayMode(message)) core.relayTestMode = message.test;
+      if (!local && isRelayMode(message)) {
+        core.relayTestMode = message.test;
+        created.rehearsal = message.test;
+      }
+      if (!local && isFollowedCards(message)) core.run(created.followCards(message));
       if (!local && isRecord(message) && message.type === 'cmd' && testToolAllowed(message.cmd)) command(created, message);
       if (!local && isRecord(message) && message.type === 'relay.tabletPong') probe.acknowledge(message.clientId, message.sent);
       // Who is connected: a two-level button held on a console that left is let go (D234).

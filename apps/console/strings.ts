@@ -323,9 +323,9 @@ export const S = {
     /** How far a possible winner's win is: "ara" (it has it), "+4". */
     at: (n: number) => (n === 0 ? 'ara' : `+${n}`),
     winnerLabel: (cardId: number, kind: string, n: number) => `#${cardId}, ${kind}, ${n === 0 ? 'ja la té' : `d'aquí a ${n} cançons`}`,
-    notSold: 'No venut',
-    notSoldLong: 'No registrat com a venut',
-    noCardsInPlay: "No hi ha cartrons en joc registrats: no es pot avisar dels que no s'han venut.",
+    notSold: 'Fora de la llista',
+    notSoldLong: 'No consta a la llista de cartrons en joc',
+    noCardsInPlay: 'Encara no hi ha cap cartró a la llista.',
     inPlayError: 'Els cartrons en joc no es poden llegir.',
     /** The upcoming songs (D170): each one's distance, and what it brings. */
     upcoming: 'Les properes, en ordre',
@@ -404,7 +404,7 @@ export const S = {
     clearCard: 'Un altre cartró',
     hint: 'El número del cartró. ↵ el mostra: les cançons que han sonat i les que no, només aquí.',
     showFuture: 'Mostra el futur',
-    notSold: 'No venut',
+    notSold: 'Fora de la llista',
     noCards: 'Falten els cartrons impresos (cards.json): no es pot mirar cap cartró.',
     unknownCard: (id: number) => `No hi ha cap cartró #${id}.`,
     otherRound: (id: number, type: string) => `El #${id} és un cartró ${type}: no juga aquesta quina.`,
@@ -485,7 +485,7 @@ export const S = {
     legend: '✓ no ha sonat · ✗ ha sonat',
     noCard: 'Sense el cartró a la tauleta: el portàtil el comprova en començar.',
     verdict: {
-      standing: 'Dempeus: cap de les 12 ha sonat. Afegit.',
+      standing: 'Dempeus. Afegit.',
       unchecked: 'Afegit. El portàtil el comprova.',
       duplicate: 'Ja és a la final.',
     } satisfies Partial<Record<FinaleVerdict, string>>,
@@ -547,7 +547,7 @@ export const S = {
       unknownCard: 'Aquest cartró no existeix',
     },
     warnings: {
-      notSold: 'No registrat com a venut',
+      notSold: 'Fora de la llista de cartrons en joc',
       completeSince: (n: number, kind: WinKind) => `${kind === 'standing' ? "L'únic dempeus" : 'Complet'} ${n === 0 ? 'amb l’última cançó' : n === 1 ? 'fa una cançó' : `fa ${n} cançons`}`,
     },
     /** The verdict under the card, on a fail: a big ✗ and the word, beside the song that failed it. */
@@ -1202,7 +1202,8 @@ export const S = {
     intervalEnd: 'Final del descans',
     setAutoSound: 'Sons automàtics',
     soundTest: 'Prova de so',
-    addCardsInPlay: 'Cartrons venuts',
+    setLiveCards: 'Detecció de cartrons',
+    addCardsInPlay: 'Cartrons en joc',
     removeCardsInPlay: 'Treure cartrons',
     twoLevelHold: 'Parlem o Aguanta',
     padOpen: 'Teclat obert',

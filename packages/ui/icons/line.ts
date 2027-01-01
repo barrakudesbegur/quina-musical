@@ -56,6 +56,7 @@ export const LINE_ICONS = {
   /** Back one step: a hooked arrow (Enrere). */
 
   send: ['M21 3 3 10.1 11 13l2.9 8L21 3Z','M11 13 20.5 3.5'],
+  copy: [roundRect(8, 8, 13, 13, 2), 'M4 16H3.5Q2 16 2 14.5V4Q2 2 4 2H14.5Q16 2 16 3.5V4'],
   notebook: ['M6 3H18Q20 3 20 5V19Q20 21 18 21H6Q5 21 5 20V4Q5 3 6 3Z','M3 7H7M3 12H7M3 17H7M11 8H16M11 12H14'],
   user: ['M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z','M4 21v-1a8 6.5 0 0 1 16 0v1Z'],
   undo: ['M9 14L4 9l5-5', 'M4 9h10a6 6 0 0 1 0 12h-3'],

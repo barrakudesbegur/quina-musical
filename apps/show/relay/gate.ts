@@ -12,6 +12,7 @@ export const COMMANDERS: readonly Role[] = ['tablet', 'admin', 'cloud'];
  */
 export function relayAcceptsCommand(cmd: unknown, role: Role | 'unknown', testMode: boolean): boolean {
   if (role === 'unknown' || !COMMANDERS.includes(role)) return false;
+  if (cmd === 'setLiveCards' && testMode) return false;
   if (cmd === 'getJournal') return role === 'cloud';
   if (isTestCommand(cmd)) return testMode && role !== 'cloud';
   return true;

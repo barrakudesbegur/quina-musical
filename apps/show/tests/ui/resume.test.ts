@@ -61,3 +61,31 @@ test('the preview counts songs from 1', () => {
   const fresh = readResume('Q1E-0000000--1').point!;
   assert.deepEqual(resumeSummary(fresh), { round: 1, kind: 'special', counted: 0, lastSongId: null, lineFromSong: null });
 });
+
+test('the private recovery line stays paired with its short code and keeps ranges out of activity', async () => {
+  const { activityCommandFields, recoveryWithCards } = await import('@quina/protocol');
+  const recovery = recoveryWithCards(token.text, '1-8', '1-8, 10');
+  assert.equal(readResume(recovery).point?.recovery, recovery);
+  assert.equal(readResume(recovery).text, token.text);
+  assert.equal(nextSavedCode(null, { ...token, recovery }), recovery);
+  assert.equal(nextSavedCode(recovery, null), recovery, 'a spare at the doors');
+  assert.equal(nextSavedCode(recovery, token), token.text, 'a newer bare code replaces the entire previous pair');
+  assert.equal(nextSavedCode(recovery, null, true), null, 'the break clears both');
+  for (const bad of [token.text + '|1', token.text + '|0|1', token.text + '|1|99-999999', recovery + '|1']) {
+    assert.equal(readResume(bad).error, 'invalid');
+  }
+  assert.equal(activityCommandFields({ cmd: 'resumeAt', recovery }).recovery, '(kept out)');
+  assert.equal(activityCommandFields({ cmd: 'start', code: recovery }, new Set()).code, '(kept out)');
+});
+
+test('private detection metadata is bounded, validates its relationships and carries no activation', async () => {
+  const { recoveryWithCards, readRecoveryCards } = await import('@quina/protocol');
+  const seen = Array.from({ length: 5000 }, (_, i) => 2 * i + 1);
+  const live = { edition: '26', enabled: false, seen, excluded: [3], inferred: [2] };
+  const full = recoveryWithCards(token.text, '1', '1-2', { ...live });
+  assert.ok(full.length < 2600);
+  assert.deepEqual(readRecoveryCards(full)?.live, live);
+  for (const meta of ['26?|1|3|2|', '26+|1|1|2|', '26+|1||3|', '26+|1||1|', '26+|0|||', '26+|1|||0', '26+|1|2|', '26+|~ab|||']) {
+    assert.equal(readResume(token.text + '|1|1-2|' + meta).error, 'invalid');
+  }
+});

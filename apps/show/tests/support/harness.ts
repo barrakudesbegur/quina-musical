@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_SIDE, defaultCardType, makeCommand } from '@quina/protocol';
-import type { CardTypeSides, CommandArgs, CommandName, GameRecord, GameSettings, JournalEntry, RoundKind } from '@quina/protocol';
+import type { CardTypeSides, CommandArgs, CommandName, GamePlan, GameRecord, GameSettings, JournalEntry, RoundKind } from '@quina/protocol';
 import { Show } from '../../engine/src/show/show.ts';
 import type { Effect, Env, SongInfo } from '../../engine/src/show/show.ts';
 import { FLOW } from '../../engine/src/config.ts';
@@ -97,6 +97,12 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
   const show = new Show({ env, songs: catalog, settings, cards, cardTypes, cardsInPlay, fixedQueue, restore, restoreJournal });
   if (shuffled && !restore) shuffleRound1(show, { keepPace: settings.pace != null });
   const log: Effect[] = [...show.flush()];
+  // The runtime runs every effect of a relay plan, including initial detection and volume journal entries.
+  const setPlan = (plan: GamePlan | null) => {
+    const out = show.setPlan(plan);
+    log.push(...out);
+    return out;
+  };
   // Any message, as a remote might send it.
   const dispatch = (message: unknown) => {
     const out = show.command(message);
@@ -168,6 +174,6 @@ export function setup({ seed = 1, decoded = () => true, settings = {}, cards = [
     }
     return out;
   };
-  return { show, clock, env, send, dispatch, advance, until, answer, hearAnswer, log, pressToCue, pressCue, throughPlaque, checkAll };
+  return { show, clock, env, setPlan, send, dispatch, advance, until, answer, hearAnswer, log, pressToCue, pressCue, throughPlaque, checkAll };
 }
 export type Harness = ReturnType<typeof setup>;

@@ -134,10 +134,19 @@
   <CardsAdd
     issue={attention.sold}
     inPlay={snap?.cards.inPlay ?? ''}
+    live={snap?.cards.liveCards}
+    onlive={snap?.cards.liveGame && !model.testMode ? (on) => {
+      const targetGame = snap?.cards.liveGame;
+      if (targetGame) model.act('setLiveCards', { targetGame, on });
+    } : undefined}
+    liveOffline={!model.show.demo && links.feed !== 'up'}
+    liveDisabled={!model.can('setLiveCards')}
+    liveMismatch={snap?.cards.liveEditionMismatch}
     count={snap?.cards.inPlayCount ?? 0}
     rules={{ known: model.padRules.known, max: CONSOLE.cardMax }}
-    special={(id) => model.catalog?.cards.get(id)?.type === 'especial'}
+    typeOf={(id) => model.catalog?.cards.get(id)?.type}
     {code}
+    recovery={snap?.resume ? snap.resume.recovery : model.savedRecovery?.includes('|') ? model.savedRecovery : null}
     saved={!snap?.resume || !model.online}
     disabled={!model.can('addCardsInPlay')}
     removeDisabled={!model.can('removeCardsInPlay')}

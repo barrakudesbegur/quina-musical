@@ -97,7 +97,7 @@ test('a late or reconnected tablet gets every counted song, without asking for t
 // ---------------------------------------------------------------------------------------- the scene rules
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
   // The rehearsal test tools too (TEST_COMMANDS, gated by the relay's --test and the page's relay.mode).
-  const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setCardsInPlay', 'addCardsInPlay', 'removeCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'winnerAdd', 'winnerArchive', 'revealPrizes', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump', 'testPreview', 'setAnnounce'];
+  const ANY: CommandName[] = ['unlock', 'getState', 'getJournal', 'getUpcoming', 'setPace', 'setGame', 'setAutoSound', 'setVolume', 'setLiveCards', 'setCardsInPlay', 'addCardsInPlay', 'removeCardsInPlay', 'sfx', 'overrideNextRecipe', 'panic', 'pause', 'endGame', 'winnerInfo', 'winnerAdd', 'winnerArchive', 'revealPrizes', 'twoLevelHold', 'padOpen', 'padPress', 'testReset', 'testJump', 'testPreview', 'setAnnounce'];
   const PLAY: CommandName[] = ['next', 'back', 'hold', 'suspense', 'confirmLine', 'toggleClaimPad'];
   const CHECK: CommandName[] = ['checkStart', 'checkNext', 'checkBack', 'checkAuto', 'checkReview', 'reviewEnd'];
   const cases: [string, Partial<SceneContext> & { scene: ShowScene }, CommandName[]][] = [
@@ -293,6 +293,27 @@ test('celebration can use the last song spoken even when another landing complet
   h.send('setGame', { lineMusic: 'winningSong' });
   assert.equal(h.show.celebrationSongId(h.show.celebration), rows[0][0]);
   assert.equal(h.show.preferredMusic('bingo'), 'victory');
+});
+
+test('a late follow cannot reopen a settled paper win or replay the landing', () => {
+  const h = flow();
+  h.show.setPlan(planOf(2));
+  h.send('setCardsInPlay', { ranges: '' });
+  h.send('setLiveCards', { targetGame: h.show.gameId, on: true });
+  landSongs(h, 4);
+  h.send('claim', { cardId: card.id });
+  h.checkAll();
+  const winners = structuredClone(h.show.winners);
+  assert.equal(winners[0]?.cardId, card.id, 'a valid paper Line needs no phone');
+  const scene = h.show.scene;
+  const effects = h.show.followCards({
+    v: 1, type: 'cloud.followed', gameId: h.show.gameId, edition: '26', since: h.show.liveCards!.since, cards: [card.id],
+  });
+  assert.deepEqual(journalOf(effects).map((e) => e.kind), ['cards.followed']);
+  assert.deepEqual(h.show.winners, winners);
+  assert.equal(h.show.scene, scene);
+  assert.equal(h.show.position, 3);
+  assert.equal(h.show.round.lineConfirmed, true);
 });
 
 // ---------------------------------------------------------------------------------------- the whole flow

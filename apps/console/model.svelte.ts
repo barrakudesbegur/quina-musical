@@ -155,7 +155,8 @@ export class ConsoleModel {
   /** Each showing toast's timer, by id: a dialog that opens stops them. */
   private readonly toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
   /** The latest resume code seen on this device (plan B), kept across reloads. */
-  savedResume = $state<string | null>(readStored(CONSOLE.storage.resume));
+  savedRecovery = $state<string | null>(readStored(CONSOLE.storage.resume));
+  readonly savedResume = $derived(this.savedRecovery?.split('|', 1)[0] ?? null);
   /** The round's counted songs seen so far (each snapshot carries only the last 10), for the Futur tab. */
   landingLog = $state.raw<LandingLog>(EMPTY_LANDING_LOG);
   /** The round (`roundKey`) whose future this device chose to see; it hides again for a new round. */
@@ -441,9 +442,9 @@ export class ConsoleModel {
       // Plan B: keep the engine's latest resume code on this device (never on the demo transport); none kept between
       // rounds, when the round it named is over (Q36).
       if (event.type === 'state' && !this.show.demo) {
-        const next = nextSavedCode(this.savedResume, event.resume, (outOfPlayOf(event, this.plan)?.previous ?? null) !== null);
-        if (next !== this.savedResume) {
-          this.savedResume = next;
+        const next = nextSavedCode(this.savedRecovery, event.resume, (outOfPlayOf(event, this.plan)?.previous ?? null) !== null);
+        if (next !== this.savedRecovery) {
+          this.savedRecovery = next;
           writeStored(CONSOLE.storage.resume, next);
         }
       }
@@ -665,8 +666,8 @@ export class ConsoleModel {
     const ctx = {
       cards: this.catalog?.cards ?? null,
       round: state.round,
-      inPlay: this.inPlay.ids,
-      standing: state.standing?.cardIds ?? null,
+      complete: this.counted.complete,
+      active: pad.mode === 'add',
       landed: new Set(this.counted.ids),
     };
     const { pad: next, outcome } = finalePadEnter(pad, { ...this.padRules, maxFinalists: CONSOLE.finale.maxFinalists }, (id, set) => checkFinalist(id, set, ctx));
