@@ -21,15 +21,18 @@
   const hint = $derived.by(() => {
     if (model.showAbsent) return S.offline.check;
     if (keypad) return entries.length > 1 ? S.offline.keypadMany : S.offline.keypad;
-    return remote ? S.offline.condition : S.offline.mac;
+    return remote ? S.offline.remote : S.offline.laptop;
   });
 </script>
 
 <PaperCard layout="row" class="disconnected-controls" aria-labelledby={uid}>
-  <div class="fallback" data-remote={remote || undefined}>
-    <span class="symbol"><Icon name={remote ? 'wii-remote' : 'wifi-off'} alone /></span>
+  <div class="fallback">
+    <span class="symbol"><Icon name={remote ? 'wii-remote' : 'laptop'} alone /></span>
     <div>
-      <h2 id={uid}>{remote ? S.offline.remote : S.offline.controls}</h2>
+      <h2 id={uid}>
+        <span class="wide">{S.offline.controls}</span>
+        <span class="compact">{S.offline.compact}</span>
+      </h2>
       {#if entries.length}
         <p class="entries"><span class="visually-hidden">{S.offline.unsent} </span>{entries.join(' · ')}</p>
       {/if}
@@ -52,13 +55,9 @@
       flex: none;
       width: 3.75rem;
       aspect-ratio: 1;
-      background: var(--color-red-bright);
+      background: var(--color-cyan);
       border: var(--line-width) solid var(--color-ink);
       border-radius: var(--radius-pill);
-    }
-
-    [data-remote] .symbol {
-      background: var(--color-cyan);
     }
 
     .symbol :global(.icon) {
@@ -71,11 +70,18 @@
       text-wrap: balance;
     }
 
+    .compact { display: none; }
+
+    @media (width < 48rem), (height < 28rem) {
+      .wide { display: none; }
+      .compact { display: inline; }
+    }
+
     p {
       margin: var(--space-1) 0 0;
       font: 750 1.15rem/1.2 var(--font-body);
       color: var(--paper-muted);
-      text-wrap: pretty;
+      text-wrap: balance;
     }
 
     .entries {

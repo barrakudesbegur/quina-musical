@@ -270,7 +270,7 @@
            it still is. -->
       {@const failed = alert === 'loadFailed' && !model.nextHidden ? snap?.musicAlert?.song?.title : null}
       <p class="alert-banner" data-state={alert}>
-        {#if alert !== 'waiting'}<Icon name="alert" />{/if}
+        {#if alert !== 'waiting'}<Icon name={alert === 'disconnected' ? 'disconnected' : 'alert'} />{/if}
         <span class="alert-banner__text" role={alert === 'waiting' ? 'status' : 'alert'}>{S.alerts[alert]}{failed ? ` · «${failed}»` : ''}</span>
         {#if model.stale && snap}
           <!-- Keep the ticking age outside the announcement. -->

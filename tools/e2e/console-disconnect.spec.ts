@@ -7,7 +7,7 @@ import { startRelay } from './support/relay.ts';
 test('a disconnected tablet offers the last remote, keeps its shortcuts, and forgets a vanished host on reconnect', async ({ page }) => {
   const relay = await startRelay();
   try {
-    const show = await peer(relay.ws, 'show', 'show');
+    let show = await peer(relay.ws, 'show', 'show');
     const remote = await peer(relay.ws, 'admin', SUPERVISOR_CLIENT_ID);
     remote.send({ ...remoteStatusMessage({ connected: true, battery: 0.9, sinceMs: Date.now() }) });
     const sockets: WebSocketRoute[] = [];
@@ -31,9 +31,20 @@ test('a disconnected tablet offers the last remote, keeps its shortcuts, and for
     await expect(page.locator('.console[data-wii][data-online="true"]')).toBeVisible();
     await expect(fallback).toHaveCount(0);
     await expect(next).toBeEnabled();
+    // A vanished show cannot be controlled by the remote, even if its supervisor is still present.
+    show.close();
+    await expect(fallback).toContainText('Comprova el show al portàtil.');
+    await expect(fallback).not.toContainText('Wii');
+    show = await peer(relay.ws, 'show', 'show');
+    show.send({ ...state, atMs: Date.now() });
+    await expect(fallback).toHaveCount(0);
+    await expect(next).toBeEnabled();
+
     await sockets[0].close();
     await expect(fallback).toContainText('comandament Wii');
-    await expect(fallback).toContainText('Si no respon');
+    await expect(fallback.getByRole('heading')).toHaveAccessibleName('Tauleta sense connexió');
+    await expect(fallback).toContainText('portàtil');
+    await expect(page.locator('.alert-banner [role=alert]')).toHaveText('Reconnectant amb el portàtil…');
     await expect(cluster).toHaveAttribute('inert', '');
     await expect(timer).toHaveAccessibleName('Compte enrere no disponible');
     await expect(page.locator('.alert-banner [role=alert]')).toHaveCount(1);
@@ -125,9 +136,10 @@ test('the fallback fits small screens with or without a remote', async ({ page }
       await page.goto(relay.url + '/console/?demo=' + (withRemote ? 'tabletOfflineWii' : 'tabletOffline'));
       const fallback = page.locator('.disconnected-controls');
       await expect(fallback).toBeVisible();
-      await expect(fallback).toContainText(withRemote ? 'comandament Wii' : 'Continua des del Mac.');
+      await expect(fallback.locator('p')).toHaveText(withRemote ? 'Prova el comandament Wii o continua al portàtil.' : 'Continua des del portàtil.');
       for (const [width, height] of [[1024, 768], [390, 844], [320, 568], [568, 320], [844, 390], [820, 1180], [1180, 820]]) {
         await page.setViewportSize({ width, height });
+        await expect(fallback.getByRole('heading')).toHaveAccessibleName(width < 768 || height < 448 ? 'Sense connexió' : 'Tauleta sense connexió');
         await expect(fallback).toBeInViewport({ ratio: 1 });
         await expect(page.locator('.alert-banner')).toBeInViewport({ ratio: 1 });
         if (height === 320) await expect(page.locator('.console__main')).toBeHidden();

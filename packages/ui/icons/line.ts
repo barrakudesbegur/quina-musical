@@ -339,6 +339,7 @@ export const LINE_ICONS = {
   // ---- devices and connections
   camera: ['M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', circle(12, 12.6, 3.6)],
   'camera-off': ['M9.5 4.5h5l1.5 2h2a2 2 0 0 1 2 2V16', 'M17 19H6a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2h1', 'M10 10a3.6 3.6 0 0 0 4.6 5', 'M3 3l18 18'],
+  laptop: ['M4 16V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10', 'M4 16h16l2 3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'],
   tablet: ['M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M11 18h2'],
   /** A phone with an arrow coming down into it: install the app (the player's Ajustos, D221). */
   'phone-arrow-down': ['M7.5 2.5h9a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z', 'M12 6.5v8', 'M8.75 11.25L12 14.5l3.25-3.25', 'M10.5 18h3'],

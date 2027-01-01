@@ -19,7 +19,7 @@ export function consoleWarnings(cards: string, remote: string, network: string, 
     const label = cloud ? 'Sense núvol' : locked ? 'So blocat' : 'Sense portàtil';
     list.push({
       target: 'connections', icon: 'wifi', level: cloud ? 'warning' : 'urgent',
-      label, short: cloud ? 'Sense núvol' : locked ? 'So blocat' : 'Sense Mac',
+      label, short: label,
       detail: cloud ? 'Sense núvol · El so local continua' : locked ? 'Desbloca el so al Mac' : 'Sense portàtil · Controls del joc desactivats',
       action: 'Connexions', duringPlay: !cloud || !testMode,
     });
