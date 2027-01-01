@@ -12,6 +12,17 @@
   // The number typed into a disconnected tablet stays local. A Wii press cannot confirm it.
   const keypad = $derived(!!(model.pad || model.finalePad));
   const remote = $derived(!keypad && wii.remoteUnconfirmed);
+  // Keep the entry sequence. A finalist already on stage isn't part of this device's unsent list.
+  const entries = $derived.by(() => {
+    const saved = model.pad?.chips.map(chip => chip.cardId) ?? model.finalePad?.added ?? [];
+    const digits = model.pad?.digits || model.finalePad?.digits;
+    return [...saved.map(S.numpad.chip), ...(digits ? ['#' + digits] : [])];
+  });
+  const hint = $derived.by(() => {
+    if (model.showAbsent) return S.offline.check;
+    if (keypad) return entries.length > 1 ? S.offline.keypadMany : S.offline.keypad;
+    return remote ? S.offline.condition : S.offline.mac;
+  });
 </script>
 
 <PaperCard layout="row" class="disconnected-controls" aria-labelledby={uid}>
@@ -19,7 +30,10 @@
     <span class="symbol"><Icon name={remote ? 'wii-remote' : 'wifi-off'} alone /></span>
     <div>
       <h2 id={uid}>{remote ? S.offline.remote : S.offline.controls}</h2>
-      <p>{remote ? S.offline.condition : model.show.connected ? S.offline.check : keypad ? S.offline.keypad : S.offline.mac}</p>
+      {#if entries.length}
+        <p class="entries"><span class="visually-hidden">{S.offline.unsent} </span>{entries.join(' · ')}</p>
+      {/if}
+      <p>{hint}</p>
     </div>
   </div>
 </PaperCard>
@@ -62,6 +76,13 @@
       font: 750 1.15rem/1.2 var(--font-body);
       color: var(--paper-muted);
       text-wrap: pretty;
+    }
+
+    .entries {
+      font-weight: 900;
+      font-size: 1.25rem;
+      color: var(--color-ink);
+      font-variant-numeric: tabular-nums;
     }
 
     @media (width < 62rem) {

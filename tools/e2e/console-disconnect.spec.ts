@@ -57,18 +57,24 @@ test('a disconnected tablet offers the last remote, keeps its shortcuts, and for
 
     // While offline, neither the on-screen nor the external keypad can submit or change a claim.
     await cluster.locator('.thumb-cluster__slot--claim .button').click();
+    await page.keyboard.press('5');
+    await page.keyboard.press('7');
+    await page.getByTestId('claim-pad-enter').click();
     await page.keyboard.press('1');
     const digits = page.locator('.claim-pad__display');
     await expect(digits).toContainText('1');
     wait = new Promise<void>((resolve) => { resume = resolve; });
     await sockets[1].close();
-    await expect(fallback).toContainText('Introdueix el número');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(fallback).toContainText('Introdueix els números');
+    await expect(fallback).toContainText('#57 · #1');
+    await expect(fallback).toBeInViewport({ ratio: 1 });
     await expect(page.locator('.console__board')).toHaveAttribute('inert', '');
     await page.keyboard.press('2');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
-    await expect(digits).not.toContainText('12');
-    await expect(digits).toContainText('1');
+    await expect(fallback).not.toContainText('#12');
+    await expect(fallback).toContainText('#57 · #1');
     show.heard.length = 0;
     resume();
     await show.hears(m => m.cmd === 'getState', 'the tablet returning to the keypad');
@@ -83,6 +89,35 @@ test('a disconnected tablet offers the last remote, keeps its shortcuts, and for
   }
 });
 
+test('a disconnected Check stops the heartbeat without revealing an answer', async ({ page }) => {
+  const relay = await startRelay();
+  try {
+    let first: WebSocketRoute | undefined;
+    await page.routeWebSocket(/\/ws$/, socket => {
+      if (first) return;
+      first = socket;
+      socket.onMessage(text => {
+        const request = JSON.parse(String(text));
+        if (request.cmd !== 'getState') return;
+        socket.send(JSON.stringify({ v: 1, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show' }] }));
+        socket.send(JSON.stringify({ ...FIXTURES.checkHeartbeat(Date.now()).state, controls: { revision: 1, replyTo: request.reqId } }));
+      });
+    });
+    await page.clock.install();
+    await page.goto(relay.url + '/console/');
+    const active = page.locator('.check-cell[data-suspense="active"]');
+    await expect(active).toHaveCount(1);
+    await first!.close();
+    await expect(page.locator('.disconnected-controls')).toBeVisible();
+    await expect(active).toHaveCount(0);
+    await expect(page.locator('.check-cell[data-playing]')).toHaveCount(0);
+    await page.clock.fastForward(5000);
+    await expect(page.getByTestId('check-result')).toHaveCount(0);
+  } finally {
+    await relay.stop();
+  }
+});
+
 test('the fallback fits small screens with or without a remote', async ({ page }) => {
   const relay = await startRelay();
   try {
@@ -91,10 +126,14 @@ test('the fallback fits small screens with or without a remote', async ({ page }
       const fallback = page.locator('.disconnected-controls');
       await expect(fallback).toBeVisible();
       await expect(fallback).toContainText(withRemote ? 'comandament Wii' : 'Continua des del Mac.');
-      for (const [width, height] of [[320, 568], [390, 844], [844, 390], [820, 1180], [1180, 820]]) {
+      for (const [width, height] of [[1024, 768], [390, 844], [320, 568], [568, 320], [844, 390], [820, 1180], [1180, 820]]) {
         await page.setViewportSize({ width, height });
         await expect(fallback).toBeInViewport({ ratio: 1 });
         await expect(page.locator('.alert-banner')).toBeInViewport({ ratio: 1 });
+        if (height === 320) await expect(page.locator('.console__main')).toBeHidden();
+        if (width === 390 && withRemote) {
+          await expect(page.locator('.thumb-cluster__slot--next .wii-badge')).toHaveCSS('animation-name', 'none');
+        }
       }
     }
   } finally {

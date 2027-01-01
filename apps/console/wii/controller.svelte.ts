@@ -48,7 +48,7 @@ export class WiiController {
   readonly anyConnected = $derived(this.status === 'connected' || this.hosts.connected);
   /** While this console has lost its relay, another host's last report is a hint, never a live status. */
   get remoteUnconfirmed(): boolean {
-    return !this.model.show.connected && this.hosts.connected && this.status !== 'connected';
+    return this.model.stale && !this.model.showAbsent && this.hosts.connected && this.status !== 'connected';
   }
   /** The console shows each control's Wii button while a remote is connected anywhere. */
   readonly badges = $derived(this.anyConnected);
@@ -104,12 +104,19 @@ export class WiiController {
       if (report && this.remoteHosts.apply(report.clientId, report)) this.hosts = this.remoteHosts.summary();
     });
     let online = client.connected;
+    let awaitingHosts = false;
     const offChange = client.onChange(() => {
       if (client.connected && !online) {
         // The relay replays each host on hello. A restarted relay may have no report at all.
         this.remoteHosts = new RemoteHosts();
-        this.hosts = this.remoteHosts.summary();
+        awaitingHosts = true;
         this.session.publish();
+      }
+      // The relay sends the host reports *before* the first client list. Keep the last known
+      // fallback during unanswered socket retries, then discard any host that never returned.
+      if (awaitingHosts && client.clients.length) {
+        this.hosts = this.remoteHosts.summary();
+        awaitingHosts = false;
       }
       online = client.connected;
     });

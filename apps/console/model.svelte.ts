@@ -237,6 +237,8 @@ export class ConsoleModel {
   readonly online = $derived(isOnline(this.show.connected, this.show.showOnline));
   /** After losing the show the last snapshot stays on screen. No snapshot yet is just startup. */
   readonly stale = $derived(this.show.state !== null && !this.online);
+  /** Opening a socket tells us nothing yet. Only a client list can say the show is absent. */
+  readonly showAbsent = $derived(this.show.connected && this.show.clients.length > 0 && !this.show.clients.some(client => client.role === 'show'));
   /** A Check cannot reveal a result from a disconnected tablet's local clock. */
   readonly checkNow = $derived(this.stale && this.show.state ? this.show.state.atMs : this.show.now);
   /** The laptop's cloud link as this console knows it (the Núvol and Mòbils chips; logic/status.ts cloudView). */

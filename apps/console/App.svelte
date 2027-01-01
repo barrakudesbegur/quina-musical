@@ -162,7 +162,7 @@
   }
   const snap = $derived(model.show.state);
   const flow = $derived(model.show.flow);
-  const alert = $derived(model.alert === 'noCards' && attention.sold.muted ? null : model.alert);
+  const alert = $derived(model.stale && !model.showAbsent ? 'disconnected' : model.alert === 'noCards' && attention.sold.muted ? null : model.alert);
   const panels = $derived(snap ? nowPanels(snap, flow.scene) : null);
   const board = $derived(model.pad ? 'pad' : model.finalePad ? 'finalePad' : snap !== null && flow.scene === 'check' ? 'check' : 'play');
   const openPad = () => model.openPad();

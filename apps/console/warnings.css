@@ -92,6 +92,9 @@
     filter: saturate(.6);
     opacity: .72;
   }
+  /* A stale badge is a reference. Leaving its entrance transform attached also made Chrome
+     drop the whole disabled Següent button on rotation, leaving only its corner switch. */
+  .console[data-stale] .wii-badge { animation: none; }
   .disconnected-controls {
     grid-area: cluster;
     place-self: center;
@@ -111,6 +114,29 @@
       place-self: center end;
       width: min(44%, 26rem);
       margin: 0 2% 0 0;
+    }
+  }
+  /* The keyboard can cover the lower half of a tablet without resizing the layout viewport.
+     Keep the focused field and its draft and bring the fallback up to the first row. */
+  .console[data-stale]:has(.console__main :is(input, textarea):focus) .disconnected-controls {
+    align-self: start;
+  }
+  @media (orientation: portrait), (width < 48rem) {
+    .console[data-stale]:has(.console__main :is(input, textarea):focus) .disconnected-controls {
+      grid-area: main;
+    }
+    .console[data-stale] .console__main:has(:is(input, textarea):focus) {
+      padding-top: 8rem;
+    }
+    .console[data-stale] .console__main:has(:is(input, textarea):focus) .now-line {
+      display: none;
+    }
+    .console[data-stale]:is([data-board='pad'], [data-board='finalePad']) .console__board {
+      display: none;
+    }
+    .console[data-stale]:is([data-board='pad'], [data-board='finalePad']) .disconnected-controls {
+      align-self: center;
+      margin: 0;
     }
   }
   @media (width < 62rem) {
@@ -144,7 +170,7 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
     }
-    .console[data-stale] .console__main { display: none; }
+    .console[data-stale] .console__main, .console[data-stale] .console__board { display: none; }
     .console:not([data-board='play']) .disconnected-controls {
       place-self: center;
       width: min(91%, 26rem);

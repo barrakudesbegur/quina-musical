@@ -84,6 +84,8 @@ export const S = {
     condition: 'Si no respon, fes servir la consola del Mac.',
     mac: 'Continua des del Mac.',
     keypad: 'Introdueix el número a la consola del Mac.',
+    keypadMany: 'Introdueix els números a la consola del Mac.',
+    unsent: 'Sense enviar',
     check: 'Comprova el show al Mac.',
     lastRemote: 'Últim estat: connectat',
   },
@@ -91,7 +93,7 @@ export const S = {
   alerts: {
     disconnected: 'Sense connexió amb el portàtil. Reconnectant…',
     unpaired: "Aquest dispositiu no està vinculat amb el portàtil. Obriu la consola amb l'enllaç o el QR del portàtil (porta el codi «t=»).",
-    showOffline: 'La pàgina del show no està oberta al portàtil: les ordres no arriben.',
+    showOffline: 'Sense resposta del show al portàtil. Les ordres no arriben.',
     waiting: "Esperant l'estat del show…",
     /** D284 on the Mac app's show (its E8): what the app does by itself (apps/mac/supervisor/children/show-watch.ts
      * StallWatch), then what a person at the laptop does if it comes back. */

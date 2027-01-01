@@ -10,7 +10,7 @@
 </script>
 
 {#if model.stale}
-  <div class="remote-feedback" class:guide={compact}>{wii.remoteUnconfirmed ? S.offline.condition : model.show.connected ? S.offline.check : S.offline.mac}</div>
+  <div class="remote-feedback" class:guide={compact}>{wii.remoteUnconfirmed ? S.offline.condition : model.showAbsent ? S.offline.check : S.offline.mac}</div>
 {:else if !wii.anyConnected || low || wii.drops > 0}
   <div class="remote-feedback" role="status" class:guide={compact}>
     {#if !wii.anyConnected}
