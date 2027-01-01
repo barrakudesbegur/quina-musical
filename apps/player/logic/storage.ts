@@ -2,7 +2,7 @@
 // follow (each with its colour and optional name), their sound choice, Ara's Historial | Cartrons choice, and the
 // round view of the current Game.
 // - Data of another edition is wiped automatically (on load, and when the feed reports a new edition).
-// - A new gameId (a rehearsal, then the real night) resets only the round view, never the cards.
+// - A new gameId (a rehearsal, then the real night) resets the round view and the song suggestion, never the cards.
 // - The card list is also copied to a first-party cookie (logic/card-cookie.ts): an iPhone's Home Screen app starts
 //   with empty storage but a copy of the cookies, so it restores the cards from there (D221).
 // - Where the player is (D406, the table map): comandes's table id (from the table link `/26/t/<id>`, or picked on the
@@ -51,6 +51,8 @@ export interface PlayerData {
    * row. Added within version 1, as `araView`: older data hasn't hidden it.
    */
   installHidden: boolean;
+  /** One song notification suggestion per Game, independent of the notification settings. */
+  songNoticeSeen: boolean;
   /** The Game the phone last followed. */
   gameId: string | null;
   /**
@@ -70,7 +72,7 @@ export interface PlayerData {
  *  as its icon's (the user, 27 Nov): the icon is shown beside it, not read as its name. */
 export const cardLabel = (card: Pick<SavedCard, 'id' | 'name'>): string => card.name ?? `#${card.id}`;
 
-export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, motion: null, araView: null, tilesTaught: null, installHidden: false, gameId: null, table: null, place: null });
+export const emptyData = (edition: string): PlayerData => ({ v: DATA_VERSION, edition, cards: [], sounds: null, motion: null, araView: null, tilesTaught: null, installHidden: false, songNoticeSeen: false, gameId: null, table: null, place: null });
 
 /** A table id as it's kept: short lowercase letters and digits (comandes's isTableId checks it where it's used). */
 const cleanTable = (table: unknown): string | null => (typeof table === 'string' && /^[0-9a-z]{1,16}$/.test(table) ? table : null);
@@ -133,6 +135,7 @@ export function readData(raw: string | null, edition: string): { data: PlayerDat
       araView: isAraView(json.araView) ? json.araView : null,
       tilesTaught: isTilesTaught(json.tilesTaught) ? json.tilesTaught : null,
       installHidden: json.installHidden === true,
+      songNoticeSeen: json.songNoticeSeen === true,
       gameId: typeof json.gameId === 'string' ? json.gameId : null,
       ...keptSpot(json.table, json.place),
     },
@@ -242,7 +245,7 @@ export const soundsOn = (data: PlayerData, adminDefault: boolean): boolean => da
 /** The feed's Game: a different gameId is noted, never touching the cards. */
 export function noteGame(data: PlayerData, gameId: string | null): PlayerData {
   if (gameId === null || gameId === data.gameId) return data;
-  return { ...data, gameId };
+  return { ...data, gameId, songNoticeSeen: false };
 }
 
 /** The feed's edition: a different one wipes everything (last year's cards are of no use). */

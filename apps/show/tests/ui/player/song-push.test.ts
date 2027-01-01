@@ -79,15 +79,42 @@ test('off by default: opening the app asks nothing and sends nothing', async () 
   const songs = new SongPush('26', port);
   await songs.start(cards(123, 57));
   assert.equal(songs.offer, 'switch');
+  assert.equal(songs.canSuggest, true);
   assert.equal(songs.on, false);
   assert.deepEqual([state.prompts, state.sent.length], [0, 0]);
+});
+
+test('only an available first choice is suggested, independently of order consent', async () => {
+  const follow = { on: false, edition: '26', cards: [128], key: KEY, names: [] };
+  const optedOut = fakeBrowser({ permission: 'granted', follow, orders: true });
+  const denied = fakeBrowser({ permission: 'denied' });
+  const unsupported = fakeBrowser({ ios: true });
+  const unreadable = fakeBrowser();
+  unreadable.port.readFollow = async () => { throw new Error('unavailable'); };
+  for (const { port, state } of [optedOut, denied, unsupported, unreadable]) {
+    const songs = new SongPush('26', port);
+    assert.equal(songs.canSuggest, false, 'still loading');
+    await songs.start(cards(128));
+    assert.equal(songs.canSuggest, false);
+    assert.deepEqual([state.prompts, state.sent.length], [0, 0]);
+  }
+  const orders = fakeBrowser({ permission: 'granted', orders: true });
+  const songs = new SongPush('26', orders.port);
+  await songs.start(cards(128));
+  assert.equal(songs.canSuggest, true, 'order alerts alone leave song alerts optional');
+  orders.state.permission = 'denied';
+  assert.equal(songs.canSuggest, false, 'recheck when permission changes');
 });
 
 test('the switch on: the browser\'s subscription, then the cloud gets the cards; the choice is kept', async () => {
   const { port, state } = fakeBrowser();
   const songs = new SongPush('26', port);
   await songs.start(cards(123, 57));
-  await songs.set(true, cards(123, 57));
+  const activation = songs.set(true, cards(123, 57));
+  assert.equal(state.prompts, 1, 'subscribe starts synchronously in the gesture');
+  assert.equal(songs.canSuggest, false, 'busy');
+  await activation;
+  assert.equal(songs.canSuggest, false, 'already activated');
   assert.equal(songs.on, true);
   assert.equal(state.prompts, 1, "the browser's own prompt, from the tap");
   assert.deepEqual(state.sent, [{ method: 'POST', body: { edition: '26', cards: [123, 57], subscription: subscriptionJson } }]);

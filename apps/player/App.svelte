@@ -34,6 +34,7 @@
   import OrderBanner from './ordering/components/OrderBanner.svelte';
   import OrderPill from './ordering/components/OrderPill.svelte';
   import { bannerView } from './ordering/logic/pill.ts';
+  import SongNotice from './components/SongNotice.svelte';
   import StatusStrip from './components/StatusStrip.svelte';
   import Toast from './components/Toast.svelte';
   import YourSong from './components/YourSong.svelte';
@@ -151,7 +152,12 @@
       <!-- In a Break, its page instead of the drum and Historial | Cartrons (Q38): no tabs in a Break. -->
       {#if app.breakPage}
         <BreakPage page={app.breakPage} reduced={!app.atmosphere} covered={app.drawers.length > 0} nowMs={app.cloudNow} sponsors={app.plan?.sponsors ?? []} onscan={() => app.open({ kind: 'pad', scan: true })} onwrite={() => app.open({ kind: 'pad' })}>
-          {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
+          {#snippet end()}
+            {#key app.songNoticeIntro}
+              {#if app.songNoticeIntro}<SongNotice {app} />{/if}
+            {/key}
+            <InstallPrompt install={app.install} hidden={app.installHidden} onhide={() => app.hideInstall()} />
+          {/snippet}
         </BreakPage>
       {:else if app.scene === 'after'}
         <!-- After the night, only the sponsors (the user, 5 Dec): no drum, no Historial | Cartrons. -->

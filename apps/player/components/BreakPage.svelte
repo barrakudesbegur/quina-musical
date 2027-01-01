@@ -58,7 +58,7 @@
     /** The empty state's two pills (no cards): the pad with the camera over it, and the pad. */
     onscan: () => void;
     onwrite: () => void;
-    /** After the cards (with cards only): «Instal·la l'app» (InstallPrompt), as at the end of Cartrons. */
+    /** After the cards (with cards only): the optional song alerts during intros, or the install action. */
     end?: Snippet;
   } = $props();
 

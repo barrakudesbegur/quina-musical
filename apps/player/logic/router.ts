@@ -187,14 +187,14 @@ export interface DevHints {
   /** `&prices=<url>`: a /card-prices.json for a demo's Break price (a data: URL will do); a demo asks no cloud, so
    *  without it no price shows (main.ts honours it only in development and demos). */
   prices: string | null;
-  /** `&avisos=switch|on|install|blocked`: what Ajustos › Notificacions offers, whatever the browser says (main.ts honours it
+  /** `&avisos=switch|on|install|blocked|failure`: what Ajustos › Notificacions offers, whatever the browser says (main.ts honours it
    *  only in development and demos, with a stand-in browser: device/song-push-demo.ts). */
   avisos: DemoAvisos | null;
 }
 
 /** The review link's Avisos: the switch off or on, an iPhone's Safari tab, notifications denied. */
-export type DemoAvisos = 'switch' | 'on' | 'install' | 'blocked';
-const DEMO_AVISOS: readonly DemoAvisos[] = ['switch', 'on', 'install', 'blocked'];
+export type DemoAvisos = 'switch' | 'on' | 'install' | 'blocked' | 'failure';
+const DEMO_AVISOS: readonly DemoAvisos[] = ['switch', 'on', 'install', 'blocked', 'failure'];
 const isDemoAvisos = (v: unknown): v is DemoAvisos => DEMO_AVISOS.some((a) => a === v);
 
 /** Review hints in the query (development and demos). */

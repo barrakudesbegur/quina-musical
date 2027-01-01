@@ -63,6 +63,7 @@
   import HistoryList from './HistoryList.svelte';
   import NowPanel from './NowPanel.svelte';
   import PauseNotice from './PauseNotice.svelte';
+  import SongNotice from './SongNotice.svelte';
   import ViewSwitch from './ViewSwitch.svelte';
 
   let { app }: { app: PlayerApp } = $props();
@@ -766,6 +767,9 @@
       <!-- With no state (opened offline, `homeShown`), nothing in the drum's place: no scene, no round to show. -->
       <!-- The Check, under the drum (never over it): it rides with the collapse and sticks under the strip (`check`). -->
       <CheckStrip {app} bind:el={checkEl} />
+      {#key app.songNoticeIntro}
+        {#if app.songNoticeIntro}<SongNotice {app} />{/if}
+      {/key}
     </div>
   {/key}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -813,7 +817,7 @@
             <CardsList {app} {active}>
               <!-- The list's end: «Instal·la l'app» while Chrome can install it and the player hasn't hidden it (D221,
                    Q22; nothing on an iPhone). -->
-              {#snippet end()}<InstallPrompt install={app.install} hidden={app.data.installHidden} onhide={() => app.hideInstall()} />{/snippet}
+              {#snippet end()}<InstallPrompt install={app.install} hidden={app.installHidden} onhide={() => app.hideInstall()} />{/snippet}
             </CardsList>
           {:else}
             <HistoryList {app} beatStyle={moving ? songBeatStyle : null} />

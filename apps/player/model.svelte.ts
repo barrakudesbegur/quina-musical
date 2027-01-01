@@ -301,6 +301,24 @@ export class PlayerApp {
   awake = $derived(gameLive(this.state));
   /** The open orders being paid on the bank's side now (P6: «Pagant»), as one string: the pill only follows its changes. */
   #paying = $derived.by(() => this.ordering.store?.payingKey(this.localNow) ?? '');
+  /** A real, quiet intro, never doors, a regular break or a shuffle. The first welcome is for all cards.
+   *  Later, use the incoming round's side and type. During catalogue load the home assumes every card
+   *  plays, so verify there is a printed card before offering anything. */
+  songNoticeIntro = $derived.by(() => {
+    const state = this.state;
+    if (!this.intro || !state?.gameId || state.gameId !== this.data.gameId || !state.link.online || !this.connection.online ||
+        this.offline || this.paused || this.homeCovered || this.legacy || this.toast || this.highlightCard || state.notice ||
+        this.ordering.store?.busy || this.#paying || this.livePill) return null;
+    const cards = this.breakPage?.playing ?? this.savedCards;
+    return cards.some(card => this.catalog?.cards.has(card.id)) ? `${state.gameId}/${this.focusRound}` : null;
+  });
+  // Leave this intro clear after dismissing. The install action remains available in settings.
+  installHidden = $derived.by(() => this.data.installHidden || (this.intro !== null && (this.data.songNoticeSeen || this.songs.canSuggest)));
+
+  noteSongNotice(): void {
+    if (!this.data.songNoticeSeen) this.saveData({ ...this.data, songNoticeSeen: true }, false);
+  }
+
   /**
    * The live order pill (UX.md § 5.2): the order to act on first (or the one whose alert is open), its words while the
    * alert is open, and how many more are open; null while no order is live (then «+ Cartró» is back). An order whose
@@ -452,6 +470,7 @@ export class PlayerApp {
       const clearSongs = () => {
         if (!document.hidden) void closeNotifications(SONG_PUSH_TAG);
       };
+      this.hidden = document.hidden;
       clearSongs();
       const onVisibility = () => {
         clearSongs();

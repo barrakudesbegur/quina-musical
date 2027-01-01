@@ -23,7 +23,7 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   changes it. A table link never adds a card, whatever its id looks like (`/26/123` is still card 123).
 - **An order's notification** opens `/26/?order=<orderId>`: the bar drawer on that order, if it's this phone's.
 - **Ajustos › Notificacions** (the user, 4 Dec 2026; `components/NoticesSettings.svelte`): «Cançons dels teus cartrons», off
-  until the player turns it on (nothing ever asks), sends this phone's card numbers to the cloud
+  until the player turns it on, sends this phone's card numbers to the cloud
   (`device/song-push.svelte.ts`, `POST /push/songs`), which pushes the song's name over «#123 la té» (no quotes) at each
   landing on a card that plays the round (packages/protocol/song-push.ts), with the song's cover as its icon; the
   service worker writes the player's own names for the cards in place of the numbers («Àvia la té», «Àvia i #57 la
@@ -31,7 +31,13 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   (that card). While the
   bar is on, «Comandes» is the Order page's «Avisa'm» (its own OrderPush), usable once the phone has ordered. On an
   iPhone's Safari tab both wait for the app to be installed, with a link to the steps; with notifications denied, a
-  line says where to change it. Demos: `&avisos=switch|on|install|blocked`.
+  line says where to change it. Demos: `&avisos=switch|on|install|blocked|failure`.
+- **Song alerts during the intro** (`components/SongNotice.svelte`): while the presenters explain the rules, a player
+  with a printed card can opt in above Historial | Cartrons. If unseen, a later intro with a playing card can offer
+  them below the cards, after any turn instruction. No offer at the doors, on the ordinary Break screen or from the
+  Shuffle onwards. A visible offer or either action is remembered for this Game. Only the bell action or the
+  separate song switch requests permission. A previous opt-out stays off. Try `?demo=introWelcome&avisos=switch&cards=128`
+  or `?demo=turnCard&avisos=switch&cards=128`. Demos start with fresh in-memory storage on every reload.
 
 ## The Break (Q38)
 

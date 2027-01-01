@@ -1,4 +1,4 @@
-// Song notifications are off until the player turns them on in Ajustos.
+// Song notifications are off until a deliberate tap in Ajustos or during a round intro.
 // On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
 // key, `GET /push/songs`) and the phone's card numbers go to the cloud (`POST /push/songs`), which pushes at each
 // landing on one of them (packages/protocol/song-push.ts). The cards go again when they change, and the link is renewed
@@ -59,7 +59,11 @@ export class SongPush {
   get publicKey(): string | null {
     return this.key;
   }
-  private follow: SongFollow | null = null;
+  /** Offer only a first choice. A stored off, a failed read or a denied browser permission is not an invitation. */
+  get canSuggest(): boolean {
+    return this.offer === 'switch' && !this.busy && !this.on && !this.failed && this.follow === null && this.port.permission() !== 'denied';
+  }
+  private follow: SongFollow | null | undefined;
   private started: Promise<void> | null = null;
   private activation: Promise<void> | null = null;
   private pendingCards: readonly SongCard[] | null = null;
@@ -79,7 +83,7 @@ export class SongPush {
     [this.manager, this.key, this.follow] = await Promise.all([
       this.port.pushManager().catch(() => null),
       this.port.key().catch(() => null),
-      this.port.readFollow().catch(() => null),
+      this.port.readFollow().catch(() => undefined),
     ]);
     this.readOffer();
     this.on = this.offer === 'switch' && this.follow?.on === true && this.port.permission() === 'granted';
@@ -124,7 +128,7 @@ export class SongPush {
       return;
     }
     const follow = this.follow;
-    if (follow !== null && follow.cards.join() === idsOf(cards).join()) await this.keep({ ...follow, names: cardNames(cards) });
+    if (follow && follow.cards.join() === idsOf(cards).join()) await this.keep({ ...follow, names: cardNames(cards) });
     else await this.link(cards);
   }
 
