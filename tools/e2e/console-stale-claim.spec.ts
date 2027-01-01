@@ -91,7 +91,7 @@ for (const outcome of ['claim', 'finale', 'held', 'changed', 'other pad', 'expir
           const state = FIXTURES[finale ? 'desgraciatFew' : 'play'](Date.now()).state;
           socket.send(JSON.stringify({
             ...state, controls: { revision: refreshed && outcome === 'changed' ? 2 : 1, replyTo: message.cmd === 'getState' ? message.reqId : undefined },
-            padOpen: refreshed && outcome === 'other pad' ? { pad: 'claim', clientId: 'another', ready: true, presses: 0, sinceMs: state.atMs } : null,
+            padOpen: refreshed && outcome === 'other pad' ? { pad: 'claim', clientId: 'another', label: 'another', ready: true, presses: 0, sinceMs: state.atMs } : null,
             status: held ? 'hold' : 'playing', hold: held ? { sinceMs: state.atMs, reason: 'hold', ducked: false, holdMusic: false } : null,
           }));
         });

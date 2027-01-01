@@ -597,6 +597,7 @@ export class ConsoleModel {
 
   /** The pad's Aguanta goes (the pad closed without a claim, its claim was refused, or the finalists were sent). */
   private releasePadHold(): void {
+    const request = this.padHoldRequest;
     this.padHoldRequest = null;
     const state = this.show.state;
     const restore = this.padTalk;
@@ -604,7 +605,8 @@ export class ConsoleModel {
     const release = restore && state?.scene === 'play' && !state.pause && (state.hold?.ducked || this.padHold.asked)
       ? restore === 'stay' ? PAD_HOLD : { on: false }
       : padReleaseCommand(state, this.padHold);
-    if (release) this.show.send('hold', release);
+    // Both messages may still be in flight. The opening can expire while this release is fresh.
+    if (release) this.show.send('hold', request && state?.controls ? { ...release, ifPadHold: request.reqId } : release);
     this.padHold = NO_PAD_HOLD;
   }
 
