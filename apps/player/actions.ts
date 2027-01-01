@@ -43,7 +43,7 @@ export const PLAYER = {
   /** The secondary action under a manually expanded tile, like the home's floating «+ Cartró». */
   editCard: { color: 'navy', floating: true, size: 'xs', icon: 'pencil', label: S.editTitle, sound: 'floating' },
   /** The edit drawer's «Desar»: green, as «Afegir cartró»'s (the user's phone test, 27 Nov). */
-  renameSave: { color: 'green', size: 's', label: S.save, sound: 'submit' },
+  renameSave: { color: 'green', size: 'l', label: S.save, sound: 'submit' },
   /** «Escriure el número» under the camera (D141). */
   typeNumber: { color: 'orange', size: 's', label: S.qrWrite },
   /** «Continuar» when leaving the pad with a number typed (D188). */

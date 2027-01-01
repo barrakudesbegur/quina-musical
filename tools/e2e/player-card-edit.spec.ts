@@ -56,12 +56,14 @@ test('the compact editor keeps remove beside save and guards unsaved changes on 
   const save = actions.getByRole('button', { name: 'Desar' });
   await expect(remove).toBeInViewport({ ratio: 1 });
   await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(save).toHaveAttribute('data-size', 'l');
   // Sample both controls on one frame, even while the drawer is sliding into place.
   const { bin, submit } = await actions.evaluate(el => ({
     bin: el.querySelector('.icon-button__piece')!.getBoundingClientRect(),
     submit: el.querySelector('.button__piece')!.getBoundingClientRect(),
   }));
   expect(Math.round(Math.min(bin.width, bin.height))).toBeGreaterThanOrEqual(48);
+  expect(bin.height).toBeCloseTo(submit.height);
   expect(bin.right).toBeLessThan(submit.left);
   expect(bin.y + bin.height / 2).toBeCloseTo(submit.y + submit.height / 2);
   const name = page.locator('.rename .text-field__input');
