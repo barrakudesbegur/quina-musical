@@ -210,6 +210,13 @@ export const SFX_NAMES = [
 ] as const;
 export type StingerName = (typeof STINGER_NAMES)[number];
 export type SfxName = (typeof SFX_NAMES)[number];
+/** Older games and fixed keys use a single name. Multiple effects play in selection order. */
+export type EffectSelection = SfxName | SfxName[];
+export function isEffectSelection(value: unknown): value is EffectSelection {
+  const names = Array.isArray(value) ? value : [value];
+  return names.length > 0 && names.length <= SFX_NAMES.length &&
+    names.every(name => SFX_NAMES.includes(name)) && new Set(names).size === names.length;
+}
 /** Anything the `sfx` command may play. */
 export type SoundName = StingerName | SfxName;
 export const SOUND_NAMES: readonly SoundName[] = [...STINGER_NAMES, ...SFX_NAMES];

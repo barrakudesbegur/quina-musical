@@ -1,6 +1,6 @@
 // The console's tunables, in one place. Look values (colours, sizes, animation lengths) are CSS tokens in
 // ui/tokens.css and console/theme.css instead; the timings here are behaviour, read by the logic.
-import type { CommandName, SoundName } from '@quina/protocol';
+import type { CommandName, SfxName } from '@quina/protocol';
 
 export const CONSOLE = Object.freeze({
   /** localStorage keys (this device only). */
@@ -151,6 +151,10 @@ export const WII = Object.freeze({
   aHoldMs: 600,
   /** − or + held this long is Pausa (a shorter press is Parlem). */
   pauseHoldMs: 800,
+  /** One direction keeps its effect through a rapid series. A new series starts at this gap. */
+  dpadBurstMs: 1000,
+  /** Fall back to the last confirmed settings if an edit never comes back. */
+  assignmentWaitMs: 2000,
   /** The D-pad's four effects. */
   dpad: { up: 'tada', right: 'orchestra-hit', down: 'sad-trombone', left: 'among-us' },
   /**
@@ -186,4 +190,4 @@ export const WII = Object.freeze({
   batteryLow: 0.2,
   /** LED 1 lit: this remote is connected. */
   leds: 0x10,
-} as const satisfies { dpad: Record<'up' | 'right' | 'down' | 'left', SoundName> } & Record<string, unknown>);
+} as const satisfies { dpad: Record<'up' | 'right' | 'down' | 'left', SfxName> } & Record<string, unknown>);

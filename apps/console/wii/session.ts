@@ -332,6 +332,11 @@ export class WiiSession {
   /** Whether something was sent. */
   private send(c: WiiCommand): boolean {
     const reqId = this.dispatch(c);
+    // A disconnected host did not play the effect. Do not buzz or carry a phantom burst into reconnection.
+    if (c.cmd === 'sfx' && !reqId) {
+      this.mapper.effects.reset();
+      return false;
+    }
     if (reqId) {
       this.sentBy.set(reqId, { command: c, key: this.applying ?? WiiMapper.tickKey(c) });
       // Only the latest few can still be answered.

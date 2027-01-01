@@ -2368,6 +2368,18 @@
   --sound-pad-art: 1.75rem;
 }
 
+.sound-pad[data-group='effects'] .sound-pad__wii {
+  top: 3px;
+  right: 3px;
+  translate: none;
+  display: grid;
+}
+
+.sound-pad[data-group='effects'] .sound-pad__wii .wii-key {
+  --wii-a: 18px;
+  --wii-halo: 0;
+}
+
 .wii-sounds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));

@@ -9,6 +9,6 @@ import { DPAD, dpadSounds } from './dpad.ts';
 
 export function consoleWiiLegend(game?: GameSettings): WiiLegendItem[] {
   const sounds = dpadSounds(game);
-  const dpad = Object.fromEntries(DPAD.map((d) => [d, soundText(sounds[d])])) as Record<WiiDpad, string>;
+  const dpad = Object.fromEntries(DPAD.map(d => [d, sounds[d].map(soundText).join(' / ')])) as Record<WiiDpad, string>;
   return wiiLegend({ dpad, backHoldMs: WII.backHoldMs, suspenseWindow: WII.suspenseWindow });
 }

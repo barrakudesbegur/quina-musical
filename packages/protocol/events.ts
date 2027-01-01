@@ -4,7 +4,7 @@
 import {
   PROTOCOL_VERSION,
   type AutoSounds,
-  type SfxName,
+  type EffectSelection,
   type SoundTestKind,
   type CelebrationMusic,
   type CheckOutcome,
@@ -137,10 +137,10 @@ export interface GameSettings {
   checkTalkAuto?: boolean;
   lineMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
   bingoMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
-  fxUp?: SfxName;
-  fxRight?: SfxName;
-  fxDown?: SfxName;
-  fxLeft?: SfxName;
+  fxUp?: EffectSelection;
+  fxRight?: EffectSelection;
+  fxDown?: EffectSelection;
+  fxLeft?: EffectSelection;
   /**
    * PUBLIC (phones): a card that completes a Line or the Quina shows a big «LÍNIA!» or «QUINA!» over its map on the
    * phones, until the next song lands. The presenters can switch it off; the engine only keeps and journals it.
