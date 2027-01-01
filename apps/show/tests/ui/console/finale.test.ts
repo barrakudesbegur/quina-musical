@@ -94,10 +94,10 @@ test('the pad: ↵ adds a standing card, refuses the rest with its reason; «Com
   assert.deepEqual(finalePadCommand(pad, 2), { cardIds: [57, 204] });
   assert.deepEqual(finalePadSet(finalePadRemove(pad, 57)), [204]);
   // During the finale, «+ Finalista»: the set keeps the finalists first, and needs one new number.
-  const add = openFinalePad('add', [34, 56]);
+  const add = openFinalePad('add', [56, 34]);
   assert.equal(finalePadCommand(add, 2), null);
-  assert.deepEqual(finalePadCommand({ ...add, added: [57] }, 2), { cardIds: [34, 56, 57] });
-  assert.deepEqual(finalePadSet(finalePadRemove({ ...add, added: [57] }, 34)), [34, 56, 57], "the finale's own finalists leave through «Editar» only");
+  assert.deepEqual(finalePadCommand({ ...add, added: [57] }, 2), { cardIds: [56, 34, 57] });
+  assert.deepEqual(finalePadSet(finalePadRemove({ ...add, added: [57] }, 34)), [56, 34, 57], "the finale's own finalists leave through «Editar» only");
 });
 
 test('F76: the standing cards above the keys: a tap types the number in, ↵ adds it; finalists gold and never tapped again', () => {
@@ -125,7 +125,7 @@ test('F76: the standing cards above the keys: a tap types the number in, ↵ add
   assert.deepEqual(finalePicks({ ...pad, added: [204, 57] }, null).map((p) => p.cardId), [57, 204]);
   assert.deepEqual(finalePicks(openFinalePad('start'), null), []);
   // «+ Finalista» during the finale: the finale's own finalists are added, and leave only through «Editar» (D183).
-  const add = { ...openFinalePad('add', [34, 56]), added: [72] };
+  const add = { ...openFinalePad('add', [56, 34]), added: [72] };
   assert.deepEqual(
     finalePicks(add, standing).filter((p) => p.added),
     [{ cardId: 34, added: true, removable: false }, { cardId: 56, added: true, removable: false }, { cardId: 72, added: true, removable: true }],

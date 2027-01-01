@@ -73,7 +73,7 @@ Songs are named only from landings (the `transition.landed` event, or the snapsh
 
 When the presenters start the finale (`state.finale`, D161, D166–D168, D180–D187), the play scene becomes a stage (`model/finale.ts`, `render/finale.ts`; board `Projector-Desgraciat-Final`, ANIMATIONS.md › The finale on stage):
 - the drum's band shrinks to `STAGE.finale.band` (top 70, height 330 in the box), so the show page's drum, which follows `--stage-band-*`, gets smaller too;
-- the last-3 row gives way to a floor with one nino per finalist (their pose and tint from `packages/rules/finale.ts`), their number on a plate, in ascending order; fewer stand bigger (D184);
+- the last-3 row gives way to a floor with one nino per finalist (their pose and tint from `packages/rules/finale.ts`), their number on a plate, in entry order; fewer stand bigger (D184);
 - the finalists' numbers and fates are public by design (D161: they're on stage); `view.ts` gives only number, fate, look and timing;
 - a fall shows from its landing time and leaves at the next Spin; «Salvats!» (D181) plays the ribbon, the light, the phones' two spotlights and the slow paper confetti (`packages/ui/motion/paper-confetti.ts`, D185); one left gets the party nino, gold.
 
