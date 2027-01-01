@@ -45,7 +45,7 @@
   const DEMO_STOPS = [
     { value: 1, icon: 'snail' as const, label: 'Lent' },
     { value: 3, icon: 'person-walking' as const, label: 'Normal' },
-    { value: 5, icon: 'car-front' as const, label: 'Ràpid' },
+    { value: 5, icon: 'car' as const, label: 'Ràpid' },
     { value: 7, icon: 'rocket' as const, label: 'Molt ràpid' },
   ];
 
@@ -72,8 +72,8 @@
     nearest step (a tie goes left) and is sent when the finger lifts; ‹ › and the arrow keys step. The handle, a white
     square the row’s buttons’ height with a V dent, sits at any value; the navy mark sits behind it, and with
     <code>ring</code> the stop it touches is ringed. Each pick ticks (the keypad’s <code>digit</code>); the handle and
-    the mark glide when the value moves by itself (ANIMATIONS.md › <code>stop-glide</code>). Icons: Lucide (ISC License,
-    © Lucide Icons and Contributors).
+    the mark glide when the value moves by itself (ANIMATIONS.md › <code>stop-glide</code>). The car is a Quina drawing.
+    The other speed icons are from Lucide (ISC License, © Lucide Icons and Contributors).
   </p>
   <div class="ds-gallery__grid ds-pace__grid">
     {#snippet free()}
