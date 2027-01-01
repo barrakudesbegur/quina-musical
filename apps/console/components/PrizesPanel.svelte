@@ -8,7 +8,7 @@
 <script lang="ts">
   import { getConsole } from '../context.ts';
   import { prizeRevealOf, roundPrizes } from '../logic/show-data.ts';
-  import { outOfPlayOf, roundOnScreen } from '@quina/protocol';
+  import { prizeRound } from '../logic/night-script.ts';
   import { roundAt } from '../../../packages/ui/plan.ts';
   import { S } from '../strings.ts';
   import Icon from './Icon.svelte';
@@ -17,7 +17,7 @@
 
   const model = getConsole();
   const snap = $derived(model.show.state);
-  const round = $derived(snap ? (roundOnScreen(snap, model.plan)?.number ?? outOfPlayOf(snap, model.plan)?.previous ?? 1) : 1);
+  const round = $derived(prizeRound(snap, model.plan));
   const planned = $derived(roundPrizes(model.plan, round));
   /** The special round's rules, as the printed Xuleta has them (packages/ui/night-sheet.ts, D634). */
   const rules = $derived(specialRoundRules(model.plan));

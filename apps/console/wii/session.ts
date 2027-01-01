@@ -105,6 +105,8 @@ export class WiiSession {
   private dropTimes: number[] = [];
   private device: WiiDevice | null = null;
   private pressed: ReadonlySet<WiiButton> = new Set();
+  private browsingPrizes = false;
+  private waitForRelease = false;
   private readonly mapper = new WiiMapper(WII);
   /** The lock on the remote (D234): keys refused because another console holds their two-level button. */
   private readonly gate = new WiiLockGate();
@@ -165,7 +167,10 @@ export class WiiSession {
     this.publish();
     device.rumble(WII.rumble.tap);
     device.requestStatus();
-    this.ticker = setInterval(() => this.by('wii', () => this.apply(this.mapper.tick(Date.now(), this.context()))), WII.tickMs);
+    this.ticker = setInterval(() => {
+      if (this.browsingPrizes || this.waitForRelease) return;
+      this.by('wii', () => this.apply(this.mapper.tick(Date.now(), this.context())));
+    }, WII.tickMs);
     // Once a minute: the battery, and the drops count republished as old drops leave the window.
     this.batteryTimer = setInterval(() => {
       device.requestStatus();
@@ -183,6 +188,7 @@ export class WiiSession {
       for (const b of this.pressed) if (wiiLockButton(b)) this.host.twoLevelReleaseAll(`wii-${b}`);
     });
     this.pressed = new Set();
+    this.waitForRelease = false;
     this.mapper.reset();
     this.gate.reset();
     const now = this.host.now();
@@ -201,8 +207,24 @@ export class WiiSession {
     this.publish();
   }
 
+  /** A lookup can open between reports, while the mapper still has a long press armed. */
+  setPrizeLookup(open: boolean): void {
+    this.browsingPrizes = open;
+    if (open) {
+      this.mapper.cancelPending();
+      if (this.pressed.size) this.waitForRelease = true;
+    }
+  }
+
   /** One input report: the buttons' edges, then the accelerometer. */
   input(report: WiiReport): void {
+    // Drop new gestures until the remote is at rest, including keys held across dismissal.
+    // Always deliver releases for holds that this console already owns.
+    if (this.browsingPrizes || this.waitForRelease) {
+      this.waitForRelease = report.pressed.size > 0;
+      if (!this.pressed.size) return;
+      report = { pressed: new Set([...this.pressed].filter(key => report.pressed.has(key))), accel: null };
+    }
     this.by('wii', () => this.read(report));
   }
 
