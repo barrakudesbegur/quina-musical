@@ -805,7 +805,9 @@ export interface ShowState {
   comingSpin?: ComingSpinInfo | null;
   transition: TransitionInfo | null;
   suspense: SuspenseInfo | null;
-  /** The last 10 landings. */
+  /** PRIVATE: the counted song IDs up to queue.position. Optional for older engines. */
+  countedSongIds?: number[];
+  /** The last 10 landings, including any undone. */
   landings: LandingInfo[];
   /** The last 8 transitions. */
   history: HistoryEntry[];

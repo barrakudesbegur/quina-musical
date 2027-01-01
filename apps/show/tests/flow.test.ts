@@ -18,6 +18,7 @@ import { setup, songs, allCards, analyses, type Harness } from './support/harnes
 import { PublicProjector } from '../../player/feed/project.ts';
 import { flowOf } from '../../../packages/ui/flow.ts';
 import { checkPress } from '../../console/logic/check.ts';
+import { EMPTY_LANDING_LOG, countedSongs, recordLandings } from '../../console/logic/future.ts';
 import { nowLine } from '../../console/logic/now-line.ts';
 
 const find = <T extends EffectType>(effects: readonly Effect[], type: T) => effects.find((e): e is EffectOf<T> => e.type === type);
@@ -70,6 +71,28 @@ const lastClaimId = (h: Harness) => {
   assert.ok(claim);
   return claim.claimId;
 };
+
+test('a late or reconnected tablet gets every counted song, without asking for the future Queue', () => {
+  const h = flow();
+  landSongs(h, 3);
+  const old = recordLandings(EMPTY_LANDING_LOG, h.show.snapshot());
+  landSongs(h, 12);
+  const snapshot = h.show.snapshot();
+  assert.equal(snapshot.landings.length, 10, 'recent details stay bounded');
+  assert.deepEqual(snapshot.countedSongIds, QUEUE.slice(0, 15));
+  assert.ok(!('countedSongIds' in projectorState({ v: PROTOCOL_VERSION, ...snapshot })));
+  const recovered = recordLandings(old, snapshot);
+  for (const log of [recovered, recordLandings(EMPTY_LANDING_LOG, snapshot)]) {
+    assert.deepEqual(countedSongs(log, snapshot), { ids: QUEUE.slice(0, 15), complete: true });
+  }
+  assert.equal(recordLandings(recovered, h.show.snapshot()), recovered, 'no change on repeated snapshots');
+
+  h.send('back');
+  const back = h.show.snapshot();
+  assert.deepEqual(back.countedSongIds, QUEUE.slice(0, 14), 'the undone song is no longer counted');
+  const rewound = recordLandings(recovered, back);
+  assert.deepEqual(countedSongs(rewound, back), { ids: QUEUE.slice(0, 14), complete: true });
+});
 
 // ---------------------------------------------------------------------------------------- the scene rules
 test('the scene rules: what each scene accepts (the agreed table; `before`, the doors, plays no song)', () => {
