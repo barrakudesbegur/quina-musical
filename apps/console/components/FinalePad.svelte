@@ -107,7 +107,7 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (model.stale || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       model.closeFinalePad();

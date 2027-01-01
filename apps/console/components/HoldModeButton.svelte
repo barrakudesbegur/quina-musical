@@ -73,10 +73,11 @@
   const face = $derived(resuming ? asDefault(ACTIONS.pauseEnd, model.defaultAction?.control === 'endPause') : preset);
   const button = $derived(LOCK_BUTTON[mode]);
   // Usable when either level is: the first one (hold), or leaving the second (a tap while it's on).
-  const usable = $derived(enabled || level2.on || level2.canEnter);
-  const countdown = $derived(mode === 'stay' && level2.on && model.show.state ? suspenseCountdown(model.show.state, model.show.now) : null);
+  const usable = $derived(model.online && (enabled || level2.on || level2.canEnter));
+  const countdown = $derived(model.online && mode === 'stay' && level2.on && model.show.state ? suspenseCountdown(model.show.state, model.show.now) : null);
   /** The pause has its own clock even when a Hold is already active. */
   const elapsed = $derived.by(() => {
+    if (!model.online) return null;
     const pause = model.show.flow.pause;
     if (resuming && pause) {
       const clock = formatCountdown(elapsedSec(pause.sinceMs, model.show.now));

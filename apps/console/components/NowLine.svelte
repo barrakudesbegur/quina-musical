@@ -30,7 +30,7 @@
     const step = check?.revealed.at(-1);
     // Keep an unopened hook private until the projector resolves it too.
     if (check && step && step.atMs >= check.startAtMs && !check.reviewing && !check.cue && check.kind !== 'standing'
-      && !snap.pause && !snap.throwSong?.playing && model.show.now >= step.atMs + step.durationMs && step.landed) {
+      && !snap.pause && !snap.throwSong?.playing && model.checkNow >= step.atMs + step.durationMs && step.landed) {
       const songId = step.songId;
       const title = songTitleOf(songId, snap, model.catalog);
       if (title) return {
@@ -76,7 +76,9 @@
         </p>
       {/if}
     </div>
-    {#if ring && status}
+    {#if model.stale}
+      <Ring class="now-line__ring" arc="none" color="slate" face="number" value="–" label={S.offline.timer} />
+    {:else if ring && status}
       <Ring
         {...LINE_LOOKS[status]}
         class="now-line__ring"

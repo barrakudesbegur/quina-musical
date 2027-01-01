@@ -1,14 +1,17 @@
 <script lang="ts">
-  import { getWii } from '../context.ts';
+  import { getConsole, getWii } from '../context.ts';
   import { WII } from '../config.ts';
   import { S } from '../strings.ts';
   let { compact = false } = $props();
   const wii = getWii();
+  const model = getConsole();
   const canPair = $derived(wii.status === 'lost' || wii.status === 'disconnected');
   const low = $derived(wii.batteryLevel !== null && wii.batteryLevel < WII.batteryLow);
 </script>
 
-{#if !wii.anyConnected || low || wii.drops > 0}
+{#if model.stale}
+  <div class="remote-feedback" class:guide={compact}>{wii.remoteUnconfirmed ? S.offline.condition : model.show.connected ? S.offline.check : S.offline.mac}</div>
+{:else if !wii.anyConnected || low || wii.drops > 0}
   <div class="remote-feedback" role="status" class:guide={compact}>
     {#if !wii.anyConnected}
       {#if canPair}

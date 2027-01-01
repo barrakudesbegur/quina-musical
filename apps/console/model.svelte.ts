@@ -235,6 +235,10 @@ export class ConsoleModel {
 
   /** Commands can reach the engine (relay connected, show page on it). */
   readonly online = $derived(isOnline(this.show.connected, this.show.showOnline));
+  /** After losing the show the last snapshot stays on screen. No snapshot yet is just startup. */
+  readonly stale = $derived(this.show.state !== null && !this.online);
+  /** A Check cannot reveal a result from a disconnected tablet's local clock. */
+  readonly checkNow = $derived(this.stale && this.show.state ? this.show.state.atMs : this.show.now);
   /** The laptop's cloud link as this console knows it (the Núvol and Mòbils chips; logic/status.ts cloudView). */
   readonly cloud = $derived(cloudView(!this.show.demo && typeof location !== 'undefined' && !isLocalHost(location.hostname), this.show.linkCloud, this.show.clients));
   // The cloud can publish a phone message even with no show laptop. On the LAN

@@ -46,6 +46,10 @@ export class WiiController {
   hosts = $state.raw<RemoteSummary>({ connected: false, lost: false, battery: null, drops: 0, inApp: false });
   /** A remote is connected on this console or on another one. */
   readonly anyConnected = $derived(this.status === 'connected' || this.hosts.connected);
+  /** While this console has lost its relay, another host's last report is a hint, never a live status. */
+  get remoteUnconfirmed(): boolean {
+    return !this.model.show.connected && this.hosts.connected && this.status !== 'connected';
+  }
   /** The console shows each control's Wii button while a remote is connected anywhere. */
   readonly badges = $derived(this.anyConnected);
   /** For the chip and the links list: this console's remote, else another console's. */
@@ -58,7 +62,7 @@ export class WiiController {
   readonly drops = $derived(this.ownDrops.drops + this.hosts.drops);
   /** The battery of whichever remote is connected. */
   readonly batteryLevel = $derived(this.status === 'connected' ? this.battery : this.hosts.battery);
-  private readonly remoteHosts = new RemoteHosts();
+  private remoteHosts = new RemoteHosts();
   private readonly model: ConsoleModel;
   private readonly session: WiiSession;
   private remote: WiiRemote | null = null;
@@ -101,7 +105,12 @@ export class WiiController {
     });
     let online = client.connected;
     const offChange = client.onChange(() => {
-      if (client.connected && !online) this.session.publish();
+      if (client.connected && !online) {
+        // The relay replays each host on hello. A restarted relay may have no report at all.
+        this.remoteHosts = new RemoteHosts();
+        this.hosts = this.remoteHosts.summary();
+        this.session.publish();
+      }
       online = client.connected;
     });
     return () => {

@@ -39,7 +39,12 @@
   const roundType = $derived(typeChip(snap?.round.cardType, types, model.plan));
   /** The side's chip, unless it repeats the kind's («Desgraciat» twice: U217 (b)). */
   const side = $derived(sideChip(type, S.check.kind[check.kind]));
-  const cells = $derived(checkCells(check, claim, nowMs, visible));
+  const cells = $derived.by(() => {
+    const snapshot = checkCells(check, claim, nowMs, visible);
+    // Nothing here is still playing on a disconnected tablet. Retire both the running ring
+    // and the heartbeat without turning the last unresolved song into a verdict.
+    return model.stale ? snapshot.map(cell => cell.playing ? { ...cell, playing: false, suspense: null } : cell) : snapshot;
+  });
   let grid = $state<HTMLOListElement>();
   const pulseAt = $derived(!snap?.pause && cells.some((cell) => cell.suspense === 'active') ? check.revealed.at(-1)?.atMs : undefined);
   // Only attach on a new pulse. The animation then follows the audio without a per-frame Svelte update.

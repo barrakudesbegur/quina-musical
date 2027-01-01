@@ -73,6 +73,21 @@ export const S = {
     unknownShort: '—',
   },
 
+  offline: {
+    age: (ms: number) => {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      return 'Dades de fa ' + unbroken(sec < 60 ? seconds(sec) : sec < 3600 ? `${Math.floor(sec / 60)} min` : `${Math.floor(sec / 3600)} h`);
+    },
+    controls: 'Controls desconnectats',
+    timer: 'Compte enrere no disponible',
+    remote: 'Continua amb el comandament Wii',
+    condition: 'Si no respon, fes servir la consola del Mac.',
+    mac: 'Continua des del Mac.',
+    keypad: 'Introdueix el número a la consola del Mac.',
+    check: 'Comprova el show al Mac.',
+    lastRemote: 'Últim estat: connectat',
+  },
+
   alerts: {
     disconnected: 'Sense connexió amb el portàtil. Reconnectant…',
     unpaired: "Aquest dispositiu no està vinculat amb el portàtil. Obriu la consola amb l'enllaç o el QR del portàtil (porta el codi «t=»).",

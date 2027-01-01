@@ -99,7 +99,7 @@
        <IconButton icon="trophy" label="Guanyadors" tooltip color="snow" class="open-prizes" aria-haspopup="dialog" onclick={onprize}/>
        <div class="settings-shortcut" data-attention={attention.count ? (attention.urgent ? 'urgent' : 'warning') : undefined}>
          <IconButton aria-describedby="pending-settings" icon="cog" label={menuOpen ? 'Tanca els ajustos' : 'Ajustos'} tooltip color="navy" aria-haspopup="dialog" class="header__menu" aria-expanded={menuOpen} aria-controls="show-settings" onclick={onmenu}/>
-         <span id="pending-settings" class="visually-hidden" role="status" aria-atomic="true">
+         <span id="pending-settings" class="visually-hidden" role={model.stale ? undefined : 'status'} aria-atomic="true">
            {model.online && snap?.soundTest ? 'Prova de so en curs. ' : ''}{attention.summary}
          </span>
          {#if attention.count}

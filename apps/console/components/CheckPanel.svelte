@@ -74,7 +74,7 @@
   const cardKey = $derived(check ? `${check.claimId}@${check.startAtMs}` : null);
   const preview = $derived(cardKey !== null && cardKey === previewKey);
   const last = $derived(check?.revealed.at(-1));
-  const nowMs = $derived(snap?.pause?.sinceMs ?? model.show.now);
+  const nowMs = $derived(snap?.pause?.sinceMs ?? model.checkNow);
   const resolving = $derived(!!last && !!check && !check.cue && last.atMs >= check.startAtMs && nowMs < last.atMs + last.durationMs);
   const heartbeat = $derived(resolving && last?.suspense !== undefined);
   const visible = $derived(preview || !!check?.cue || !!check?.reviewing || (phase?.stage === 'cue' && !resolving));

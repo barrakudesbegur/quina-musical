@@ -68,6 +68,7 @@
   import NowLine from './components/NowLine.svelte';
   import NowPlaying from './components/NowPlaying.svelte';
   import ClaimPad from './components/ClaimPad.svelte';
+  import DisconnectedControls from './components/DisconnectedControls.svelte';
   import FinalePad from './components/FinalePad.svelte';
   import PacePanel from './components/PacePanel.svelte';
   import RoundPrizes from './components/RoundPrizes.svelte';
@@ -135,6 +136,7 @@
         return;
       }
     }
+    if (model.stale) return;
     const target = e.target instanceof HTMLElement ? e.target : null;
     const command = keyCommand({
       key: e.key,
@@ -233,6 +235,7 @@
   data-board={board}
   data-status={snap?.status ?? 'none'}
   data-online={model.online}
+  data-stale={model.stale || undefined}
   data-paused={flow.pause !== null || undefined}
   data-alert={alert ?? undefined}
   data-wii={wii.badges || undefined}
@@ -266,24 +269,22 @@
       <!-- D366: a song that didn't load is named (PRIVATE: the consoles only), but not to presenters who hid the next one:
            it still is. -->
       {@const failed = alert === 'loadFailed' && !model.nextHidden ? snap?.musicAlert?.song?.title : null}
-      <p class="alert-banner" role={alert === 'waiting' ? 'status' : 'alert'} data-state={alert}>
+      <p class="alert-banner" data-state={alert}>
         {#if alert !== 'waiting'}<Icon name="alert" />{/if}
-        <span>{S.alerts[alert]}{failed ? ` · «${failed}»` : ''}</span>
+        <span class="alert-banner__text" role={alert === 'waiting' ? 'status' : 'alert'}>{S.alerts[alert]}{failed ? ` · «${failed}»` : ''}</span>
+        {#if model.stale && snap}
+          <!-- Keep the ticking age outside the announcement. -->
+          <span class="alert-banner__age">{S.offline.age(model.show.now - snap.atMs)}</span>
+        {/if}
       </p>
     {/if}
   </div>
 
-  {#if board === 'pad'}
-    <main class="console__board">
-      <ClaimPad />
-    </main>
-  {:else if board === 'finalePad'}
-    <main class="console__board">
-      <FinalePad />
-    </main>
-  {:else if board === 'check'}
-    <main class="console__board">
-      <CheckPanel onclaim={openPad} />
+  {#if board !== 'play'}
+    <main class="console__board" inert={model.stale}>
+      {#if board === 'pad'}<ClaimPad />
+      {:else if board === 'finalePad'}<FinalePad />
+      {:else}<CheckPanel onclaim={openPad} />{/if}
     </main>
   {:else}
     <main class="console__main" data-scene={flow.scene}>
@@ -320,6 +321,10 @@
     </main>
 
     <ThumbCluster onclaim={openPad} onscript={openScript} />
+  {/if}
+
+  {#if model.stale}
+    <DisconnectedControls />
   {/if}
 
   <Menu bind:open={menuOpen} bind:destination bind:reference />
