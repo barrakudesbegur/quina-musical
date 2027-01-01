@@ -350,6 +350,92 @@ test('many cards keep their marks on scroll and fold back into the tapped tile',
   await page.close();
 });
 
+test('a tile keeps its slots, marks and label as the song detail appears and disappears', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await page.goto(relay.url + '/player/?demo=play&view=cartrons');
+  await expect(page.locator('.tiles .card-tile').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const index of [0, 1]) {
+    const tile = page.locator('.tiles .card-tile').nth(index);
+    for (const closing of [false, true]) {
+      const frames = await tile.evaluate(async (source, close) => {
+        if (close) document.querySelector<HTMLElement>('.card-pop__close')!.click();
+        else (source as HTMLButtonElement).click();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const dialog = document.querySelector('.card-pop')!;
+        const motion = dialog.getAnimations({ subtree: true }).filter(a => a.constructor === Animation);
+        const slots = source.querySelectorAll('.card-tile__cell');
+        const art = Array.from(dialog.querySelectorAll('.card-cell__art'));
+        const number = dialog.querySelector('.player-card__number')!;
+        const sample = (position: number) => {
+          for (const anim of motion) {
+            anim.pause();
+            anim.currentTime = Number(anim.effect!.getComputedTiming().duration) * position;
+          }
+          const errors = art.map((el, i) => {
+            const a = el.getBoundingClientRect();
+            const b = slots[i].getBoundingClientRect();
+            return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height));
+          });
+          const panel = dialog.querySelector<HTMLElement>('.player-card')!;
+          const edge = getComputedStyle(panel);
+          const scale = panel.getBoundingClientRect().width / panel.offsetWidth;
+          return {
+            face: Number(getComputedStyle(dialog.querySelector('.card-pop__card')!).opacity),
+            radius: parseFloat(edge.borderTopLeftRadius) * scale,
+            tileRadius: parseFloat(getComputedStyle(source.querySelector('.card-tile__piece')!).borderTopLeftRadius),
+            offset: Math.max(...errors),
+            title: Number(getComputedStyle(dialog.querySelector('.card-cell__title')!).opacity),
+            number: Number(getComputedStyle(number).opacity),
+            numberWidth: number.getBoundingClientRect().width,
+            marks: dialog.querySelectorAll('.card-grid__kernel').length,
+          };
+        };
+        const small = sample(close ? 1 : 0);
+        const handoff = sample(close ? 0.9 : 0.06);
+        const full = sample(close ? 0 : 1);
+        const between = sample(close ? 0.1 : 0.4);
+        for (const anim of motion) anim.finish();
+        return { small, handoff, full, between, marks: source.querySelectorAll('.card-tile__mark').length };
+      }, closing);
+      // Hand over to the actual tile while the two faces still align, including the playing
+      // tile's stripes and ring. No hard cut or two sets of marks sliding past one another.
+      expect(frames.small.face).toBe(0);
+      expect(frames.handoff.face).toBeGreaterThan(0);
+      expect(frames.handoff.face).toBeLessThan(1);
+      expect(frames.handoff.offset).toBeLessThan(1);
+      expect(frames.between.face).toBe(1);
+      expect(Math.abs(frames.small.radius - frames.small.tileRadius)).toBeLessThan(0.5);
+      expect(frames.between.radius).toBeGreaterThanOrEqual(frames.small.radius - 0.5);
+      expect(frames.small.offset).toBeLessThan(1);
+      expect(frames.small.title).toBe(0);
+      expect(frames.between.title).toBeGreaterThan(0);
+      expect(frames.between.title).toBeLessThan(frames.full.title);
+      expect(frames.small.number).toBe(index === 0 ? 0 : 1);
+      if (index === 1) expect(frames.small.numberWidth).toBeLessThan(frames.full.numberWidth);
+      expect(frames.full.number).toBe(1);
+      expect(frames.small.marks).toBe(frames.marks);
+      await expect(page.locator('.card-pop')).toHaveCount(closing ? 0 : 1);
+    }
+  }
+  await page.close();
+});
+
+test('stopping an automatic preview leaves the open card in place', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await page.goto(relay.url + '/player/?demo=play&view=cartrons&teach=peek');
+  const card = page.locator('.card-pop__card');
+  const countdown = page.locator('.card-pop__countdown');
+  await expect(countdown).toHaveCSS('opacity', '1');
+  const top = (await card.boundingBox())!.y;
+  await card.tap();
+  await expect(countdown).toBeHidden();
+  expect(Math.abs((await card.boundingBox())!.y - top)).toBeLessThan(1);
+  await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
+  await page.close();
+});
+
 test('closing a card releases its dialog even with production JPEG XL sources', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 375, height: 720 }, serviceWorkers: 'block' });
   // An isolated hostname enables production cover selection. The laptop URL alone

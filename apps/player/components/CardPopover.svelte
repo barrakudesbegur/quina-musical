@@ -59,7 +59,7 @@
     card?.focus({ preventScroll: true });
     touchRelease('drawerOpen');
     if (morphs && card && origin?.isConnected) opening = morphCard(card, origin, false);
-    else card?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS });
+    else if (card) opening = [card.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, fill: 'backwards' })];
     if (peek) {
       counting = true;
       timer = setTimeout(() => void close(true), PLAYER_CONFIG.tileOpenMs + PLAYER_CONFIG.peekHoldMs);
@@ -87,18 +87,17 @@
       onclosed(byItself);
     };
     dialog.dataset.state = 'closing';
-    if (morphs && card && origin?.isConnected) {
-      // A quick second tap reverses the opening from its current frame.
-      if (opening.some((animation) => animation.playState === 'running')) {
-        for (const animation of opening) animation.reverse();
-      } else {
-        opening = morphCard(card, origin, true);
-      }
-      await Promise.all(opening.map((animation) => animation.finished.catch(() => undefined)));
-      finish();
-      return;
+    // Reverse the running layers together, including a reduced-motion fade. Reversing at
+    // time zero would start at the far end, flashing the fully open card.
+    if (opening.some((animation) => animation.playState === 'running')) {
+      if (opening[0]?.currentTime === 0) return finish();
+      for (const animation of opening) animation.reverse();
+    } else if (morphs && card && origin?.isConnected) {
+      opening = morphCard(card, origin, true);
+    } else if (card) {
+      opening = [card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' })];
     }
-    await card?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, fill: 'forwards' }).finished.catch(() => undefined);
+    await Promise.allSettled(opening.map(animation => animation.finished));
     finish();
   }
 
@@ -126,6 +125,7 @@
 
 <dialog
   class="card-pop"
+  data-morph={morphs || undefined}
   bind:this={dialog}
   aria-label={view ? S.tileLabel(view.saved) : undefined}
   {...{ closedby: 'any' }}
@@ -152,8 +152,9 @@
       />
     {/if}
   </div>
-  {#if counting}
-    <p class="card-pop__countdown" data-anim="tile-peek" style:--peek-hold="{PLAYER_CONFIG.peekHoldMs}ms" style:--peek-delay="{PLAYER_CONFIG.tileOpenMs}ms">
+  {#if peek}
+    <!-- Reserve the countdown's room before measuring the card and keep it when the player stops the timer. -->
+    <p class="card-pop__countdown" data-anim="tile-peek" style:visibility={counting ? undefined : 'hidden'} style:--peek-hold="{PLAYER_CONFIG.peekHoldMs}ms" style:--peek-delay="{PLAYER_CONFIG.tileOpenMs}ms">
       <svg class="card-pop__arc" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <circle class="card-pop__arc-track" cx="12" cy="12" r="9" />
         <circle class="card-pop__arc-left" cx="12" cy="12" r="9" pathLength="100" />

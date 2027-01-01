@@ -100,12 +100,70 @@
   }
 }
 
+/* Keep the tile bright during the face exchange. A linear ramp also reverses in the
+   elapsed time on a quick dismissal, so the backdrop never vanishes mid-fade. */
+.card-pop[data-morph]::backdrop {
+  transition: opacity 150ms linear 50ms;
+}
+
+.card-pop[data-morph][data-state='closing']::backdrop {
+  transition-delay: 0s;
+}
+
 .card-pop[data-state='closing']::backdrop {
   opacity: 0;
 }
 
+/* The tile's squares cover the artwork until the grid opens. Keep the existing live marks
+   and playing rings in front so a new landing never has to replace a snapshot. */
+@property --card-detail {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
 .card-pop__card {
   transform-origin: 0 0;
+  --card-detail: 1;
+}
+
+/* Both layers need the same corners, otherwise the cover peeks out around the tile. */
+.card-pop .card-cell__art > .cover,
+.card-pop .card-cell__art::before {
+  border-radius: calc(var(--slot-radius, var(--cell-radius)) * (1 - var(--card-detail)) + var(--cell-radius) * var(--card-detail));
+}
+
+.card-pop .card-cell__art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-shadow: inset 0 0 0 calc(var(--slot-line, var(--line-width)) * (1 - var(--card-detail)) + var(--line-width) * var(--card-detail)) var(--color-line);
+  background: var(--color-white);
+  opacity: calc(1 - var(--card-detail));
+}
+
+.card-pop .is-marked .card-cell__art::before {
+  background: color-mix(in srgb, var(--card-tint) 45%, var(--color-white));
+}
+
+.card-pop .card-cell__run {
+  z-index: 1;
+  scale: calc(var(--ring-scale, 1) * (1 - var(--card-detail)) + var(--card-detail));
+}
+
+.card-pop .card-cell__run rect {
+  stroke-width: calc(var(--tile-path-width, var(--run-w)) * (1 - var(--card-detail)) + var(--run-w) * var(--card-detail));
+  rx: calc(var(--tile-path-radius, var(--run-radius)) * (1 - var(--card-detail)) + (var(--run-radius) - var(--run-w) / 2) * var(--card-detail));
+}
+
+.card-pop .card-grid__kernel {
+  scale: calc(0.78 + 0.22 * var(--card-detail));
+}
+
+.card-pop .player-card__name + .player-card__number,
+.card-pop .player-card__count-ring {
+  opacity: var(--card-detail);
 }
 
 .card-pop__card:focus-visible {
