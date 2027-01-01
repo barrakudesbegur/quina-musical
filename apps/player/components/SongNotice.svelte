@@ -26,7 +26,7 @@
       clearTimeout(timer);
       if (entries.at(-1)!.intersectionRatio >= 0.9) {
         timer = setTimeout(() => {
-          if (asking && !document.hidden && phase === 'new') {
+          if (panel?.isConnected && asking && !document.hidden && phase === 'new') {
             phase = 'seen';
             app.noteSongNotice();
           }

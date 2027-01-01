@@ -1,13 +1,13 @@
 // A stand-in browser for Ajustos › Notificacions in development and demos (`&avisos=switch|on|install|blocked|failure`, logic/router.ts
 // devHints): the song pushes' switch as a phone would offer it, with nothing sent anywhere and no prompt. A tap turns it
-// on (after the same short wait a real subscribe and the cloud take) and off. Never used on the cloud's player.
+// on (after the same short wait a real subscribe and the cloud take) and off. Hosted demos use it too.
 import type { DemoAvisos } from '../logic/router.ts';
 import type { SongFollow } from '../sw/push.ts';
 import type { SongPushPort } from './song-push.svelte.ts';
 
 const DEMO_KEY = 'BDemoKeyNeverSentAnywhere0000000000000000000000000000000000000000000000000000000000000000000';
 
-export function demoSongPort(avisos: DemoAvisos): SongPushPort {
+export function demoSongPort(avisos: DemoAvisos | null): SongPushPort {
   let follow: SongFollow | null = avisos === 'on' ? { on: true, key: DEMO_KEY, edition: '26', cards: [], names: [] } : null;
   let permission: NotificationPermission = avisos === 'blocked' ? 'denied' : avisos === 'on' ? 'granted' : 'default';
   const subscription = {
@@ -29,7 +29,7 @@ export function demoSongPort(avisos: DemoAvisos): SongPushPort {
       },
     }),
     permission: () => permission,
-    key: async () => DEMO_KEY,
+    key: async () => avisos ? DEMO_KEY : null,
     readFollow: async () => follow,
     writeFollow: async (next) => {
       follow = next;

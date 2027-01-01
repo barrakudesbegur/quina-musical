@@ -229,6 +229,64 @@ test('the app opening renews the link of a phone that turned it on; cards changi
   assert.deepEqual([quiet.on, off.state.sent.length], [false, 0], 'turned off stays off, even with notifications allowed');
 });
 
+for (const path of ['renewal', 'edit'] as const) {
+  test(`opting out during a delayed ${path} survives reload and keeps order alerts`, async () => {
+    const { port, state } = fakeBrowser({ permission: 'granted', subscribed: true, orders: true, follow: { on: true, key: KEY, edition: '26', cards: [5], names: [] } });
+    const songs = new SongPush('26', port);
+    if (path === 'edit') await songs.start(cards(5));
+    state.sent = [];
+    const posted = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<boolean>();
+    const send = port.send;
+    port.send = async (method, body) => {
+      await send(method, body);
+      if (method === 'DELETE') return true;
+      posted.resolve();
+      return response.promise;
+    };
+    const pending = path === 'edit' ? songs.cardsChanged(cards(128)) : songs.start(cards(128));
+    await posted.promise;
+    const off = songs.set(false, cards(128));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(state.sent.map(s => s.method), ['POST'], 'the deletion must be last');
+    assert.equal(state.follow?.on, false, 'the local opt-out need not wait for the network');
+    response.resolve(true);
+    await Promise.all([pending, off]);
+    assert.deepEqual(state.sent.map(s => s.method), ['POST', 'DELETE']);
+    assert.equal(state.follow?.on, false);
+    assert.equal(state.unsubscribed, 0);
+    const reloaded = new SongPush('26', port);
+    await reloaded.start(cards(128));
+    assert.equal(reloaded.on, false);
+    assert.equal(reloaded.canSuggest, false);
+    assert.equal(state.sent.length, 2);
+  });
+}
+
+test('a late local name write cannot overwrite an opt-out', async () => {
+  const { port, state } = fakeBrowser({ permission: 'granted', subscribed: true, orders: true, follow: { on: true, key: KEY, edition: '26', cards: [5], names: [] } });
+  const songs = new SongPush('26', port);
+  await songs.start(cards(5));
+  const writing = Promise.withResolvers<void>();
+  const delayed = Promise.withResolvers<void>();
+  const write = port.writeFollow;
+  port.writeFollow = async follow => {
+    if (follow.on) {
+      writing.resolve();
+      await delayed.promise;
+    }
+    await write(follow);
+  };
+  const rename = songs.cardsChanged(cards([5, 'Prova']));
+  await writing.promise;
+  const off = songs.set(false, cards(5));
+  delayed.resolve();
+  await Promise.all([rename, off]);
+  assert.equal(state.follow?.on, false);
+  assert.deepEqual(state.follow?.names, []);
+  assert.equal(state.unsubscribed, 0);
+});
+
 test('renumbering and removing the last card update the song link and keep the order subscription', async () => {
   const { port, state } = fakeBrowser({ orders: true });
   const songs = new SongPush('26', port);

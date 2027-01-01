@@ -317,7 +317,7 @@ export const S = {
   motionSlow: 'Ara en veus poques perquè el mòbil anava lent.',
   motionAsked: { reducedMotion: 'El mòbil demana menys moviment', dataSaver: 'El mòbil té l’estalvi de dades activat' },
   // Ajustos › Notificacions (the user, 4 Dec 2026; «Avisos» until 5 Dec: "in settongs dont say "avisos" say notifications"):
-  // the song pushes, and the orders' («Avisa'm») where the bar is on. Both require their own explicit opt-in.
+  // the song pushes, and the orders' («Avisa'm») where the bar is on. The intro action changes only songs.
   noticesTitle: 'Notificacions',
   noticesSongs: 'Cançons dels teus cartrons',
   songNotice: 'Vols avisos de les teves cançons amb la pantalla apagada?',

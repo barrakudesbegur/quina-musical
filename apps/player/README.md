@@ -36,7 +36,10 @@ QR, `/26/t/k7m2q` for a table's QR); development serves it at `/player/`. Its wo
   with a printed card can opt in above Historial | Cartrons. If unseen, a later intro with a playing card can offer
   them below the cards, after any turn instruction. No offer at the doors, on the ordinary Break screen or from the
   Shuffle onwards. A visible offer or either action is remembered for this Game. Only the bell action or the
-  separate song switch requests permission. A previous opt-out stays off. Try `?demo=introWelcome&avisos=switch&cards=128`
+  separate song switch can request permission for songs. A previous song opt-out stays off. The order page keeps
+  its existing behavior. With permission already granted it can automatically follow an eligible order unless
+  the player opted out. Hosted demos use a simulated song subscription, disabled without an explicit hint.
+  Try `?demo=introWelcome&avisos=switch&cards=128`
   or `?demo=turnCard&avisos=switch&cards=128`. Demos start with fresh in-memory storage on every reload.
 
 ## The Break (Q38)

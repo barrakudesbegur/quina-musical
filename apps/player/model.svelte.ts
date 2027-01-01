@@ -468,7 +468,7 @@ export class PlayerApp {
         }
       };
       const clearSongs = () => {
-        if (!document.hidden) void closeNotifications(SONG_PUSH_TAG);
+        if (this.feed.kind !== 'demo' && !document.hidden) void closeNotifications(SONG_PUSH_TAG);
       };
       this.hidden = document.hidden;
       clearSongs();
