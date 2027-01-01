@@ -5,10 +5,12 @@
   import { S } from '../strings.ts';
 
   const model = getConsole();
-  let { rounds, number, disabled = false, onpick }: {
+  let { rounds, number, disabled = false, reselect = false, onpick }: {
     rounds: readonly { number: number; kind: RoundKind }[];
     number?: number;
     disabled?: boolean;
+    /** A jump index can return to the same round after a manual scroll. */
+    reselect?: boolean;
     onpick: (n: number) => void;
   } = $props();
 </script>
@@ -17,7 +19,7 @@
   {#each rounds as r (r.number)}
     {@const name = S.roundShort(r, model.plan)}
     <button type="button" {disabled} aria-pressed={r.number === number} aria-label={name} title={name}
-      onclick={() => { if (r.number !== number) onpick(r.number); }}>
+      onclick={() => { if (reselect || r.number !== number) onpick(r.number); }}>
       {#if r.kind === 'normal'}{name.replace(/^Quina\s+/i, '')}{:else}<RoundMark kind={r.kind} />{/if}
     </button>
   {/each}

@@ -1722,7 +1722,7 @@
 
 /* ---------------------------------------------------------------------- the Desgraciat's finale on stage */
 /* The drum's band is smaller and higher (STAGE.finale.band); the title sits under it, and the stage replaces the
-   last-3 row: a floor, one nino per finalist with its cone and plate, ascending (ANIMATIONS.md › The finale on stage). */
+   last-3 row: a floor, one nino per finalist with its cone and plate, in entry order (ANIMATIONS.md › The finale on stage). */
 .scene--play[data-finale] {
   grid-template-rows: var(--finale-band-end-ref) auto 1fr;
 }
@@ -2005,13 +2005,10 @@
 }
 
 /* `finale-enter`: each nino pops in at its place with its cone, in order. */
-.finale__slot[data-anim='finale-enter'] :is(.finale__hop, .finale__label, .finale__cone) {
-  animation-delay: calc(var(--enter-i, 0) * var(--stage-finale-pop-stagger));
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .finale__slot[data-anim='finale-enter'] :is(.finale__hop, .finale__label, .finale__cone) {
     animation: stage-finale-pop var(--stage-dur-finale-pop) var(--ease-bounce) both;
+    animation-delay: calc(var(--enter-i, 0) * var(--stage-finale-pop-stagger));
   }
 }
 

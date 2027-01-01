@@ -57,6 +57,7 @@
       data-playing={item.id in playing || undefined}
       data-anim="pad-press{item.id in playing ? ' pad-playing' : ''}"
       data-touch={sound ?? 'none'}
+      aria-pressed={item.selected}
       aria-label={item.label}
       title={item.label}
       {disabled}

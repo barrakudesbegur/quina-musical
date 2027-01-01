@@ -190,9 +190,12 @@ test('a scrolled panel fades at the moving switch in either direction, including
         const pos = deep === 'historial' ? 1 - fraction : fraction;
         const a = swipeFrame(enter, pos);
         const b = swipeFrame(exit, pos);
+        const bottom = enter.now.switchY + a.switchY + g.switchHeight;
+        if (bottom - g.switchHeight > g.alerts + g.stripHeight + 28) {
+          assert.ok(a.switchFade! <= -28, 'the switch should still be fully visible away from the sticky strip');
+        }
         assert.equal(a.groupY, a.switchY);
         assert.equal(b.groupY, b.switchY);
-        const bottom = enter.now.switchY + a.switchY + g.switchHeight;
         assert.ok(Math.abs(incomingTop + a.comingY + edge - bottom) < 0.001);
         assert.ok(Math.abs(leaving + b.leavingY + edge - bottom) < 0.001);
         assert.ok(Math.abs((a.backing ?? -1) - fraction) < 0.001);

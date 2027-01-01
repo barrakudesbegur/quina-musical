@@ -13,7 +13,7 @@
   import { getConsole } from '../context.ts';
   import type { WinnerField } from '../logic/winner-drafts.ts';
   import { tick, onDestroy } from 'svelte';
-  let { open = $bindable(false) }: { open: boolean } = $props();
+  let { open = $bindable(false), onprizes }: { open: boolean; onprizes: (round: number) => void } = $props();
   const model = getConsole();
   const plan = $derived(model.plan);
   const sponsors = $derived(new Map(plan?.sponsors.map((s) => [s.id, s.name])));
@@ -352,7 +352,13 @@
         {#if correctionError && correction?.uid === w.uid}<p role="status">No s’ha confirmat el canvi. Torna-ho a provar.</p>{/if}
       {/if}
       {#snippet tail()}
-        <h3><Icon name="gift" />{kind === 'line' ? 'Premi de línia' : 'Premis del lot'}</h3>
+        <div class="bundle-head">
+          <h3><Icon name="gift" />{kind === 'line' ? 'Premi de línia' : 'Premis del lot'}</h3>
+          {#if planned}
+            <MiniButton size="xs" icon="book-open" label="Tots els premis" aria-label={`Tots els premis · ${w.round}`}
+              aria-haspopup="dialog" data-testid="winner-prizes" onclick={() => onprizes(w.number)} />
+          {/if}
+        </div>
         <ul class="bundle">
           {#each gift as item}
             {@const sponsor = item.sponsorId ? sponsors.get(item.sponsorId) : null}
@@ -512,3 +518,15 @@
     {/if}
   </Sheet>
 {/if}
+
+<style>
+  @layer app {
+    .bundle-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+  }
+</style>

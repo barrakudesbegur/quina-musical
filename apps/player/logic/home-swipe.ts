@@ -197,7 +197,7 @@ export interface SwipePlan {
   comingY: number;
   /** With a sticky drum, a scrolled list slides with the switch. Its hidden rows stay behind a fixed
    *  fade in the list's own coordinates. Only the small switch changes how much of itself is covered. */
-  fade: { panels: Record<AraView, number | null>; switchY: [number, number]; backing: [number, number] } | null;
+  fade: { panels: Record<AraView, number | null>; stripBottom: number; tuck: number; backing: [number, number] } | null;
   ride: [boolean, boolean];
   /** Each shared part's place in each view (viewport y; parts gone above the screen are clamped just above it). */
   head: [number, number];
@@ -249,10 +249,11 @@ export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
   const panels: Record<AraView, number | null> = { historial: null, cartrons: null };
   if (start < hideSwitch) panels[from] = cover(start);
   if (end < hideSwitch) panels[to] = cover(end);
-  // Match the strip's one-gap fade-in on vertical scroll. When the strip is clear,
-  // pull the whole feather above the switch so its border is fully visible.
+  const stripBottom = g.alerts + g.stripHeight;
   const backing = (scroll: number) => stripBacking(scroll, stick.stickAt, g.gap);
-  const overlap = (y: number, scroll: number) => Math.max(-g.gap, g.alerts + g.stripHeight - y) - g.gap * (1 - backing(scroll));
+  // From a full drum to scrolled cards, the switch has an extra leg underneath the strip.
+  const cardsY = from === 'cartrons' ? switchY[0] : switchY[1];
+  const tuck = Math.max(0, stripBottom + g.gap - cardsY);
   // If both switches are already hidden, the ordinary sticky gradient stays exactly in place.
   const fade = g.drum && Math.max(start, end) > hideSwitch && Math.max(g.scroll, toScroll) > stick.stickAt;
   return {
@@ -267,7 +268,7 @@ export function planSwipe(from: AraView, g: HomeGeometry): SwipePlan {
     switchY,
     fade: fade ? {
       panels,
-      switchY: [overlap(switchY[0], g.scroll), overlap(switchY[1], toScroll)],
+      stripBottom, tuck,
       backing: [backing(g.scroll), backing(toScroll)],
     } : null,
     ride: [g.drum || start >= hideSwitch, g.drum || end >= hideSwitch],
@@ -302,21 +303,27 @@ export function swipeFrame(plan: SwipePlan, pos: number): SwipeFrame {
   const q = clamp01(Math.abs(pos - start));
   const towards = Math.sign(viewPos(plan.to) - start) === Math.sign(pos - start) ? q : 0;
   // The switch's travel so far, and what it has left.
-  const moved = lerp(plan.switchY[0], plan.switchY[1], towards) - plan.switchY[0];
+  const collapse = lerp(plan.fromCollapse, plan.toCollapse, towards);
+  // Ease the extra travel beneath the strip in late, once the full-size words have faded.
+  // Leave the normal linear path alone when both views already have a compact drum.
+  const tuck = plan.fade && Math.abs(plan.fromCollapse - plan.toCollapse) === 1 ? plan.fade.tuck : 0;
+  const y = lerp(plan.switchY[0], plan.switchY[1], towards) + tuck * (collapse - collapse ** 3);
+  const moved = y - plan.switchY[0];
   const left = plan.switchY[1] - plan.switchY[0] - moved;
   const switchY = plan.switchY[0] + moved - plan.now.switchY;
   return {
     pos,
     indicator: clamp01(pos),
     cartrons: clamp01(pos),
-    collapse: lerp(plan.fromCollapse, plan.toCollapse, towards),
+    collapse,
     head: lerp(plan.head[0], plan.head[1], towards) - plan.now.head,
     box: lerp(plan.box[0], plan.box[1], towards) - plan.now.box,
     switchY,
     // Move the entire row of tabs and both lists vertically as one unit. Their horizontal
     // animation can then run ahead of a busy frame without ever covering the tabs.
     groupY: plan.ride[0] && plan.ride[1] ? switchY : 0,
-    switchFade: plan.fade ? lerp(plan.fade.switchY[0], plan.fade.switchY[1], towards) : null,
+    // Follow the physical boundary. Interpolating clamped masks erased the switch in empty space.
+    switchFade: plan.fade ? plan.fade.stripBottom - y : null,
     backing: plan.fade ? lerp(plan.fade.backing[0], plan.fade.backing[1], towards) : null,
     leavingY: plan.ride[0] ? moved : 0,
     comingY: plan.comingY - (plan.ride[1] ? left : 0),

@@ -490,8 +490,8 @@ function standingCheckState(now: number, landed: number, specs: readonly PacedSp
 // «SUPERESTRELLA» 22nd instead (#34, #57 and #72 fall), then «La Playa», on the cards of both #56 and #81: it would take
 // them both, so it counts for neither (D180, D181). tests/ui/fixtures.test.ts checks every fall against cards.json.
 
-/** The finalists, entered in ascending order. */
-export const FINALE_FINALISTS = DESGRACIAT_STANDING_AFTER[20];
+/** The eight standing cards, in the order the presenters bring them on stage. */
+export const FINALE_FINALISTS = [99, 34, 140, 56, 57, 184, 72, 81];
 /** The «Salvats!» story's landings. */
 export const FINALE_LANDED_SAVED = [...DESGRACIAT_LANDED.slice(0, 21), 60, 36];
 /** Who falls at which landing (Queue index), in each story. */
@@ -712,6 +712,10 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
   },
   /** Before, with the plan's start time 25 minutes away (fixtures/plan.ts › demoPlan): the countdown and the clock. */
   beforeStart: (now) => FIXTURES.before(now),
+  wiiEffects: (now) => {
+    const s = FIXTURES.interval(now).state;
+    return { state: { ...s, game: { ...s.game, fxUp: ['tada', 'anime-wow', 'horn'], fxLeft: ['among-us', 'duck-quack'] } } };
+  },
   /** At the doors, «Llançament» playing (D138), 42 s in, with no music under it: «Ara sona» names it. */
   beforeThrow: (now) => {
     const s = FIXTURES.before(now).state as FullState;
@@ -785,6 +789,7 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     };
   },
   play: (now) => ({ state: baseState(now) }),
+  waitingForTablet: (now) => ({ state: { ...baseState(now), autoAtMs: null, autoFromMs: null, waitingForTablet: 'line' } }),
   // ---- The night's Schedule on the console (the approved round 13, 19 Dec 2026: temp/schedule-forecast-2026-12-18/
   // console/options-13.html). Shot with the clock at 8:31 pm on 27 Dec (the Break at 8:47 pm), so the target end reads
   // 9:52 pm. Auto at its exact Pace (14 s × 0.94 = 13,2 s), by hand on a stop and a sub-step, the Especial, «Avança

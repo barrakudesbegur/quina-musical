@@ -794,7 +794,7 @@ test("the finale shows its finalists' numbers and fates on stage (D161), never a
   if (view.body.scene !== 'play') return;
   const finale = view.body.finale;
   assert.ok(finale);
-  assert.deepEqual(finale.ninos.map((n) => [n.number, n.fate]), [[34, 'up'], [56, 'up'], [57, 'up'], [72, 'up'], [81, 'up'], [99, 'down'], [140, 'down'], [184, 'down']]);
+  assert.deepEqual(finale.ninos.map((n) => [n.number, n.fate]), [[99, 'down'], [34, 'up'], [140, 'down'], [56, 'up'], [57, 'up'], [184, 'down'], [72, 'up'], [81, 'up']]);
   // Only these facts per finalist: no songs, no card, nothing of the round's other standing cards.
   assert.ok(finale.ninos.every((n) => Object.keys(n).sort().join() === 'fate,hue,number,pose,sinceMs'));
   assert.deepEqual(Object.keys(finale).sort(), ['key', 'ninos', 'savedAtMs']);

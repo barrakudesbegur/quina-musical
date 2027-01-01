@@ -4,11 +4,11 @@
   // Desgraciat round those tiles are its small view (StandTiles: each card's nino, the standing ones first and the fallen
   // under «Asseguts», the latest first; the user's pick of 18 Dec). With one, the full card shows, as before. The cards
   // simply scroll (the stacking scroll waits for the user). «+ Cartró» floats over the home (AraHome, D218); with no cards
-  // the view shows the empty state instead (EmptyCards, D290). Naming and removing cards is in the menu. Outside the
+  // the view shows the empty state instead (EmptyCards, D290). Expanded tiles also open the editor. Outside the
   // Desgraciat round cards never reorder: people find their card by its place.
   // `end` is the list's last spot, where «+ Cartró» used to be: kept for «Instal·la l'app» (D221, the PWA's work stream
   // W): AraHome passes InstallPrompt, which shows only while the phone can install.
-  import type { Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import type { PlayerApp } from '../model.svelte.ts';
   import { PLAYER_CONFIG } from '../config.ts';
   import { standUpPlace } from '../logic/desgraciat.ts';
@@ -29,6 +29,24 @@
   const playingSong = $derived(app.scene === 'play' && !app.paused ? (app.latest?.songId ?? null) : null);
   /** No cards: «Afegeix els teus cartrons» here, or, before anything has sounded, once for both views (AraHome draws it). */
   const empty = $derived(homeEmpty('cartrons', app.data.cards.length, app.round?.landings.length ?? 0));
+  // Saving or removing unmounts the editor directly. Restore focus in the live card, or
+  // at the same place in the list if the original card was renumbered or removed.
+  $effect(() => {
+    const editor = app.drawers[0];
+    if (!active || editor?.kind !== 'rename') return;
+    const index = untrack(() => app.playingViews.findIndex(v => v.saved.id === editor.cardId));
+    return () => {
+      void tick().then(() => {
+        // WebKit can give focus back to the dialog itself after a tap, instead of its link.
+        if (!section || app.drawers.length || !document.activeElement?.matches('body, .card-pop')) return;
+        const tiles = section.querySelectorAll<HTMLElement>('.card-tile:not([data-compact])');
+        const target = section.querySelector<HTMLElement>('.card-pop__edit')
+          ?? tiles[Math.min(index, tiles.length - 1)]
+          ?? document.getElementById('ara-view-cartrons');
+        target?.focus({ preventScroll: true });
+      });
+    };
+  });
   $effect(() => {
     if (app.highlightCard === null || !active) return;
     const raf = requestAnimationFrame(() => section?.querySelector('[data-highlight]')?.scrollIntoView({ block: 'center' }));

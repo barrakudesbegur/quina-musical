@@ -102,9 +102,8 @@ export const S = {
   added: (id: number) => `${card(id)} afegit`,
   /** «Afegir cartró» after «Desar» (`pad-saved`, §8 Y3; replaces D200's banner): it confirms, then asks. */
   savedTitle: (id: number) => `${card(id)} afegit!`,
-  savedYours: (count: number) => (count === 1 ? 'El teu cartró' : `Els teus ${count} cartrons`),
-  addAnotherAsk: 'Vols afegir un altre cartró?',
-  addAnotherHint: 'Si jugues amb més cartrons, o vols seguir els de la família, afegeix-los: el mòbil els segueix tots alhora.',
+  savedYours: (count: number) => `Els teus ${count} cartrons`,
+  addAnotherAsk: 'Afegir un altre cartró?',
   savedFull: (max: number) => `Ja en tens ${max}, que és el màxim.`,
   addAnother: 'Un altre',
   done: 'Fet',
@@ -140,16 +139,16 @@ export const S = {
   catalogError: 'No s’han pogut carregar els cartrons. Ho tornem a provar…',
   /** The card's edit drawer (the user's phone test, 27 Nov): just «Editar». */
   editTitle: 'Editar',
+  editCard: (id: number) => `Editar el ${card(id).toLowerCase()}`,
   iconLabel: 'Icona',
   iconHint: 'Cada cartró en té una de diferent',
   iconTaken: (icon: string, owner: string) => `${icon}: ja la fa servir ${owner}`,
   nameLabel: 'Nom (opcional)',
   namePlaceholder: 'Per exemple: Àvia',
   save: 'Desar',
-  /** The rename sheet's way out: it closes without saving the new name (D164, D188, D201). */
-  renameDiscard: 'Descarta els canvis',
+  removeCard: 'Treure el cartró',
   removeTitle: (id: number) => `Treure el ${card(id).toLowerCase()}?`,
-  removeText: 'Deixaràs de veure’l en aquest mòbil. El pots tornar a afegir quan vulguis.',
+  removeText: (name?: string | null) => `${name ? `${name}. ` : ''}Deixaràs de veure’l en aquest mòbil. El pots tornar a afegir quan vulguis.`,
   removeYes: 'Sí, treure’l',
   removeNo: 'Mantén el cartró',
   /** The remaining-songs pill's words (#72; the pill itself shows only the number, or the rosette at 0). */

@@ -59,6 +59,7 @@
   import FinaleButton from './FinaleButton.svelte';
   import ThrowButton from './ThrowButton.svelte';
   import HoldModeButton from './HoldModeButton.svelte';
+  import Chip from '../../../packages/ui/components/Chip.svelte';
   import Switch from '../../../packages/ui/components/Switch.svelte';
 
   let { onclaim, onscript }: { onclaim: () => void; onscript: () => void } = $props();
@@ -78,6 +79,8 @@
   const interval = $derived(model.show.flow.interval);
   const introIsDefault = $derived(model.defaultAction?.control === 'roundIntro');
   const snap = $derived(model.show.state);
+  const wait = $derived(snap?.waitingForTablet);
+  const nextNote = $derived(model.padOpenBy !== null ? S.cluster.padOpenElsewhere(model.padOpenBy) : null);
   const slot = $derived(model.show.flow.scene === 'play' ? finaleSlot(snap, CONSOLE.finale.sizes) : null);
   const finale = $derived(snap?.finale ?? null);
   /** One finalist left and no cue yet: Següent's place is «Celebrem!». */
@@ -93,12 +96,15 @@
     layout="track"
     icon="cycle"
     label={S.pace.advance}
-    note={S.pace.advanceNote}
-    checked={snap?.game.autoAdvance === true}
-    disabled={!model.can('setGame')}
+    note={wait ? S.pace.waitingForTablet : S.pace.advanceNote}
+    checked={!wait && snap?.game.autoAdvance === true}
+    disabled={!!wait || !model.can('setGame')}
     data-testid="advance-switch"
     onchange={(on) => model.act('setGame', { autoAdvance: on })}
   />
+  <span role="status" class="thumb-cluster__wait">
+    {#if wait}<Chip color="gold" variant="solid" label={S.pace.waitingForTablet} value={S.pace.possiblePrize(wait)} />{/if}
+  </span>
 {/snippet}
 
 <section class="thumb-cluster" aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-back={layout.back || undefined} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
@@ -164,7 +170,7 @@
     </section>
   {/if}
 
-  <div class="thumb-cluster__slot thumb-cluster__slot--next">
+  <div class="thumb-cluster__slot thumb-cluster__slot--next" data-wait={wait}>
     {#if cue !== null && layout.big === 'next'}
       <Button
         {...asDefault(ACTIONS.finaleCue, cueIsDefault)}
@@ -177,7 +183,7 @@
       />
     {:else if layout.big === 'next'}
       <!-- Q33: greyed while another console has its claim pad or finalists' pad open, which says where. -->
-      <Button {...asDefault(ACTIONS.next, nextIsDefault)} corner={snap ? advanceSwitch : null} note={model.padOpenBy === null ? null : S.cluster.padOpenElsewhere(model.padOpenBy)} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
+      <Button {...asDefault(ACTIONS.next, nextIsDefault)} corner={snap ? advanceSwitch : null} note={nextNote} disabled={!c.next.enabled} onclick={() => model.pressBig(() => model.act('next'))} />
     {:else if layout.big === 'shuffle'}
       <Button {...asDefault(ACTIONS.shuffle, shuffleIsDefault)} data-testid="shuffle" disabled={!model.can('newRound')} onclick={() => model.pressBig(() => model.act('newRound'))} />
     {:else if layout.big === 'toPrizes'}

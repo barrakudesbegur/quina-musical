@@ -5,6 +5,7 @@
 // There is one checker per kind, so tsc flags a kind added to the protocol until it gets one here.
 import { CHECK_OUTCOMES, MUSIC_SETS, PHONE_MOTION_MODES, isAutoSound, isCardTypeId, isPhaseName, isShowScene, isSide, isVolumeKey, ROUND_KINDS, SIDE_MAX, VOLUME_MAX, WIN_KINDS, type JournalEntry, type JournalEntryKind } from '@quina/protocol';
 import { CLOUD } from '../config.ts';
+import { isEffectSelection } from '@quina/protocol';
 
 export type EntryCheck = { ok: true; entry: JournalEntry } | { ok: false; error: string };
 
@@ -23,6 +24,7 @@ const oneOf = (...options: string[]): FieldCheck => (value) => (typeof value ===
 const nullable = (check: FieldCheck): FieldCheck => (value) => (value === null ? null : check(value));
 /** Optional: a journal from an older engine may lack the field (the reducer has a default for it). */
 const optional = (check: FieldCheck): FieldCheck => (value) => (value === undefined ? null : check(value));
+const effects: FieldCheck = (value) => isEffectSelection(value) ? null : 'an effect or a list of distinct effects';
 const songIds: FieldCheck = (value) =>
   Array.isArray(value) && value.length > 0 && value.length <= 5000 && value.every((id) => Number.isInteger(id) && id >= 0) && new Set(value).size === value.length
     ? null
@@ -81,6 +83,10 @@ const settings: FieldCheck = (value) => {
     autoSounds: optional(autoSounds),
     volumes: optional(volumes),
     remoteShake: optional(boolean),
+    fxUp: optional(effects),
+    fxRight: optional(effects),
+    fxDown: optional(effects),
+    fxLeft: optional(effects),
     announceWins: optional(boolean),
     phoneMotion: optional(oneOf(...PHONE_MOTION_MODES)),
     // D366: absent from older journals (default on).

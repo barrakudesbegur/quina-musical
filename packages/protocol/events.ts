@@ -4,7 +4,7 @@
 import {
   PROTOCOL_VERSION,
   type AutoSounds,
-  type SfxName,
+  type EffectSelection,
   type SoundTestKind,
   type CelebrationMusic,
   type CheckOutcome,
@@ -137,10 +137,10 @@ export interface GameSettings {
   checkTalkAuto?: boolean;
   lineMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
   bingoMusic?: Exclude<CelebrationMusic, 'holdMusic'>;
-  fxUp?: SfxName;
-  fxRight?: SfxName;
-  fxDown?: SfxName;
-  fxLeft?: SfxName;
+  fxUp?: EffectSelection;
+  fxRight?: EffectSelection;
+  fxDown?: EffectSelection;
+  fxLeft?: EffectSelection;
   /**
    * PUBLIC (phones): a card that completes a Line or the Quina shows a big «LÍNIA!» or «QUINA!» over its map on the
    * phones, until the next song lands. The presenters can switch it off; the engine only keeps and journals it.
@@ -795,6 +795,8 @@ export interface ShowState {
   schedule: ScheduleInfo;
   /** When auto-advance will press Next, or null. */
   autoAtMs: number | null;
+  /** Private presenter cue. Auto is still on, but a possible win is waiting on the tablet. */
+  waitingForTablet?: 'line' | 'bingo';
   autoFromMs?: number | null;
   /**
    * The coming Spin (F17), as the engine has already planned it, the plan the press then plays: while a press would
@@ -1378,7 +1380,7 @@ export interface RelayClients {
   v: ProtocolVersion;
   type: 'relay.clients';
   /** `console`: a console through the cloud (`cloud.consoles`), its clientId `cloud:<id>`. */
-  clients: { role: Role | 'unknown' | 'console'; clientId: string; presenter?: boolean }[];
+  clients: { role: Role | 'unknown' | 'console'; clientId: string; presenter?: boolean; remoteTablet?: true }[];
 }
 
 /**

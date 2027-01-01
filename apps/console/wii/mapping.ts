@@ -19,6 +19,7 @@
 //   Següent; it refuses Next only in Suspens, D133).
 //   Claims are typed on the tablet; A sends the claim pad's «Comprovar» only as its default action.
 import type { CommandFields, SoundName } from '@quina/protocol';
+import { EffectBursts } from './dpad.ts';
 import { holdPress, type HoldMode } from '../logic/hold-modes.ts';
 import { magnitude, type Accel, type WiiButton } from './report.ts';
 import { ShakeDetector, type ShakeConfig } from './shake.ts';
@@ -53,7 +54,7 @@ export interface WiiMappingConfig {
   aHoldMs: number;
   /** Entering Suspens: the window to cancel it in, and how many vibrations mark it (the last at its end). */
   suspenseWindow: { windowMs: number; pulses: number };
-  dpad: Readonly<Record<DpadButton, SoundName>>;
+  dpad: Readonly<Record<DpadButton, SoundName | readonly SoundName[]>>;
 }
 
 /** What the mapping needs to know about the show to toggle things. */
@@ -116,6 +117,7 @@ const NO_SUSPENSE: RemoteSuspense = { phase: 'none' };
 export class WiiMapper {
   private readonly cfg: WiiMappingConfig;
   private readonly shake: ShakeDetector;
+  readonly effects = new EffectBursts();
   private bHeld = false;
   /** What pressing B started: Aguanta (`hold`), a Suspens (manual advance), or a Suspens from A's Spin (`spin`). */
   private bStarted: 'stay' | 'suspense' | 'spin' | null = null;
@@ -190,7 +192,7 @@ export class WiiMapper {
       case 'home':
         return ctx.canToggleClaimPad ? out({ cmd: 'toggleClaimPad' }) : [];
       default:
-        return out({ cmd: 'sfx', args: { name: (ctx.dpad ?? this.cfg.dpad)[button] } });
+        return out({ cmd: 'sfx', args: { name: this.effects.press(button, tMs, (ctx.dpad ?? this.cfg.dpad)[button]) } });
     }
   }
 
@@ -293,6 +295,18 @@ export class WiiMapper {
     }
   }
 
+  /** Cancel undecided taps, long presses and A combinations. Already active B and check Auto holds
+   * keep their normal release cleanup, including an open Suspens. */
+  cancelPending(): void {
+    this.backSince = null;
+    this.talkSince = null;
+    this.aSince = null;
+    this.aHeld = false;
+    this.aNext = false;
+    this.aWithB = false;
+    this.shake.reset();
+  }
+
   /** The key whose press a refused command belongs to: a Suspens or Aguanta is B's (B + A's too); Parlem's and Pausa's
    * from − or +, or the default action's from A, are the key that sent them (`sentBy`). */
   static ownerOf(command: WiiCommand, sentBy: WiiButton): WiiButton {
@@ -320,6 +334,7 @@ export class WiiMapper {
 
   /** The remote went away: forget held buttons (the caller releases a hold it started if it wants). */
   reset(): void {
+    this.effects.reset();
     this.bHeld = false;
     this.bStarted = null;
     this.suspense = NO_SUSPENSE;

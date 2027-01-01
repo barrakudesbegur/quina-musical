@@ -2368,6 +2368,18 @@
   --sound-pad-art: 1.75rem;
 }
 
+.sound-pad[data-group='effects'] .sound-pad__wii {
+  top: 3px;
+  right: 3px;
+  translate: none;
+  display: grid;
+}
+
+.sound-pad[data-group='effects'] .sound-pad__wii .wii-key {
+  --wii-a: 18px;
+  --wii-halo: 0;
+}
+
 .wii-sounds {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -2466,6 +2478,60 @@
 }
 .thumb-cluster__slot--next {
   grid-area: next;
+  container-type: inline-size;
+}
+
+.thumb-cluster__slot--next[data-wait] {
+  .button__corner {
+    gap: var(--space-2);
+    right: calc(var(--line-width-bold) + var(--corner-inset) + var(--corner-size));
+  }
+
+  .thumb-cluster__wait {
+    display: flex;
+    min-width: 0;
+  }
+
+  .chip {
+    --chip-font: clamp(0.875rem, 3.8cqi, 1.25rem);
+  }
+
+  .chip__value {
+    border-left: var(--line-width-thin) solid currentColor;
+    padding-left: var(--space-2);
+  }
+
+  @container (width < 29rem) {
+    .chip__value {
+      display: none;
+    }
+  }
+
+  .button {
+    --button-pad-top: calc(var(--corner-inset) + 2.25rem);
+  }
+}
+
+/* A phone's shorter controls keep the switch and its label in their own row. */
+@media (width < 23rem) {
+  .thumb-cluster__slot--next:has(.button__corner) .button {
+    --button-pad-top: calc(var(--corner-inset) + 2.25rem);
+  }
+
+  .thumb-cluster__slot--back .button__icon,
+  .thumb-cluster__slot--claim .button__icon {
+    display: none;
+  }
+
+  .thumb-cluster .two-level__strip {
+    --two-level-strip-size: 0.8125rem;
+    --two-level-strip-icon: 0.875rem;
+  }
+
+  .thumb-cluster .two-level__strip-words {
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
 }
 
 /* The night's last round: «Tempesta» joins the top row; Enrere keeps its third, Comprovar narrows (D155) */
@@ -2947,6 +3013,43 @@
 
   .thumb-cluster[data-top] .thumb-cluster__slot--claim .button {
     --button-label-size: var(--text-md);
+  }
+}
+
+/* Short landscape phones have a tablet's two columns but no room for its tall buttons. */
+@media (orientation: landscape) and (min-width: 48rem) and (max-height: 32rem) {
+  .console[data-board='play'] .thumb-cluster {
+    grid-template-rows: minmax(4rem, 0.8fr) minmax(7rem, 1.4fr) minmax(6rem, 1fr);
+    gap: var(--space-2);
+    overflow-y: auto;
+  }
+
+  .thumb-cluster .button {
+    --button-min-height: 3.25rem;
+    --button-label-size: var(--text-lg);
+    --button-icon-size: 1.5rem;
+    --button-head-gap: var(--space-1);
+    --button-pad-block: var(--space-1);
+    --button-pad-inline: var(--space-1);
+  }
+
+  .thumb-cluster__slot--next .button {
+    --button-label-size: var(--text-xl);
+    --button-icon-size: 2rem;
+  }
+
+  .thumb-cluster .two-level {
+    --two-level-strip: 2.125rem;
+    --two-level-strip-size: var(--text-sm);
+    --two-level-strip-icon: 1.25rem;
+  }
+
+  .thumb-cluster .two-level .button__icon {
+    display: none;
+  }
+
+  .thumb-cluster .two-level .button__note {
+    display: none;
   }
 }
 
@@ -5209,11 +5312,33 @@ kbd {
   }
 }
 
-/* On a phone the eight tabs are all icons (the chosen one's label doesn't fit either: each part's first title names it),
+/* Leave the guide's nine labels intact on landscape tablets. Narrower guides use the existing icons. */
+@container tabs (width >= 60rem) {
+  .script .tabs__tab {
+    --tabs-icon: 1.125rem;
+    --tabs-pad-inline: 3px;
+    font-size: clamp(0.875rem, 1.5cqi, 1rem);
+    gap: var(--space-1);
+  }
+}
+
+@container tabs (width < 60rem) {
+  .script > .tabs__bar {
+    --tabs-collapsed: yes;
+  }
+}
+
+/* On a phone the nine tabs are all icons (the chosen one's label doesn't fit either: each part's first title names it),
    and the title leaves room for ✕ */
 @media (max-width: 34rem) {
   .script-dialog {
     --dialog-title-size: var(--text-xl);
+  }
+
+  .script-dialog .script {
+    --tabs-pad-inline: 2px;
+    --tabs-icon: 1.125rem;
+    --tabs-gap: 2px;
   }
 
   .script .tabs__tab {

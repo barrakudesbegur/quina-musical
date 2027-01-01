@@ -202,6 +202,19 @@ test('the app opening renews the link of a phone that turned it on; cards changi
   assert.deepEqual([quiet.on, off.state.sent.length], [false, 0], 'turned off stays off, even with notifications allowed');
 });
 
+test('renumbering and removing the last card update the song link and keep the order subscription', async () => {
+  const { port, state } = fakeBrowser({ orders: true });
+  const songs = new SongPush('26', port);
+  await songs.start(cards(123));
+  await songs.set(true, cards(123));
+  await songs.cardsChanged(cards([57, 'Prova']));
+  await songs.cardsChanged([]);
+  assert.deepEqual(state.sent.map(request => request.body['cards']), [[123], [57], []]);
+  assert.deepEqual(state.follow?.names, []);
+  assert.equal(state.unsubscribed, 0);
+  assert.equal(songs.on, true);
+});
+
 test('off: the cloud forgets the cards, the choice is kept, and the subscription goes unless an order is followed', async () => {
   const lone = fakeBrowser({ permission: 'granted', subscribed: true, follow: { on: true, key: KEY, edition: '26', cards: [5], names: [] } });
   const a = new SongPush('26', lone.port);

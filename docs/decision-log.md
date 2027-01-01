@@ -1117,7 +1117,10 @@ By: the user (the amount by ear); the starting point by the orchestrator, as a t
 The throws and the corn-seed storm share one volume slider. Answers U135.
 By: the user. Source: open-questions.md › Answered (U135). Lives in: requirements/show-and-music.md › Volumes.
 
-### D161 · The Desgraciat ends on stage · 2026-11-26 · Amended by D166–D169
+### D161 · The Desgraciat ends on stage · 2026-11-26 · Amended by D166–D169 and the [finalist order rule](requirements/game-rules.md#the-quina-del-desgraciat)
+
+The original numeric stage order below has been superseded. Both screens now follow entry order, with an optional mirror on each console.
+
 The user, on the canvas: "In desgraciat we probably dont need to do the check show because the remaining players go up in stage and their card gets checked before going up." When about 5–10 cards still stand, their players come up on stage, and each card is checked privately on the way. The presenters enter every finalist's number. The projector shows one nino per finalist, with its card number inside or under it, in ascending order so the players can line up. As soon as a landed song is on a finalist's card, that nino is marked out, and it fades when the next Spin starts. When one is left, that's the winner, with no public Check. The tablet shows the ninos too, with a toggle that reverses their order (the tablet faces the audience), at the presenters' choice. This changes "the standing cards never reach the projector" for the finalists on stage, and it lets the system end the round, since the finalists are known.
 By: the user via canvas (26 Nov, "Tell the orchestrator and i solve the unknowns with him"). Source: Frontend's report of 26 Nov. Amends: game-rules › The Quina del Desgraciat (its Check; "the presenters call the winner by looking at the room"). Lives in: requirements/game-rules.md › The Quina del Desgraciat; requirements/screens.md › Projector, Console.
 

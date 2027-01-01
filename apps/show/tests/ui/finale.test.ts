@@ -27,16 +27,33 @@ test('each finalist keeps one look, by the order entered; 20 finalists never sha
   assert.deepEqual(looks.slice(0, FINALE_POSES.length).map((l) => l.pose), [...FINALE_POSES]);
   assert.ok(looks.slice(0, FINALE_POSES.length).every((l) => l.hue === 0), "the first eight keep their drawings' colours");
   const row = finaleRow(finale(), { position: 3, spinning: false });
-  assert.deepEqual(row.map((s) => s.cardId), [12, 34, 57], 'ascending, so they can line up');
+  assert.deepEqual(row.map((s) => s.cardId), [57, 12, 34], 'as they came on stage');
   assert.deepEqual(row.find((s) => s.cardId === 57)?.look, finaleLook(0), '#57 was entered first');
-  assert.deepEqual(finaleRow(finale(), { position: 3, spinning: false }, true).map((s) => s.cardId), [57, 34, 12], '«Al revés»');
+  assert.deepEqual(finaleRow(finale(), { position: 3, spinning: false }, true).map((s) => s.cardId), [34, 12, 57], '«Al revés»');
+});
+
+test('a late arrival joins at the end, and undo restores places and looks in either orientation', () => {
+  const moment = { position: 7, spinning: false };
+  const initial = finaleRow(finale(), moment);
+  const cardIds = [57, 12, 34, 5];
+  const joined = finale({ cardIds, standing: [...cardIds] });
+  const row = finaleRow(joined, moment);
+  assert.deepEqual(row.slice(0, 3), initial);
+  assert.equal(row[3].cardId, 5);
+  const eliminated = { ...joined, standing: [57, 34, 5], fallen: [{ cardId: 12, position: 7, songId: 5, atMs: NOW }] };
+  for (const reversed of [false, true]) {
+    const expected = reversed ? row.toReversed() : row;
+    assert.deepEqual(finaleRow(eliminated, { ...moment, spinning: true }, reversed), expected.filter(s => s.cardId !== 12));
+    assert.deepEqual(finaleRow(joined, { ...moment, position: 6 }, reversed), expected);
+  }
+  assert.deepEqual(joined.cardIds, [57, 12, 34, 5], 'mirroring leaves the show order intact');
 });
 
 test('a fallen finalist stays faded at their place until the next Spin, then leaves', () => {
   const f = finale({ standing: [57, 34], fallen: [{ cardId: 12, position: 7, songId: 5, atMs: NOW }] });
-  assert.deepEqual(finaleRow(f, { position: 7, spinning: false }).map((s) => [s.cardId, s.fate]), [[12, 'fallen'], [34, 'standing'], [57, 'standing']]);
-  assert.deepEqual(finaleRow(f, { position: 7, spinning: true }).map((s) => s.cardId), [34, 57], 'the Spin clears them');
-  assert.deepEqual(finaleRow(f, { position: 8, spinning: false }).map((s) => s.cardId), [34, 57], 'a later landing too');
+  assert.deepEqual(finaleRow(f, { position: 7, spinning: false }).map((s) => [s.cardId, s.fate]), [[57, 'standing'], [12, 'fallen'], [34, 'standing']]);
+  assert.deepEqual(finaleRow(f, { position: 7, spinning: true }).map((s) => s.cardId), [57, 34], 'the Spin clears them');
+  assert.deepEqual(finaleRow(f, { position: 8, spinning: false }).map((s) => s.cardId), [57, 34], 'a later landing too');
   assert.deepEqual(fellAtLanding(f, 7), [12]);
 });
 
@@ -47,8 +64,8 @@ test('the winner stands with the ones that fell at the last landing; a removed f
     fallen: [{ cardId: 12, position: 9, songId: 5, atMs: NOW }],
     winner: { cardId: 57, position: 9, songId: 5, atMs: NOW },
   });
-  assert.deepEqual(finaleRow(f, { position: 9, spinning: false }).map((s) => [s.cardId, s.fate]), [[12, 'fallen'], [57, 'winner']]);
-  assert.deepEqual(finaleRow(finale({ cardIds: [57, 34], standing: [57, 34] }), { position: 9, spinning: false }).map((s) => s.cardId), [34, 57]);
+  assert.deepEqual(finaleRow(f, { position: 9, spinning: false }).map((s) => [s.cardId, s.fate]), [[57, 'winner'], [12, 'fallen']]);
+  assert.deepEqual(finaleRow(finale({ cardIds: [57, 34], standing: [57, 34] }), { position: 9, spinning: false }).map((s) => s.cardId), [57, 34]);
 });
 
 test('«Salvats!»: the landing is on every standing card and nobody fell at it', () => {
@@ -92,7 +109,7 @@ test('the finale fixtures follow the printed cards and the D180 rule', () => {
     });
     return { standing, falls };
   };
-  assert.deepEqual(FINALE_FINALISTS, DESGRACIAT_STANDING_AFTER[20]);
+  assert.deepEqual(FINALE_FINALISTS.toSorted((a, b) => a - b), DESGRACIAT_STANDING_AFTER[20]);
   assert.deepEqual(run(DESGRACIAT_LANDED.slice(0, 20)).standing, FINALE_FINALISTS, 'all eight stand when it starts');
   assert.deepEqual(run(DESGRACIAT_LANDED), { standing: [57], falls: FINALE_FALLS.win });
   assert.deepEqual(run(FINALE_LANDED_SAVED), { standing: [56, 81], falls: FINALE_FALLS.saved });

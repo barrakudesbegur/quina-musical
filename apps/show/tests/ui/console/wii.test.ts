@@ -2,7 +2,7 @@
 // alone with manual advance, and from the shake (D144–D148).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SUPERVISOR_CLIENT_ID } from '@quina/protocol';
+import { checkCommand, makeCommand, SUPERVISOR_CLIENT_ID } from '@quina/protocol';
 import { WII } from '../../../../console/config.ts';
 import { S } from '../../../../console/strings.ts';
 import { buttonChanges, parseReport, REPORT } from '../../../../console/wii/report.ts';
@@ -383,4 +383,78 @@ test("a refused command's press: Suspens and Aguanta are B's, the rest the key t
   assert.equal(WiiMapper.tickKey({ cmd: 'pause', args: { on: true } }), 'minus');
   assert.equal(WiiMapper.tickKey({ cmd: 'suspense', args: { on: true } }), 'b', "the shake's");
   assert.equal(WiiMapper.tickKey({ cmd: 'back' }), 'one');
+});
+
+test('each Wii direction plays one effect immediately and alternates only between bursts', () => {
+  for (const dir of ['up', 'right', 'down', 'left'] as const) {
+    const m = new WiiMapper(WII);
+    const ctx = { ...idle, dpad: { ...WII.dpad, [dir]: [WII.dpad[dir], 'horn', 'boom'] } };
+    const key = (t: number, name: string) => {
+      assert.deepEqual(m.press(dir, t, ctx), [{ command: { cmd: 'sfx', args: { name } }, rumble: 'tap' }]);
+      assert.deepEqual(m.release(dir, ctx), []);
+      assert.deepEqual(m.tick(t, ctx), []);
+    };
+    for (let i = 0; i < 24; i++) key(i * 999, WII.dpad[dir]);
+    const second = 23 * 999 + 1000;
+    key(second, 'horn');
+    key(second + 50, 'horn');
+    key(second + 1100, 'boom');
+    key(second + 2100, WII.dpad[dir]);
+  }
+});
+
+test('direction changes, single mode, custom mappings and remote drops preserve control', () => {
+  const m = new WiiMapper(WII);
+  const ctx: WiiContext = { ...idle, dpad: { ...WII.dpad, up: ['tada', 'anime-wow'], left: ['among-us', 'duck-quack'] } };
+  const key = (dir: 'up' | 'left', t: number, context: WiiContext = ctx) => {
+    const c = m.press(dir, t, context)[0].command;
+    assert.ok(c?.cmd === 'sfx');
+    return c.args.name;
+  };
+  assert.deepEqual([key('up', 0), key('left', 1), key('up', 2), key('left', 3)], ['tada', 'among-us', 'anime-wow', 'duck-quack']);
+  assert.equal(key('up', 4, idle), 'tada');
+  assert.equal(key('up', 5), 'tada', 'enabling starts on the familiar assignment');
+  const custom = { ...ctx, dpad: { ...WII.dpad, up: 'horn' as const } };
+  assert.equal(key('up', 6, custom), 'horn');
+  assert.equal(key('up', 2000, custom), 'horn');
+  assert.equal(key('up', 2001), 'tada');
+  assert.equal(key('up', 4000), 'anime-wow');
+  assert.equal(key('up', 4100), 'anime-wow');
+  m.reset();
+  assert.equal(key('up', 5100), 'tada');
+});
+
+test('the Wii guide and the pad shortcuts describe every chosen sound in order', async () => {
+  const { consoleWiiLegend } = await import('../../../../console/wii/guide.ts');
+  const { dpadOf } = await import('../../../../console/wii/dpad.ts');
+  const { FIXTURES } = await import('../../../../../packages/ui/fixtures/states.ts');
+  const game = FIXTURES.wiiEffects!(0).state.game;
+  const note = consoleWiiLegend(game).find((i) => i.id === 'dpad')?.note ?? '';
+  assert.match(note, /Tatxan! \/ Anime wow \/ Botzina/);
+  assert.equal(dpadOf('anime-wow', game), 'up');
+  assert.equal(dpadOf('duck-quack', game), 'left');
+  assert.equal(dpadOf('horn', { ...game, fxUp: 'tada' }), null);
+});
+
+test('the assignment command accepts existing fixed names and ordered selections only', () => {
+  const cmd = makeCommand('setGame', { fxUp: 'horn', fxRight: ['tada', 'boom'] });
+  assert.equal(checkCommand(cmd).ok, true);
+  for (const fxUp of [[], ['horn', 'horn'], ['tada', 'unknown'], [42], true]) {
+    assert.equal(checkCommand({ ...cmd, fxUp }).ok, false);
+  }
+});
+
+test('undoing a sound before the first echo keeps it removed through the staggered replies', async () => {
+  const { dpadSounds, pendingEffects } = await import('../../../../console/wii/dpad.ts');
+  const saved = dpadSounds();
+  const added: typeof saved = { ...saved, up: ['tada', 'horn'] };
+  const undo = { up: saved.up };
+  const queue = pendingEffects([{ up: added.up }, undo], saved);
+  assert.equal(queue.length, 2, 'the original snapshot is not the answer to an undo');
+  const remaining = pendingEffects(queue, added);
+  assert.deepEqual(remaining, [undo]);
+  const next = { up: [...(remaining[0]?.up ?? added.up), 'boom'] as typeof saved.up };
+  assert.deepEqual(next.up, ['tada', 'boom']);
+  assert.deepEqual(pendingEffects([...remaining, next], saved), [next]);
+  assert.deepEqual(pendingEffects([next], { ...saved, ...next }), []);
 });

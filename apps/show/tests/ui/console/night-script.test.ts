@@ -9,7 +9,7 @@ import { SAMPLE_PLAN } from '../../../../../packages/ui/fixtures/plan.ts';
 import { readPrintedCardTypes } from '../../../../../packages/ui/data/card-types.ts';
 import { moneySponsors, roundSponsors } from '../../../../../packages/ui/plan.ts';
 import { flowOf } from '../../../../../packages/ui/flow.ts';
-import { GUIDE_TABS, SCRIPT_PARTS, announcements, guideTab, lineParts, nightFacts, sayMoment, thanksFor, thanksIn, turnTo } from '../../../../console/logic/night-script.ts';
+import { GUIDE_TABS, SCRIPT_PARTS, announcements, guideTab, lineParts, nightFacts, prizeRound, sayMoment, thanksFor, thanksIn, turnTo } from '../../../../console/logic/night-script.ts';
 import { ANNOUNCE, SCRIPT, sayNow, scriptBlocks, turnCard } from '../../../../console/script-text.ts';
 import { S } from '../../../../console/strings.ts';
 
@@ -62,6 +62,16 @@ test('it opens on «Horari», then on the tab it was left on in this session', (
   assert.equal(guideTab(null), 'hours', 'a new session');
   for (const id of GUIDE_TABS) assert.equal(guideTab(id), id);
   assert.equal(guideTab('a tab of an older build'), 'hours');
+});
+
+test('the private guide uses the live prize round by default and remembers the Premis tab', () => {
+  assert.equal(guideTab('prizes'), 'prizes');
+  assert.equal(prizeRound(null, null), 1);
+  for (const [scene, round] of [['before', 1], ['play', 3], ['interval', 4], ['celebrationStanding', 5]] as const) {
+    assert.equal(prizeRound(FIXTURES[scene](1000).state, SAMPLE_PLAN), round, scene);
+  }
+  const last = FIXTURES.after(1000).state;
+  assert.equal(prizeRound(last, SAMPLE_PLAN), last.round.number);
 });
 
 test('2026 baskets use the agreed thanks in the script and projector, with Desgraciat sixth', () => {

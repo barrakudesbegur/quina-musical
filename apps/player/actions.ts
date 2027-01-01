@@ -40,9 +40,10 @@ export const PLAYER = {
   addAnother: { color: 'orange', size: 'm', icon: 'plus', label: S.addAnother },
   /** …or finish: the drawers close and the new card shows on the home. */
   padDone: { color: 'green', size: 'm', icon: 'check', label: S.done },
+  /** The secondary action under a manually expanded tile, like the home's floating «+ Cartró». */
+  editCard: { color: 'navy', floating: true, size: 'xs', icon: 'pencil', label: S.editTitle, sound: 'floating' },
   /** The edit drawer's «Desar»: green, as «Afegir cartró»'s (the user's phone test, 27 Nov). */
   renameSave: { color: 'green', size: 'l', label: S.save, sound: 'submit' },
-  renameDiscard: { color: 'navy', size: 'l', label: S.renameDiscard },
   /** «Escriure el número» under the camera (D141). */
   typeNumber: { color: 'orange', size: 's', label: S.qrWrite },
   /** «Continuar» when leaving the pad with a number typed (D188). */
@@ -79,6 +80,8 @@ export const PLAYER_ICONS = {
   /** A card's edit and remove in Ajustos: bare icons in the row. */
   cardEdit: { icon: 'pencil', variant: 'bare' },
   cardRemove: { icon: 'trash', variant: 'bare' },
+  /** In the editor, open the removal confirmation for the saved card. */
+  removeCard: { icon: 'trash', color: 'red', label: S.removeCard },
   /** The home's «Instal·la l'app» hidden for good on this phone (Q22): the floating ✕ beside it, the paper disc. */
   installHide: { icon: 'close', label: S.installHide, floating: true },
 } as const satisfies Record<string, PlayerIconPreset>;
