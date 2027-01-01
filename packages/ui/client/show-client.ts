@@ -231,7 +231,11 @@ export class ShowClient {
   private handle(event: IncomingEvent): void {
     switch (event.type) {
       case 'state':
-        if (this.tabletSync && !this.tabletSync.accept(event)) return;
+        if (this.tabletSync) {
+          const fresh = !this.tabletSync.ready;
+          if (!this.tabletSync.accept(event)) return;
+          if (fresh) this.clock.reset();
+        }
         this.state = event;
         this.flow = flowOf(event);
         this.clock.add(event.atMs, Date.now());

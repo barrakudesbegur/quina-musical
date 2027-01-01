@@ -14,6 +14,7 @@ export function timedPress(cmd: CommandName, fields: Record<string, unknown>): b
 }
 
 export class TabletSync {
+  private present = false;
   private request: { id: string; sent: number } | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private clock: { revision: number; offset: number } | null = null;
@@ -27,6 +28,7 @@ export class TabletSync {
 
   reset(): void {
     this.ready = false;
+    this.present = false;
     this.recent.length = 0;
     this.clock = null;
     this.request = null;
@@ -41,19 +43,28 @@ export class TabletSync {
   /** The laptop can disappear and come back while the page stays connected to the relay or cloud. */
   presence(online: boolean): void {
     if (!online) return this.reset();
+    this.present = true;
     if (this.ready || this.retry) return;
-    if (!this.request) this.ask();
+    // The show may first appear after the socket's initial request has already expired.
+    if (!this.request || performance.now() - this.request.sent >= TABLET_PRESS_MS) this.ask();
     if (!this.ready) this.retry = setTimeout(() => {
       this.retry = null;
       this.request = null;
       this.presence(true);
-    }, TABLET_PRESS_MS);
+    }, TABLET_PRESS_MS - (this.request ? performance.now() - this.request.sent : 0));
   }
 
   accept(state: ShowState): boolean {
     const now = performance.now();
-    if (!this.ready && state.controls) {
-      if (!this.request || state.controls.replyTo !== this.request.id || now - this.request.sent > TABLET_PRESS_MS) return false;
+    if (!this.ready) {
+      // Both relays can replay cached state before listing clients. Even a legacy engine's replay
+      // must wait for another snapshot. A synchronous demo answers here, so ask again on presence.
+      if (!this.present) {
+        if (!state.controls || state.controls.replyTo === this.request?.id) this.request = null;
+        return false;
+      }
+      if (!this.request || now - this.request.sent > TABLET_PRESS_MS) return false;
+      if (state.controls && state.controls.replyTo !== this.request.id) return false;
     }
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;

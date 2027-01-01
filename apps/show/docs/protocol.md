@@ -47,7 +47,11 @@ The package `@quina/protocol` (`packages/protocol/`) is the source of truth, and
 
 ## Commands
 
-`{ v: 1, type: 'cmd', cmd, reqId, from?, ...fields }`. `reqId` is any unique string; a rejection quotes it back. `from` is the sender's clientId: the relay stamps it on every command it forwards (`stampCommandFrom`), replacing any the sender set, so a console can't speak for another; the show page's own carry none. The one exception is the cloud link's socket (`stampCommandFrom(…, { viaCloud: true })`): the cloud stamps each of its consoles' commands `from: 'cloud:<that console's hello clientId>'`, and the relay keeps a `from` that is `cloud:` and a plain id (1–64 of `[A-Za-z0-9_-]`, `isCloudConsoleId`), so every console through the cloud is its own sender; any other `from` there becomes the link's clientId (an older cloud's commands all count as the link's). On every other socket even a `cloud:` `from` is replaced, so no LAN console can pose as a cloud one. Only `twoLevelHold` and the lock it sets on `hold`, `suspense`, `pause`, `checkNext` and `checkAuto` read it.
+`{ v: 1, type: 'cmd', cmd, reqId, from?, press?, ...fields }`. `reqId` is any unique string; a rejection quotes it back. `from` is the sender's clientId: the relay stamps it on every command it forwards (`stampCommandFrom`), replacing any the sender set, so a console can't speak for another; the show page's own carry none. The one exception is the cloud link's socket (`stampCommandFrom(…, { viaCloud: true })`): the cloud stamps each of its consoles' commands `from: 'cloud:<that console's hello clientId>'`, and the relay keeps a `from` that is `cloud:` and a plain id (1–64 of `[A-Za-z0-9_-]`, `isCloudConsoleId`), so every console through the cloud is its own sender; any other `from` there becomes the link's clientId (an older cloud's commands all count as the link's). On every other socket even a `cloud:` `from` is replaced, so no LAN console can pose as a cloud one. Only `twoLevelHold` and the lock it sets on `hold`, `suspense`, `pause`, `checkNext` and `checkAuto` read it.
+
+When a tablet connects, it waits for both the show in `relay.clients` and a fresh `getState` reply. Both relays can replay a cached snapshot before the client list. The request expires after 1.5 s, and the tablet retries only the read while the show is present. Older engines omit `controls`, so their first snapshot after the client list is used without a request match.
+
+A current tablet sends `press: { revision, atMs }` on presenter actions when the engine advertises `controls`. It estimates show time from the least delayed snapshot and monotonic elapsed time. The show rejects a different action target, a press older than 1.5 s or one over 50 ms into the future as `stalePress`. The sender resynchronizes and never resends the press. Reads, autosaved winner names and notes, and pad or lock cleanup have no deadline. The check is for accidental delay, not authentication. Legacy clients and the show's own commands can omit `press`.
 
 | `cmd` | Fields | What it does |
 |---|---|---|
@@ -182,6 +186,7 @@ The scene is where the show is in the Game; `status` stays the audio state under
 `ShowState` in `events.ts` types every field.
 
 ```text
+controls?     PRIVATE: { revision, replyTo? } the current action target and, only on getState, the request ID being answered
 status        'locked' | 'idle' | 'playing' | 'transition' | 'hold'
 pending       'next' while the next song is still decoding
 hold          { sinceMs, reason: 'hold'|'back'|'cancel'|'end'|'music'|'claim'|'checkFailed'|'discarded'|'pause', holdMusic, ducked } | null   ducked PRIVATE (never on a phone; a projector rests under Parlem): false in Aguanta

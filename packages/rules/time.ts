@@ -16,6 +16,11 @@ export class ClockOffset {
     this.keep = keep;
   }
 
+  /** A new connection can have a different sender or a corrected clock. */
+  reset(): void {
+    this.samples.length = 0;
+  }
+
   /** `senderMs`: the sender's clock in the message; `localMs`: Date.now() when it arrived. */
   add(senderMs: number, localMs: number): void {
     if (!Number.isFinite(senderMs) || !Number.isFinite(localMs)) return;

@@ -15,8 +15,8 @@ function client(): { client: ShowClient; sent: () => { cmd: string; reqId: strin
   const frames: string[] = [];
   const transport: Transport = { connected: true, connect: (handlers) => {
     handlers.open();
-    handlers.message(JSON.stringify(FIXTURES.play!(Date.now()).state));
     handlers.message(JSON.stringify({ v: 1, type: 'relay.clients', clients: [{ role: 'show', clientId: 'show' }] }));
+    handlers.message(JSON.stringify(FIXTURES.play!(Date.now()).state));
   }, send: (text) => (frames.push(text), true) };
   const c = new ShowClient({ role: 'tablet', label: 'Taula', transport }).start();
   return { client: c, sent: () => frames.map((f) => JSON.parse(f)).filter((m) => m.type === 'cmd') };
