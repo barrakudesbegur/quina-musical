@@ -1024,6 +1024,8 @@ export class Show {
   /** Panic's silence: the safety net leaves it alone until a Spin, a Suspense or a scene's music starts. */
   silenceAsked = false;
   hold: HoldState | null = null;
+  /** Private to this engine. A pad closing before its Hold arrives cannot release a different one. */
+  private padHoldOwner: { hold: HoldState; reqId: string; from?: string; restoreStay: boolean } | null = null;
   holdMusic = false;
   /** The playing song's Repeat, or null. */
   loop: LoopState | null = null;
@@ -1323,6 +1325,11 @@ export class Show {
     const c = check.command;
     const reqId = c.reqId;
     const cmd: string = c.cmd;
+    if (c.cmd === 'hold' && c.ifPadHold !== undefined) {
+      const owner = this.padHoldOwner;
+      if (!owner || owner.hold !== this.hold || owner.reqId !== c.ifPadHold || owner.from !== c.from ||
+          (owner.restoreStay ? !(c.on && c.duck === false) : c.on !== false)) return this.flush();
+    }
     // A socket may deliver a buffered tap after losing its connection. Check before any handoff or action.
     if (c.press) {
       const age = this.env.nowMs() - c.press.atMs;
@@ -3356,7 +3363,16 @@ export class Show {
   holdTap(c: CommandOf<'hold'>) {
     const button = this.twoLevelButtonOf(c);
     const was = this.parlemOn();
+    const previous = this.hold;
+    const wasStay = previous?.ducked === false;
     this.holdCommand(c.reqId, c.on, c.duck, c.from);
+    if (this.scene === 'play' && c.on) {
+      // A newer operator's Hold supersedes the pad's, even if the song has not changed.
+      // Switching a pre-existing Stay to Parlem grants only the right to switch it back.
+      const restoreStay = previous === this.hold;
+      this.padHoldOwner = this.hold && c.press && (!restoreStay || (wasStay && this.hold.ducked))
+        ? { hold: this.hold, from: c.from, reqId: c.reqId, restoreStay } : null;
+    }
     const now = this.parlemOn();
     if (!c.silent && this.scene !== 'check' && this.announce && !was && now && !this.chime) this.ringChime();
     else if (was && !now && button === 'hold') this.stopChime(CHIME.fadeSec);

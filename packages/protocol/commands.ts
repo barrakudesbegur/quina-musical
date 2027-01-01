@@ -71,7 +71,11 @@ export const COMMANDS = Object.freeze({
    * 2026: "i should be able to toggle off at any point, even before the chime finihes"); Aguanta's switches the Hold and
    * lets it ring on.
    */
-  hold: { silent: { type: 'boolean', optional: true }, on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true } },
+  hold: {
+    silent: { type: 'boolean', optional: true }, on: { type: 'boolean', optional: true }, duck: { type: 'boolean', optional: true },
+    /** A keypad closing can only undo its own successful Hold request. */
+    ifPadHold: { type: 'string', optional: true, maxLength: 256 },
+  },
   /**
    * Parlem's chime switch, «Anunci» (the user, 5 Dec 2026: "while not in a round, every time we click parlem, we want the
    * chime ... In case they dont want the chime, can you add a small switch ... that enables/disables the chime"): on,

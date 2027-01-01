@@ -213,6 +213,8 @@ export class ConsoleModel {
   /** What the claim pad did about the round's Hold (F8: no song lands while it's open; logic/claim-pad.ts). Not reactive. */
   private padHold: PadHold = NO_PAD_HOLD;
   private padTalk: 'release' | 'stay' | null = null;
+  /** Only a refusal of this pad's own Hold can undo its provisional ownership. */
+  private padHoldRequest: { reqId: string; revision: number; talk: boolean; retry: boolean; expired?: boolean } | null = null;
   /** What this console last told the engine about its open pad (Q33, logic/pad-open.ts). Not reactive. */
   private padOpenSent: PadOpenMemory = NO_PAD_OPEN;
   /** The remote's presses of this console's pad seen so far (Q34). Not reactive. */
@@ -377,8 +379,13 @@ export class ConsoleModel {
         const kept = acceptUpcoming(event, this.show.state);
         if (kept) this.upcoming = kept;
       }
-      if (event.type === 'command.rejected' && event.reason === 'stalePress' && this.padSent?.reqId === event.reqId) {
-        this.padSent.expired = true;
+      if (event.type === 'command.rejected' && event.reason === 'stalePress') {
+        if (this.padSent?.reqId === event.reqId) this.padSent.expired = true;
+        if (this.padHoldRequest?.reqId === event.reqId) {
+          this.padHoldRequest.expired = true;
+          this.padHold = NO_PAD_HOLD;
+          this.padTalk = null;
+        }
       }
       if (event.type === 'state') {
         // The pad's Hold can still be active after a delayed claim. On the same target, let the
@@ -509,13 +516,14 @@ export class ConsoleModel {
   /** Open the claim pad: from now until it closes, no song lands (F8). */
   openPad(): void {
     this.pad = openPad();
+    this.padHoldRequest = null;
     this.padHold = NO_PAD_HOLD;
     this.padTalk = null;
     const state = this.show.state;
     if (state && !state.pause && this.claimKind !== 'standing' && this.controls.hold.enabled) {
       const wasStay = state.scene === 'play' && state.hold?.ducked === false;
       const playing = state.status === 'playing' || state.status === 'transition';
-      if (this.show.send('hold', { on: true, duck: true, silent: true }) !== null) {
+      if (this.requestPadHold(state, true)) {
         this.padTalk = wasStay ? 'stay' : playing ? 'release' : null;
         if (playing) this.padHold = { held: true, asked: true };
         return;
@@ -530,6 +538,13 @@ export class ConsoleModel {
     this.releasePadHold();
   }
 
+  private requestPadHold(state: ShowState, talk: boolean, retry = false): boolean {
+    const reqId = this.show.send('hold', talk ? { on: true, duck: true, silent: true } : PAD_HOLD);
+    if (reqId === null) return false;
+    this.padHoldRequest = state.controls ? { reqId, revision: state.controls.revision, talk, retry } : null;
+    return true;
+  }
+
   /**
    * F8: while the claim pad is open, the round is kept in Aguanta (logic/claim-pad.ts padHoldAfter), as it opens and
    * after any let-go; F74: the finalists' pad too. Quietly, as the lock's mirror: a command that can't leave, or a
@@ -538,8 +553,25 @@ export class ConsoleModel {
   private keepPadHold(state: ShowState | null): void {
     if (!state) return;
     if (state.scene !== 'play') this.padTalk = null;
+    // TabletSync waits for a new snapshot after stalePress. Reconcile the still-open pad
+    // once on that target, without releasing a Hold someone else has taken meanwhile.
+    const expired = this.padHoldRequest?.expired ? this.padHoldRequest : null;
+    if (expired) {
+      this.padHoldRequest = null;
+      this.padPressesSeen = NO_PAD_PRESSES;
+      if (expired.retry || state.controls?.revision !== expired.revision ||
+          (state.padOpen && !isOwnId(state.padOpen.clientId, this.clientId))) {
+        this.pad = null;
+        this.finalePad = null;
+        return;
+      }
+    }
     const step = padHoldAfter(state, this.padHold, this.pad !== null || this.finalePad !== null);
-    if (step.ask && this.show.send('hold', PAD_HOLD) === null) return;
+    if (step.ask) {
+      const talk = !!this.pad && !!expired?.talk;
+      if (!this.requestPadHold(state, talk, !!expired)) return;
+      if (talk) this.padTalk = 'release';
+    }
     this.padHold = step.memory;
   }
 
@@ -565,13 +597,16 @@ export class ConsoleModel {
 
   /** The pad's Aguanta goes (the pad closed without a claim, its claim was refused, or the finalists were sent). */
   private releasePadHold(): void {
+    const request = this.padHoldRequest;
+    this.padHoldRequest = null;
     const state = this.show.state;
     const restore = this.padTalk;
     this.padTalk = null;
     const release = restore && state?.scene === 'play' && !state.pause && (state.hold?.ducked || this.padHold.asked)
       ? restore === 'stay' ? PAD_HOLD : { on: false }
       : padReleaseCommand(state, this.padHold);
-    if (release) this.show.send('hold', release);
+    // Both messages may still be in flight. The opening can expire while this release is fresh.
+    if (release) this.show.send('hold', request && state?.controls ? { ...release, ifPadHold: request.reqId } : release);
     this.padHold = NO_PAD_HOLD;
   }
 

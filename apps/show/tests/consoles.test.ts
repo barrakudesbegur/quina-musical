@@ -4,7 +4,7 @@
 import nodeTest from 'node:test';
 import { dataTest as test } from './support/data.ts';
 import assert from 'node:assert/strict';
-import { checkCommand, formatCardRanges, makeCommand, parseCardRanges, replayJournal, stampCommandFrom, type CommandFields, type JournalEntry, type TwoLevelButton } from '@quina/protocol';
+import { activityCommandFields, checkCommand, formatCardRanges, makeCommand, parseCardRanges, replayJournal, stampCommandFrom, type CommandFields, type JournalEntry, type TwoLevelButton } from '@quina/protocol';
 import { PAD_OPEN, TWO_LEVEL, SUSPENSE } from '../engine/src/config.ts';
 import type { Effect } from '../engine/src/show/show.ts';
 import { allCards, setup } from './support/harness.ts';
@@ -635,4 +635,48 @@ test('a late Next cannot override a newer hold on the Mac, a deliberate Next sti
   assert.equal(h.show.transition, null);
   assert.deepEqual(rejected(h.dispatch(next())), []);
   assert.ok(h.show.transition);
+});
+
+test('a fast keypad cancellation can undo only the same console’s accepted Hold', () => {
+  const h = setup({ settings: { autoAdvance: true } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  const opening = () => {
+    const s = h.show.snapshot();
+    return { ...makeCommand('hold', { on: true, duck: true, silent: true }), from: TABLET, press: { atMs: s.atMs, revision: s.controls!.revision } };
+  };
+  const cancel = (ifPadHold: string) => ({ ...makeCommand('hold', { on: false, ifPadHold }), from: TABLET });
+
+  const delayed = opening();
+  h.advance(1.7);
+  h.send('hold', { on: true, duck: true });
+  assert.deepEqual(rejected(h.dispatch(delayed)), ['stalePress']);
+  h.dispatch(cancel(delayed.reqId));
+  assert.equal(h.show.status, 'hold', 'the laptop’s newer Hold is untouched');
+  const alreadyHeld = opening();
+  h.dispatch(alreadyHeld);
+  h.dispatch(cancel(alreadyHeld.reqId));
+  assert.equal(h.show.status, 'hold', 'the pad did not acquire the existing Hold');
+  h.send('hold', { on: false });
+
+  const accepted = opening();
+  h.dispatch(accepted);
+  const close = cancel(accepted.reqId);
+  assert.deepEqual(activityCommandFields(close), { on: false });
+  assert(!JSON.stringify(h.show.snapshot()).includes(accepted.reqId));
+  h.dispatch({ ...close, from: LAPTOP });
+  assert.equal(h.show.status, 'hold');
+  h.advance(18);
+  assert.equal(h.show.position, 0);
+  h.dispatch(close);
+  assert.equal(h.show.status, 'playing', 'cancelling the accepted opening is safe even before the tablet hears back');
+
+  h.send('hold', { on: true, duck: false });
+  const switchToTalk = opening();
+  h.dispatch(switchToTalk);
+  h.dispatch(cancel(switchToTalk.reqId));
+  assert.equal(h.show.status, 'hold');
+  h.dispatch({ ...makeCommand('hold', { on: true, duck: false, ifPadHold: switchToTalk.reqId }), from: TABLET });
+  assert.equal(h.show.hold?.ducked, false, 'the original Stay is restored');
 });
