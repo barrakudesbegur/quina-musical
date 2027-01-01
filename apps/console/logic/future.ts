@@ -7,8 +7,8 @@
 //   the engine's) or from the console's own forecast once the engine sent the order (`upcoming.ts`); else "now"
 //   when the engine lists a possible winner, or only a lower bound (the fewest songs any card still misses); and
 //   the engine's possible winners.
-// The snapshot carries only the round's last 10 landings, so the console gathers the counted songs from the
-// snapshots it sees (`recordLandings`): a console opened mid-round knows them all only after a short round.
+// The snapshot includes every counted song ID, with details for the last ten landings. On an older engine
+// the console has to gather the IDs from the snapshots it sees.
 // Pure.
 import { roundInPlay, type FutureInfo, type OutOfPlayFields, type PlannedRounds, type PossibleWinners, type RoundInfo, type ShowState } from '@quina/protocol';
 import { cardsForRound, type PlayerCard } from '../../../packages/rules/marks.ts';
@@ -32,11 +32,16 @@ export const EMPTY_LANDING_LOG: LandingLog = Object.freeze({ key: '', songs: new
 export const roundKey = (round: Pick<RoundInfo, 'number' | 'kind' | 'startedAtMs'>): string => `${round.number}:${round.kind}:${round.startedAtMs}`;
 
 /**
- * Add a snapshot's landings to the log. A new round, or a song that disagrees with one already seen at the
- * same index (a different Queue), starts it over. Returns the same log when nothing is new.
+ * Prefer the current counted list, even when it shrank after Back. An older engine sends only recent
+ * landings, so collect those while the round and its Queue still agree. Reuse an unchanged log.
  */
-export function recordLandings(log: LandingLog, state: Pick<ShowState, 'round' | 'landings'>): LandingLog {
+export function recordLandings(log: LandingLog, state: Pick<ShowState, 'round' | 'landings' | 'countedSongIds'>): LandingLog {
   const key = roundKey(state.round);
+  const ids = state.countedSongIds;
+  if (ids) {
+    if (log.key === key && log.songs.size === ids.length && ids.every((id, i) => log.songs.get(i) === id)) return log;
+    return { key, songs: new Map(ids.entries()) };
+  }
   const same = log.key === key && state.landings.every((l) => (log.songs.get(l.position) ?? l.songId) === l.songId);
   const base = same ? log.songs : new Map<number, number>();
   const fresh = state.landings.filter((l) => base.get(l.position) !== l.songId);

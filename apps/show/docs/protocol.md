@@ -211,6 +211,7 @@ autoAtMs      when auto-advance will press Next, or null
 comingSpin?   { pressAtMs, lands: [{ fromMs, landAtMs }] } | null   the coming Spin as the engine has already planned it, the plan its press then plays (F17; the console's «+N s»): while a press would start a Spin from the song playing in a round. pressAtMs: auto-advance's press (one entry in lands), or null: a press now, which lands on the next of the playing song's phrase boundaries in reach, so lands says where a press from each fromMs on lands (the last entry that starts by the press). It lasts landAtMs − the press. Worked out ahead and sent again only when it stops being right (a landing, a decode, the Pace, a loop's jump). Absent from an older engine
 transition    { id, recipe, phase, to, landAtMs } | null
 suspense      { id, sinceMs, autoReleaseAtMs } | null   (status is 'transition' while it is open)
+countedSongIds? PRIVATE: song IDs in play order through queue.position. Back removes the last ID. Rejoining consoles can recover the full round even after missing more than ten landings. Older engines omit this field.
 landings      last 10: [{ songId, title, artist, position, atMs, undone }]
 history       last 8 transitions: [{ recipe, family, exit, songId, hookId, phase }]
 scene         'before' | 'roundStart' | 'play' | 'check' | 'celebration' | 'interval' | 'after'

@@ -2,7 +2,7 @@
   The round's played songs, newest first in the Shuffle's order (Estat's right side, and Cerca before anything is
   typed; the Consola-Pestanyes-Noves board): «Han sonat · 23», then each song with its place ("23a") and how long ago
   ("ara sona", "fa 1"). The list scrolls and keeps its place across tab switches (`scrollKey`). A console opened
-  mid-round lists only the songs it saw, and says so.
+  mid-round on an older engine lists only the songs it saw, and says so.
 -->
 <script lang="ts">
   import { songTitle } from '../../../packages/ui/data/catalog.ts';

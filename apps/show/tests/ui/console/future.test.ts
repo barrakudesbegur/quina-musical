@@ -47,7 +47,15 @@ const PRINTED = new Map<number, CatalogCard>([
 ]);
 const NO_WINNERS: PossibleWinners = { line: [], bingo: [] };
 
-test('landings gather across snapshots; each index keeps its song', () => {
+test('the counted list replaces an incomplete or stale log even on a reused round number', () => {
+  const seen = recordLandings(EMPTY_LANDING_LOG, snapshot([landing(1, 90), landing(2, 91)]));
+  const recovered = recordLandings(seen, { ...snapshot([landing(2, 91, true)]), countedSongIds: [9, 10] });
+  assert.deepEqual([...recovered.songs], [[0, 9], [1, 10]]);
+  const empty = recordLandings(recovered, { ...snapshot([]), countedSongIds: [] });
+  assert.equal(empty.songs.size, 0);
+});
+
+test('older engine: landings gather across snapshots and each index keeps its song', () => {
   let log = recordLandings(EMPTY_LANDING_LOG, snapshot([landing(0, 1), landing(1, 2)]));
   log = recordLandings(log, snapshot([landing(1, 2), landing(2, 3)]));
   assert.deepEqual([...log.songs.entries()], [[0, 1], [1, 2], [2, 3]]);
