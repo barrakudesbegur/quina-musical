@@ -1128,6 +1128,7 @@ export const S = {
     unknownSfx: 'so desconegut',
     unknownCommand: 'el motor encara no coneix aquesta ordre',
     noSuspense: 'no hi ha cap suspens obert',
+    stalePress: 'l’ordre ha caducat. Revisa la pantalla i torna-ho a provar',
     wrongScene: 'ara no es pot fer',
     unknownClaim: 'aquest cartró cantat no existeix',
     cannotResume: 'no es pot recuperar amb aquest codi: revisa la quina, la llavor i la cançó',

@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
+import { TABLET_PRESS_MS, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
 import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, FADER_MAX_PERCENT, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
@@ -1050,6 +1050,8 @@ export class Show {
   publicSent: NightSchedule['public'] | null = null;
   publicCheckAt = 0;
   seq = 0;
+  private controlKey = '';
+  private controlRevision = 0;
   transitionCount = 0;
   /** Climbs ('line', 'bingo') whose "final lap" stinger already played this round. */
   readonly stingerClimbs = new Set<ClimbTarget>();
@@ -1283,6 +1285,18 @@ export class Show {
   }
 
   // ------------------------------------------------------------------------------------- public API
+  /** A new action target invalidates taps in flight. A clock refresh, volume change or a press's own
+   * two-level lock must not. The landing count distinguishes replaying the same song after Back. */
+  private controlsRevision(): number {
+    const key = JSON.stringify([this.gameId, this.round.startedAtMs, this.scene, this.intro?.sinceMs,
+      this.position, this.landings.length, this.pause?.sinceMs, this.transition?.id, this.check?.info.claimId]);
+    if (key !== this.controlKey) {
+      this.controlKey = key;
+      this.controlRevision = Math.max(this.controlRevision + 1, Math.floor(this.env.nowMs()));
+    }
+    return this.controlRevision;
+  }
+
   command(message: unknown): Effect[] {
     const check = checkCommand(message);
     if (!check.ok) {
@@ -1292,6 +1306,15 @@ export class Show {
     const c = check.command;
     const reqId = c.reqId;
     const cmd: string = c.cmd;
+    // A socket may deliver a buffered tap after losing its connection. Check before any handoff or action.
+    if (c.press) {
+      const age = this.env.nowMs() - c.press.atMs;
+      if (age < -50 || age > TABLET_PRESS_MS || c.press.revision !== this.controlsRevision()) {
+        this.reject(reqId, c.cmd, 'stalePress');
+        this.emitState();
+        return this.flush();
+      }
+    }
     // A locked page (no "Start show" click yet) still answers, and may be resumed by hand before the click (or, in a
     // test run, reset to a new Game).
     if (this.status === 'locked' && c.cmd !== 'unlock' && c.cmd !== 'getState' && c.cmd !== 'getJournal' && c.cmd !== 'resumeAt' && c.cmd !== 'testReset') {
@@ -1631,7 +1654,7 @@ export class Show {
       this.tabletChosenByAction = true;
     }
     this.maybeAutoCheck();
-    this.emitState();
+    this.emitState(c.cmd === 'getState' ? c.reqId : undefined);
     return this.flush();
   }
 
@@ -6339,6 +6362,7 @@ export class Show {
     return {
       type: 'state',
       seq: ++this.seq,
+      controls: { revision: this.controlsRevision() },
       atMs: this.env.nowMs(),
       status: this.status,
       pending: this.pending ? 'next' : null,
@@ -6484,10 +6508,11 @@ export class Show {
     this.out.push({ type: 'emit', message: makeEvent(event) });
   }
 
-  emitState() {
+  emitState(replyTo?: string) {
     this.syncTabletWait();
     this.refreshBeat();
     const state = this.snapshot();
+    if (replyTo && state.controls) state.controls.replyTo = replyTo;
     this.publicSent = state.schedule.night?.public ?? null;
     this.emit(state);
   }

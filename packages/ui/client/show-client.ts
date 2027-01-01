@@ -21,6 +21,7 @@ import {
   type ShowState,
 } from '@quina/protocol';
 import { flowOf, type AnyCommandArgs, type AnyCommandName, type FlowFields } from '../flow.ts';
+import { TabletSync, timedPress } from './tablet-sync.ts';
 import { ClockOffset } from '../../rules/time.ts';
 import { controlSocketLine, controlSocketReconnect, controlSocketUrl, labelForId } from './endpoints.ts';
 
@@ -102,6 +103,7 @@ export class ShowClient {
   notice: PhonesNotice | null = null;
   lastRejection: CommandRejected | null = null;
   private readonly transport: Transport;
+  private readonly tabletSync: TabletSync | null;
   private readonly listeners = new Set<ClientListener>();
   private readonly changeListeners = new Set<() => void>();
   private started = false;
@@ -123,6 +125,7 @@ export class ShowClient {
     const tag = label ? labelForId(label) : null;
     this.reqPrefix = tag ?? 'r';
     this.token = token;
+    this.tabletSync = role === 'tablet' ? new TabletSync(() => this.send('getState')) : null;
     const tablet = !clientId && !transport && role === 'tablet' ? tabletPage(tag ?? role) : undefined;
     this.bus = new Bus<unknown>({ role, token, clientId: clientId ?? tablet ?? (tag ? `${tag}-${randomSuffix()}` : undefined) });
     // The relay's socket only when no transport is given (a test's or the demo's never opens one).
@@ -131,6 +134,7 @@ export class ShowClient {
       // The board can stay readable, but a new socket cannot inherit the previous
       // socket’s ability to send to a show or publish to the phones.
       if (!this.connected) {
+        this.tabletSync?.reset();
         this.clients = [];
         this.linkCloud = null;
         this.notice = null;
@@ -181,7 +185,7 @@ export class ShowClient {
 
   /** The show page (the engine) is connected to the relay. */
   get showOnline(): boolean {
-    return this.clients.some((c) => c.role === 'show');
+    return this.clients.some((c) => c.role === 'show') && (this.tabletSync?.ready ?? true);
   }
 
   /** The show laptop's clock now (epoch ms). Use it for every countdown. */
@@ -216,21 +220,28 @@ export class ShowClient {
   send<C extends AnyCommandName>(cmd: C, ...args: AnyCommandArgs<C>): string | null {
     const reqId = newReqId(this.reqPrefix, this.via ?? this.inputVia?.() ?? undefined);
     const fields = (args[0] ?? {}) as Record<string, unknown>;
-    const message = { ...fields, v: PROTOCOL_VERSION, type: 'cmd', cmd, reqId };
+    const sync = this.tabletSync;
+    if (sync && cmd === 'getState' && !sync.ready) sync.requested(reqId);
+    if (sync && cmd !== 'getState' && !this.showOnline) return null;
+    const press = sync && timedPress(cmd, fields) ? sync.press(reqId) : undefined;
+    const message = { ...fields, v: PROTOCOL_VERSION, type: 'cmd', cmd, reqId, ...(press && { press }) };
     return this.bus.sendRemote(message) ? reqId : null;
   }
 
   private handle(event: IncomingEvent): void {
     switch (event.type) {
       case 'state':
+        if (this.tabletSync && !this.tabletSync.accept(event)) return;
         this.state = event;
         this.flow = flowOf(event);
         this.clock.add(event.atMs, Date.now());
         break;
       case 'relay.clients':
         this.clients = event.clients;
+        this.tabletSync?.presence(this.clients.some(c => c.role === 'show'));
         break;
       case 'command.rejected':
+        if (event.reason === 'stalePress') this.tabletSync?.rejected(event.reqId);
         this.lastRejection = event;
         break;
       default:

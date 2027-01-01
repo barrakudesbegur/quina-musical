@@ -446,6 +446,8 @@ export interface CommandEnvelope<C extends CommandName = CommandName> {
   v: ProtocolVersion;
   type: 'cmd';
   cmd: C;
+  /** A time-sensitive tablet action, stamped in the show's clock from its last synchronized snapshot. */
+  press?: { revision: number; atMs: number };
   /** Any unique string; a rejection quotes it back. */
   reqId: string;
   /** The sender's clientId, stamped by the relay on every command it forwards (it overwrites one a console sets, so a
@@ -462,7 +464,7 @@ export type CommandCheck =
   | { ok: true; command: Command }
   | { ok: false; error: string; reqId: string | null; cmd: string | null };
 
-const ENVELOPE_KEYS = new Set(['v', 'type', 'cmd', 'reqId', 'from']);
+const ENVELOPE_KEYS = new Set(['v', 'type', 'cmd', 'reqId', 'from', 'press']);
 /** The longest `from` (a clientId) a command may carry. */
 export const COMMAND_FROM_MAX_LENGTH = 200;
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object';
@@ -476,6 +478,9 @@ export function checkCommand(message: unknown): CommandCheck {
   if (message.v !== PROTOCOL_VERSION) return fail(`protocol version ${String(message.v)} (expected ${PROTOCOL_VERSION})`);
   if (message.type !== 'cmd') return fail('type must be "cmd"');
   if (!reqId) return fail('missing reqId');
+  const press = message.press;
+  if (press !== undefined && (!isRecord(press) || Object.keys(press).length !== 2 ||
+      !Number.isSafeInteger(press.revision) || !Number.isFinite(press.atMs))) return fail('invalid press');
   if (message.from !== undefined && (typeof message.from !== 'string' || !message.from || message.from.length > COMMAND_FROM_MAX_LENGTH)) return fail('from must be a clientId');
   if (!cmd || !Object.hasOwn(COMMANDS, cmd)) return fail(`unknown command ${String(cmd)}`);
   const spec: Readonly<Record<string, FieldSpec>> = COMMANDS[cmd as CommandName];
