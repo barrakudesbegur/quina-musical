@@ -156,7 +156,7 @@ export class ConsoleModel {
   private readonly toastTimers = new Map<number, ReturnType<typeof setTimeout>>();
   /** The latest resume code seen on this device (plan B), kept across reloads. */
   savedResume = $state<string | null>(readStored(CONSOLE.storage.resume));
-  /** The round's counted songs for Estat, Cerca and Futur, including those missed while disconnected. */
+  /** The round's counted songs seen so far (each snapshot carries only the last 10), for the Futur tab. */
   landingLog = $state.raw<LandingLog>(EMPTY_LANDING_LOG);
   /** The round (`roundKey`) whose future this device chose to see; it hides again for a new round. */
   futureRevealedFor = $state<string | null>(null);
