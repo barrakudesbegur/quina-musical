@@ -220,7 +220,7 @@ export const S = {
     waitingForTablet: 'Esperant la tauleta',
     possiblePrize: (prize: 'line' | 'bingo') => prize === 'line' ? 'Possible línia' : 'Possible quina',
     advanceNote: 'Avanç automàtic: la cançó següent arriba sola, al ritme',
-    /** The slider's stops by their seconds, slow to fast (snail, turtle, walker, rabbit, rocket). */
+    /** The slider's stops by their seconds, slow to fast (snail, turtle, walker, car, rocket). */
     names: { 30: 'Molt lent', 21: 'Tranquil', 17: 'Normal', 14: 'Ràpid', 11: 'Molt ràpid' } as Readonly<Partial<Record<number, string>>>,
     stopLabel: (name: string | undefined, s: number) => (name ? `${name}, ${s} s` : `${s} s`),
   },

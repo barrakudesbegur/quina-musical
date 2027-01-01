@@ -1,7 +1,7 @@
 <!--
   Pace (the user's approved console, 19 Dec 2026, round 13: temp/schedule-forecast-2026-12-18/console/options-13.html):
   one row with no frame, `[Auto] [‹] rail [›]`, the DS StopSlider with «Auto» as its lead.
-  - The rail's stops, slow on the left: snail 30 s, turtle 21, walker 17, rabbit 14, rocket 11 (PACE_PRESETS_SEC), and
+  - The rail's stops, slow on the left: snail 30 s, turtle 21, walker 17, car 14, rocket 11 (PACE_PRESETS_SEC), and
     the sub-steps 25, 19 and 15 between them, not drawn. ‹ › step to the next stop or sub-step (‹ slower), a tap on the
     rail or a drag settles on the nearest one (a tie goes to the slower) and picks the Pace by hand: Auto goes off,
     and the Pace stays, across rounds and Breaks, until the presenters pick another or «Auto» (Q35). Each pick ticks
