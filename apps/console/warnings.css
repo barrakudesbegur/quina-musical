@@ -118,17 +118,17 @@
   }
   /* The keyboard can cover the lower half of a tablet without resizing the layout viewport.
      Keep the focused field and its draft and bring the fallback up to the first row. */
-  .console[data-stale]:has(.console__main :is(input, textarea):focus) .disconnected-controls {
+  .console[data-stale]:has(.console__main :is(input, textarea):focus-within) .disconnected-controls {
     align-self: start;
   }
   @media (orientation: portrait), (width < 48rem) {
-    .console[data-stale]:has(.console__main :is(input, textarea):focus) .disconnected-controls {
+    .console[data-stale]:has(.console__main :is(input, textarea):focus-within) .disconnected-controls {
       grid-area: main;
     }
-    .console[data-stale] .console__main:has(:is(input, textarea):focus) {
+    .console[data-stale] .console__main:has(:is(input, textarea):focus-within) {
       padding-top: 8rem;
     }
-    .console[data-stale] .console__main:has(:is(input, textarea):focus) .now-line {
+    .console[data-stale] .console__main:has(:is(input, textarea):focus-within) .now-line {
       display: none;
     }
     .console[data-stale]:is([data-board='pad'], [data-board='finalePad']) .console__board {
