@@ -100,7 +100,7 @@
   title={page === 'wii' ? 'Botons de la Wii' : 'Dreceres de teclat'}
   icon={page === 'wii' ? 'wii-remote' : 'keyboard'}
 >
-  {#snippet trailing()}{#if page === 'wii'}<span class="guide-state">{S.wii.status[wii.linkStatus]}</span>{/if}<IconButton
+  {#snippet trailing()}{#if page === 'wii'}<span class="guide-state">{wii.remoteUnconfirmed ? S.offline.lastRemote : S.wii.status[wii.linkStatus]}</span>{/if}<IconButton
       class="exit-ref"
       tooltip
       label="Tanca"

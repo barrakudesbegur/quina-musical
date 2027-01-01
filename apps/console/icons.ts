@@ -65,6 +65,7 @@ export const CONSOLE_ICONS = {
   moon: 'moon',
   music: 'music',
   alert: 'warning',
+  disconnected: 'wifi-off',
   power: 'power',
   shuffle: 'shuffle',
   pause: 'pause',

@@ -62,6 +62,9 @@
       </label>
       {@render steps(LATER)}
     </div>
+    {#if model.stale}
+      <Ring class="break-time__ring" arc="none" color="slate" face="number" value="–" label={S.offline.timer} size={64} />
+    {:else}
     <Ring
       class="break-time__ring{ring.minutes === null ? ' break-time__ring--now' : ''}"
       arc="progress"
@@ -74,6 +77,7 @@
       label={S.interval.ringLabel(ring.minutes)}
       size={64}
     />
+    {/if}
     {#if interval.steered}
       <Notice {...NOTICES.breakSteered} class="break-time__steered" text={S.interval.steered(interval.steered.sec, interval.steered.sec < interval.steered.plannedSec)} />
     {/if}

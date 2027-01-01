@@ -107,7 +107,7 @@
   </span>
 {/snippet}
 
-<section class="thumb-cluster" aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-back={layout.back || undefined} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
+<section class="thumb-cluster" inert={model.stale} aria-label={S.cluster.label} data-live={c.live} data-layout={shape} data-back={layout.back || undefined} data-top={layout.top ?? undefined} data-finale={slot?.kind === 'start' ? slot.size : undefined}>
   <span hidden data-testid="hold" data-mode={active ?? 'none'}></span>
   {#if layout.line}
     <div class="thumb-cluster__slot thumb-cluster__slot--line">

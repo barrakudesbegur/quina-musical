@@ -65,6 +65,118 @@
   .alert-banner[data-state='waiting'] {background:var(--color-cyan)}
   .alert-banner--action { background:var(--signal); }
   .alert-banner__text {flex:1}
+  .alert-banner__age {
+    flex: none;
+    padding: var(--space-1) 0 var(--space-1) var(--space-3);
+    border-inline-start: var(--line-width-thin) solid currentColor;
+    font-variant-numeric: tabular-nums;
+    font-size: 1rem;
+    text-align: center;
+  }
+  @media (width < 36rem) {
+    .alert-banner__age {
+      width: 5.25rem;
+      padding-inline-start: var(--space-2);
+      font-size: .875rem;
+      text-wrap: balance;
+    }
+  }
+
+  /* The same grid cell as the thumb cluster. A check or keypad spans the whole main row
+     with its controls at the bottom on phones, and in the right 48% on landscape tablets. */
+  .console[data-stale] :is(.header__panel--round, .header__times, .console__main, .console__board) {
+    filter: grayscale(.78);
+    opacity: .84;
+  }
+  .console[data-stale] .thumb-cluster {
+    filter: saturate(.6);
+    opacity: .72;
+  }
+  /* A stale badge is a reference. Leaving its entrance transform attached also made Chrome
+     drop the whole disabled Següent button on rotation, leaving only its corner switch. */
+  .console[data-stale] .wii-badge { animation: none; }
+  .disconnected-controls {
+    grid-area: cluster;
+    place-self: center;
+    z-index: 1;
+    width: min(91%, 26rem);
+    --paper-bg: var(--color-white);
+    --paper-pad: var(--space-4);
+    --paper-drop: 5px;
+  }
+  .console:not([data-board='play']) .disconnected-controls {
+    grid-area: main;
+    align-self: end;
+    margin-bottom: min(10vh, 6rem);
+  }
+  @media (orientation: landscape) and (width >= 48rem) {
+    .console:not([data-board='play']) .disconnected-controls {
+      place-self: center end;
+      width: min(44%, 26rem);
+      margin: 0 2% 0 0;
+    }
+  }
+  /* The keyboard can cover the lower half of a tablet without resizing the layout viewport.
+     Keep the focused field and its draft and bring the fallback up to the first row. */
+  .console[data-stale]:has(.console__main :is(input, textarea):focus-within) .disconnected-controls {
+    align-self: start;
+  }
+  @media (orientation: portrait), (width < 48rem) {
+    .console[data-stale]:has(.console__main :is(input, textarea):focus-within) .disconnected-controls {
+      grid-area: main;
+    }
+    .console[data-stale] .console__main:has(:is(input, textarea):focus-within) {
+      padding-top: 8rem;
+    }
+    .console[data-stale] .console__main:has(:is(input, textarea):focus-within) .now-line {
+      display: none;
+    }
+    .console[data-stale]:is([data-board='pad'], [data-board='finalePad']) .console__board {
+      display: none;
+    }
+    .console[data-stale]:is([data-board='pad'], [data-board='finalePad']) .disconnected-controls {
+      align-self: center;
+      margin: 0;
+    }
+  }
+  @media (width < 62rem) {
+    .disconnected-controls { --paper-pad: var(--space-3); }
+  }
+  @media (width < 23rem) {
+    .disconnected-controls { width: 95%; --paper-pad: var(--space-2); }
+    .console[data-stale] .now-playing__ring { width: 3.75rem; height: 3.75rem; }
+  }
+  @media (width < 48rem) and (height < 46rem) {
+    /* A short phone normally scrolls the entire tall button cluster. Keep the alternative
+       visible here, even when the network fails with the last row below the fold. */
+    .console[data-stale][data-board='play'] {
+      grid-template-rows: auto minmax(0, 1fr) clamp(9rem, 36dvh, 19rem);
+    }
+    .console[data-stale] .thumb-cluster {
+      overflow: clip;
+      padding-bottom: var(--space-2);
+    }
+    .console[data-stale] .thumb-cluster .button { --button-min-height: 0; }
+    .console[data-stale] .thumb-cluster .two-level :is(.button__note, .button__icon) { display: none; }
+    .console[data-stale] .now-playing__tile .song-tile__artist {
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .9375rem;
+    }
+  }
+  @media (height < 28rem) {
+    /* With hardly any room below the banner, give the whole controls area to the fallback. */
+    .console[data-stale] .thumb-cluster { display: none; }
+    .console[data-stale][data-board='play'] {
+      grid-template-areas: 'top' 'cluster';
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .console[data-stale] .console__main, .console[data-stale] .console__board { display: none; }
+    .console:not([data-board='play']) .disconnected-controls {
+      place-self: center;
+      width: min(91%, 26rem);
+      margin: 0;
+    }
+  }
   .alert-banner__fix {
     display:inline-flex;
     align-items:center;

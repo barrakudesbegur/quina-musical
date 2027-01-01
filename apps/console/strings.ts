@@ -73,10 +73,28 @@ export const S = {
     unknownShort: '—',
   },
 
+  offline: {
+    age: (ms: number) => {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      return 'Dades de fa ' + unbroken(sec < 60 ? seconds(sec) : sec < 3600 ? `${Math.floor(sec / 60)} min` : `${Math.floor(sec / 3600)} h`);
+    },
+    controls: 'Tauleta sense connexió',
+    compact: 'Sense connexió',
+    timer: 'Compte enrere no disponible',
+    remote: `Prova el ${unbroken('comandament Wii')} o continua al portàtil.`,
+    laptop: 'Continua des del portàtil.',
+    keypad: 'Introdueix el número al portàtil.',
+    keypadMany: 'Introdueix els números al portàtil.',
+    unsent: 'Sense enviar',
+    showAbsent: 'El show no respon',
+    check: 'Comprova el portàtil.',
+    lastRemote: 'Sense confirmar',
+  },
+
   alerts: {
-    disconnected: 'Sense connexió amb el portàtil. Reconnectant…',
+    disconnected: 'Reconnectant amb el portàtil…',
     unpaired: "Aquest dispositiu no està vinculat amb el portàtil. Obriu la consola amb l'enllaç o el QR del portàtil (porta el codi «t=»).",
-    showOffline: 'La pàgina del show no està oberta al portàtil: les ordres no arriben.',
+    showOffline: 'Sense resposta del show al portàtil. Les ordres no arriben.',
     waiting: "Esperant l'estat del show…",
     /** D284 on the Mac app's show (its E8): what the app does by itself (apps/mac/supervisor/children/show-watch.ts
      * StallWatch), then what a person at the laptop does if it comes back. */

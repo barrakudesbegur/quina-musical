@@ -36,7 +36,7 @@
   const snap = $derived(model.show.state);
   const face = $derived(nextFace(snap));
   const hidden = $derived(model.nextHidden);
-  const landing = $derived(snap ? landingCountdown(snap, model.show.now) : null);
+  const landing = $derived(snap && model.online ? landingCountdown(snap, model.show.now) : null);
   const suspense = $derived(snap?.suspense != null);
 
   /** What the panel said when it was told to hide, until it has folded: a song that lands meanwhile never names the one

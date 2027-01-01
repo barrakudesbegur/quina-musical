@@ -185,6 +185,8 @@ export function baseState(now: number): FullState {
 
 export interface DemoScript {
   state: FlowState;
+  /** Console rehearsal: lose the relay after the first snapshot, with or without a Mac-hosted remote. */
+  disconnect?: 'wii' | 'mac';
   /** Later events, relative to when the demo connects. */
   events?: { afterMs: number; event: IncomingEvent }[];
 }
@@ -789,6 +791,8 @@ export const FIXTURES: Record<string, (now: number) => DemoScript> = {
     };
   },
   play: (now) => ({ state: baseState(now) }),
+  tabletOfflineWii: (now) => ({ state: baseState(now), disconnect: 'wii' }),
+  tabletOffline: (now) => ({ state: baseState(now), disconnect: 'mac' }),
   waitingForTablet: (now) => ({ state: { ...baseState(now), autoAtMs: null, autoFromMs: null, waitingForTablet: 'line' } }),
   // ---- The night's Schedule on the console (the approved round 13, 19 Dec 2026: temp/schedule-forecast-2026-12-18/
   // console/options-13.html). Shot with the clock at 8:31 pm on 27 Dec (the Break at 8:47 pm), so the target end reads

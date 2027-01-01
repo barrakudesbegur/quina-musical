@@ -409,7 +409,7 @@
 {/snippet}
 {#snippet remote()}
   <section class="block remote" id="equipment" data-anchor tabindex="-1">
-    <div class="hrow"><SectionTitle icon="wii-remote">Comandament</SectionTitle><small>{S.wii.status[wii.linkStatus]}</small></div>
+    <div class="hrow"><SectionTitle icon="wii-remote">Comandament</SectionTitle><small>{wii.remoteUnconfirmed ? S.offline.lastRemote : S.wii.status[wii.linkStatus]}</small></div>
     {#if attention.controller.reason}
       <Reminder issue={attention.controller}>
         <RemoteStatus />

@@ -17,6 +17,7 @@
   import { holdMusicNamed, musicBed, soloThrow } from '../logic/now-line.ts';
   import { S } from '../strings.ts';
   import SongTile from '../../../packages/ui/components/SongTile.svelte';
+  import Ring from '../../../packages/ui/components/Ring.svelte';
   import NowRing from './NowRing.svelte';
   import ThrowChip from './ThrowChip.svelte';
   import { registerMorphRoot } from '../morph.ts';
@@ -70,7 +71,11 @@
       {/snippet}
       {#snippet trailing()}
         <div class="now-playing__ring">
-          <NowRing view={ring} />
+          {#if model.stale}
+            <Ring arc="none" color="slate" face="number" value="–" label={S.offline.timer} />
+          {:else}
+            <NowRing view={ring} />
+          {/if}
         </div>
       {/snippet}
     </SongTile>

@@ -5,7 +5,7 @@
 // (console and `window.__quinaDemoLog`) without acting on it. It plays the cloud for the phones' «Avís» (protocol
 // notice.ts): none at first, and a console's `notice.set` comes back as `notice.now` a moment later.
 // `?demo=list` logs the fixture names.
-import { PROTOCOL_VERSION, noticeNowMessage, readNoticeSet, type IncomingEvent, type ShowState } from '@quina/protocol';
+import { PROTOCOL_VERSION, SUPERVISOR_CLIENT_ID, noticeNowMessage, readNoticeSet, remoteStatusMessage, type IncomingEvent, type ShowState } from '@quina/protocol';
 import type { Transport, TransportHandlers } from '../../../apps/show/engine/src/net/bus.ts';
 import { FIXTURES, FIXTURE_NAMES, FIXTURE_SONGS } from '../fixtures/states.ts';
 
@@ -48,7 +48,17 @@ export class DemoTransport implements Transport {
       handlers.open();
       this.deliver({ v: PROTOCOL_VERSION, type: 'relay.clients', clients: [{ role: 'show', clientId: 'demo-show' }] });
       handlers.message(JSON.stringify(noticeNowMessage(null)));
-      for (const { afterMs, event } of this.script().events ?? []) setTimeout(() => this.deliver(event), afterMs);
+      const { events, disconnect } = this.script();
+      for (const { afterMs, event } of events ?? []) setTimeout(() => this.deliver(event), afterMs);
+      if (disconnect) {
+        if (disconnect === 'wii') handlers.message(JSON.stringify({
+          ...remoteStatusMessage({ connected: true, battery: null, sinceMs: this.startedAt }), clientId: SUPERVISOR_CLIENT_ID,
+        }));
+        setTimeout(() => {
+          this.open = false;
+          handlers.close();
+        }, 1200);
+      }
     }, 50);
   }
 

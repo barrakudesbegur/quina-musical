@@ -16,6 +16,12 @@ const older = <T extends OutOfPlayFields>(s: T): Omit<T, 'outOfPlay'> => {
 };
 import { S } from '../../../../console/strings.ts';
 
+test('age of the last state in a disconnected console, including early clock corrections and long gaps', () => {
+  for (const [ms, age] of [[-50, '0 s'], [59999, '59 s'], [60000, '1 min'], [3599999, '59 min'], [3600000, '1 h']] as const) {
+    assert.equal(S.offline.age(ms).replaceAll('\u00a0', ' '), 'Dades de fa ' + age);
+  }
+});
+
 const NOW = 1_800_000_000_000;
 
 test('links: relay and show are real, the rest unknown for now', () => {
