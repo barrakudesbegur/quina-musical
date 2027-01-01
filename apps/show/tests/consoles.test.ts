@@ -616,3 +616,23 @@ nodeTest('malformed tap metadata cannot disable the time or revision check', () 
     assert.ok(!checkCommand({ ...makeCommand('next'), press }).ok);
   }
 });
+
+test('a late Next cannot override a newer hold on the Mac, a deliberate Next still can', () => {
+  const h = setup({ settings: { autoAdvance: false } });
+  h.send('unlock');
+  h.send('next');
+  h.until(() => h.show.status === 'playing');
+  const next = () => {
+    const s = h.show.snapshot();
+    return { ...makeCommand('next'), from: 'tablet', press: { atMs: s.atMs, revision: s.controls!.revision } };
+  };
+  const old = next();
+  h.advance(0.1);
+  h.send('hold', { on: true, duck: false });
+  h.advance(0.55);
+  assert.deepEqual(rejected(h.dispatch(old)), ['stalePress']);
+  assert.equal(h.show.hold?.ducked, false);
+  assert.equal(h.show.transition, null);
+  assert.deepEqual(rejected(h.dispatch(next())), []);
+  assert.ok(h.show.transition);
+});

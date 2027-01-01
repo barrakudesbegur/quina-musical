@@ -14,7 +14,7 @@
 // The show flow sits on top (docs/protocol.md › Scenes): the scene (before, roundStart, play, check,
 // celebration, interval, after), the public tie-free Shuffle, Claims and their Checks, the Celebration, the
 // Interval, the Winners and the technical pause. show/flow.ts says which command each scene accepts.
-import { TABLET_PRESS_MS, roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
+import { roundCardType, addPrizeRecord, allPrizeRecords, changePrizeVisibility, registerVerdict, type WinnerBook } from '@quina/protocol';
 import { checkCommand, makeEvent, announceDefault, autoSoundsOf, breakSecAfter, comingRound, drumOrder, formatCardRanges, plannedEndMs, AUTO_SOUNDS, COMMANDS, DEFAULT_POOL, DEFAULT_SIDE, INTERVAL_END_MAX_SEC, RECIPE_IDS, STANDING_LIST_MAX, FADER_MAX_PERCENT, VOLUME_DEFAULTS, defaultCardType, firstPlaySec, foldHooks, foldPlayed, formatResumeToken, isPassingOutcome, knownVolumes, unityVolumes, roundPlan, roundSide, sidePool, volumeDb, winKindsOf } from '@quina/protocol';
 import type {
   AutoSound,
@@ -108,7 +108,7 @@ import { passSeconds, repeatSeam, resumeSec, runOutAt, seamAt, type RepeatSeam }
 import { NO_BEAT, beatInfo, deckBeat, nextBeat, type BeatGrid, type BeatPublication, type BeatSource, type LoopKind } from '../plan/beat.ts';
 import { mixSeed, secureRandom, secureShuffle, seededRandom } from '../rng.ts';
 import { freshPossibleWin } from '../game/presenter.ts';
-import { isCloudConsoleId, reqIdVia, sameTablet } from '@quina/protocol';
+import { isCloudConsoleId, reqIdVia, sameTablet, TABLET_PRESS_MS } from '@quina/protocol';
 import { fakeOutOf } from '../wheel/solver.ts';
 
 /** A Spin's public drum seed (D237), from its private plan seed through one more mix, so the plan seed stays unsaid. */
@@ -1288,8 +1288,10 @@ export class Show {
   /** A new action target invalidates taps in flight. A clock refresh, volume change or a press's own
    * two-level lock must not. The landing count distinguishes replaying the same song after Back. */
   private controlsRevision(): number {
-    const key = JSON.stringify([this.gameId, this.round.startedAtMs, this.scene, this.intro?.sinceMs,
-      this.position, this.landings.length, this.pause?.sinceMs, this.transition?.id, this.check?.info.claimId]);
+    const check = this.check?.info;
+    const key = JSON.stringify([this.gameId, this.round.startedAtMs, this.scene, this.intro?.sinceMs, this.intro?.welcome,
+      this.position, this.landings.length, this.pause?.sinceMs, this.transition?.id,
+      check?.claimId, check?.startAtMs, check?.reviewing, check?.cue, this.celebrationNext?.claimId]);
     if (key !== this.controlKey) {
       this.controlKey = key;
       this.controlRevision = Math.max(this.controlRevision + 1, Math.floor(this.env.nowMs()));
@@ -1309,7 +1311,15 @@ export class Show {
     // A socket may deliver a buffered tap after losing its connection. Check before any handoff or action.
     if (c.press) {
       const age = this.env.nowMs() - c.press.atMs;
-      if (age < -50 || age > TABLET_PRESS_MS || c.press.revision !== this.controlsRevision()) {
+      // A heartbeat and the reveal or cue after it share a step number. The same grace period
+      // as checkNext applies at press time too, even when the frame arrives after the grace.
+      const answered = this.check?.answeredAt;
+      const meantForHeartbeat = c.cmd === 'checkNext' && answered != null &&
+        c.press.atMs < this.env.toEpochMs(answered + FLOW.check.suspense.latePressSec);
+      // A newer Hold wins over a travelling Next. Compare elapsed time, not the audio output
+      // timestamp (it includes speaker latency). Other paired hold/release actions keep their order.
+      const beforeHold = c.cmd === 'next' && this.hold && age > Math.ceil((this.env.now() - this.hold.since) * 1000);
+      if (age < -50 || age > TABLET_PRESS_MS || c.press.revision !== this.controlsRevision() || meantForHeartbeat || beforeHold) {
         this.reject(reqId, c.cmd, 'stalePress');
         this.emitState();
         return this.flush();
