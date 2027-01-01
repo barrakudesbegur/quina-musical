@@ -120,7 +120,7 @@ const plain = (lines: readonly string[] | undefined) => (lines ?? []).join('\n')
 
 test('the left column says what each intro needs: how to play in Quina 1, the specials their rules, the rest nothing', () => {
   assert.match(plain(introOf(1)?.lines), /Juguem 10 quines[^]*Cartró normal[^]*blat de moro/);
-  assert.match(plain(saysAt('openingWelcome', night())?.lines), /Si voleu desar el mòbil, podeu activar els avisos de cançons/);
+  assert.match(plain(saysAt('openingWelcome', night())?.lines), /avisos de cançons amb la pantalla apagada.*Ajustos.*Notificacions/);
   assert.match(plain(introOf(6)?.lines), /tothom dret/);
   assert.match(plain(introOf(12)?.lines), /Només compten els cartrons especials\./);
   for (const round of [2, 3, 4, 5, 7, 8, 9, 10, 11]) assert.equal(introOf(round), null, `round ${round}`);

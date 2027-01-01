@@ -317,14 +317,9 @@ export const S = {
   motionSlow: 'Ara en veus poques perquè el mòbil anava lent.',
   motionAsked: { reducedMotion: 'El mòbil demana menys moviment', dataSaver: 'El mòbil té l’estalvi de dades activat' },
   // Ajustos › Notificacions (the user, 4 Dec 2026; «Avisos» until 5 Dec: "in settongs dont say "avisos" say notifications"):
-  // the song pushes, and the orders' («Avisa'm») where the bar is on. The intro action changes only songs.
+  // the song pushes, and the orders' («Avisa'm») where the bar is on. Never asked for: only these switches turn them on.
   noticesTitle: 'Notificacions',
   noticesSongs: 'Cançons dels teus cartrons',
-  songNotice: 'Vols avisos de les teves cançons amb la pantalla apagada?',
-  songNoticeEnable: 'Avisa’m',
-  songNoticeLater: 'Ara no',
-  songNoticeEnabled: 'Avisos de cançons activats. Els pots desactivar a Ajustos.',
-  songNoticeFailed: 'No s’han pogut activar els avisos. Torna-ho a provar a Ajustos.',
   noticesSongsNote: 'Una notificació quan soni una cançó dels teus cartrons i no tinguis l’app oberta',
   noticesOrders: 'Comandes',
   noticesOrdersNote: 'Una notificació quan la teva comanda sigui llesta',

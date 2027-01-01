@@ -93,7 +93,7 @@ const howToPlay = (facts: NightFacts | null): string[] => [
   'Una fila de 4: crideu «Línia!». Tot el cartró: crideu «Quina!».',
   'Si no la crideu, la perdeu.',
   COLLECT,
-  'Si voleu desar el mòbil, podeu activar els avisos de cançons.',
+  'Voleu avisos de cançons amb la pantalla apagada? A Ajustos, busqueu Notificacions.',
   BAR,
 ];
 

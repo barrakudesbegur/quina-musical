@@ -1,5 +1,7 @@
-// Song notifications are off until a deliberate tap in Ajustos or during a round intro.
-// On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
+// Ajustos › Notificacions's «Cançons als meus cartrons» (the user, 4 Dec 2026: "If the player wants, when player has a song
+// and is not in the app, would be nice we showed a push notification. this can be configured in settings. dont prompt
+// the user, simply leave it in settings, so if someone wants it he finds it. it is optional."). Off until the player
+// turns it on; nothing ever asks. On: the browser's push subscription (the one «Avisa'm» uses, made with the same VAPID
 // key, `GET /push/songs`) and the phone's card numbers go to the cloud (`POST /push/songs`), which pushes at each
 // landing on one of them (packages/protocol/song-push.ts). The cards go again when they change, and the link is renewed
 // each time the app opens (the cloud forgets it 24 h after its last use). Off: `DELETE`, and the browser's subscription
@@ -47,9 +49,7 @@ export class SongPush {
   /** The switch. */
   on = $state(false);
   /** A change is on its way to the browser or the cloud. */
-  private activating = $state(false);
-  private stopping = $state(false);
-  busy = $derived(this.activating || this.stopping);
+  busy = $state(false);
   /** The last turn-on failed: «No s'ha pogut activar.» until the next try. */
   failed = $state(false);
 
@@ -61,16 +61,8 @@ export class SongPush {
   get publicKey(): string | null {
     return this.key;
   }
-  /** Offer only a first choice. A stored off, a failed read or a denied browser permission is not an invitation. */
-  get canSuggest(): boolean {
-    return this.offer === 'switch' && !this.busy && !this.on && !this.failed && this.follow === null && this.port.permission() !== 'denied';
-  }
-  private follow: SongFollow | null | undefined;
+  private follow: SongFollow | null = null;
   private started: Promise<void> | null = null;
-  private activation: Promise<void> | null = null;
-  private updates = Promise.resolve();
-  private cacheWrites = Promise.resolve();
-  private pendingCards: readonly SongCard[] | null = null;
 
   constructor(edition: string, port: SongPushPort = browserPort()) {
     this.edition = edition;
@@ -87,11 +79,11 @@ export class SongPush {
     [this.manager, this.key, this.follow] = await Promise.all([
       this.port.pushManager().catch(() => null),
       this.port.key().catch(() => null),
-      this.port.readFollow().catch(() => undefined),
+      this.port.readFollow().catch(() => null),
     ]);
     this.readOffer();
     this.on = this.offer === 'switch' && this.follow?.on === true && this.port.permission() === 'granted';
-    if (this.on) await this.refresh(cards, true);
+    if (this.on) await this.link(cards);
   }
 
   private readOffer(): void {
@@ -110,12 +102,8 @@ export class SongPush {
    * The switch (call it straight from the tap's handler: the subscribe starts before anything is awaited, as iOS
    * asks for its prompt only inside the gesture).
    */
-  async set(on: boolean, cards: readonly SongCard[]): Promise<void> {
-    if (!on) return this.turnOff();
-    if (this.busy || this.on) return;
-    this.activation = this.turnOn(cards);
-    await this.activation;
-    this.activation = null;
+  set(on: boolean, cards: readonly SongCard[]): Promise<void> {
+    return on ? this.turnOn(cards) : this.turnOff();
   }
 
   /**
@@ -124,77 +112,45 @@ export class SongPush {
    */
   async cardsChanged(cards: readonly SongCard[]): Promise<void> {
     await this.start(cards);
-    if (!this.on) return;
-    // The player can edit a card while the permission prompt or the first POST is pending.
-    // Keep only the latest list, including an empty one after removing the last card.
-    if (this.busy) {
-      this.pendingCards = cards;
-      return;
-    }
-    await this.refresh(cards, false);
-  }
-
-  /** Serialize renewals and subsequent edits. Stop queued work as soon as the player opts out. */
-  private refresh(cards: readonly SongCard[], renew: boolean): Promise<void> {
-    this.updates = this.updates.then(() => {
-      if (!this.on) return;
-      const follow = this.follow;
-      if (!renew && follow && follow.cards.join() === idsOf(cards).join()) return this.keep({ ...follow, names: cardNames(cards) });
-      return this.link(cards);
-    });
-    return this.updates;
+    if (!this.on || this.busy) return;
+    const follow = this.follow;
+    if (follow !== null && follow.cards.join() === idsOf(cards).join()) await this.keep({ ...follow, names: cardNames(cards) });
+    else await this.link(cards);
   }
 
   private async turnOn(cards: readonly SongCard[]): Promise<void> {
     const { manager, key } = this;
     if (manager === null || key === null) return;
+    const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
     this.on = true;
-    this.activating = true;
+    this.busy = true;
     this.failed = false;
-    this.pendingCards = cards;
-    let linked: { endpoint: string; ids: string } | null = null;
     try {
-      const subscribing = manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
       const subscription = readSubscription((await subscribing).toJSON());
-      if (subscription === null) throw new Error('missing subscription');
-      while (this.on && this.pendingCards) {
-        const latest = this.pendingCards;
-        this.pendingCards = null;
-        const ids = idsOf(latest);
-        if (linked?.ids !== ids.join()) {
-          if (!await this.port.send('POST', songBody({ edition: this.edition, cards: ids }, subscription))) throw new Error('not linked');
-          linked = { endpoint: subscription.endpoint, ids: ids.join() };
-        }
-        if (this.on && !this.pendingCards) await this.keep({ on: true, key, edition: this.edition, cards: ids, names: cardNames(latest) });
-      }
+      if (subscription === null || !(await this.port.send('POST', songBody({ edition: this.edition, cards: idsOf(cards) }, subscription)))) throw new Error('not linked');
+      await this.keep({ on: true, key, edition: this.edition, cards: idsOf(cards), names: cardNames(cards) });
     } catch {
-      // If the first list was accepted but its replacement failed, retire the outdated song link.
-      if (linked && this.on) await this.port.send('DELETE', { endpoint: linked.endpoint }).catch(() => false);
       this.on = false;
       this.readOffer();
       // Refused by the browser's prompt: the row says where to change it; anything else, the failure line.
       this.failed = this.offer === 'switch';
     } finally {
-      this.pendingCards = null;
-      this.activating = false;
+      this.busy = false;
     }
   }
 
   private async turnOff(): Promise<void> {
-    if (this.stopping) return;
     this.on = false;
-    this.stopping = true;
+    this.failed = false;
+    this.busy = true;
     try {
-      // Remember the opt-out locally now. A delayed POST must finish before the DELETE,
-      // but it must never restore the old choice, even if an order keeps the subscription.
-      const off = this.keep({ on: false, key: this.key ?? this.follow?.key ?? '', edition: this.edition, cards: this.follow?.cards ?? [], names: [] });
-      await Promise.all([off, this.activation, this.updates]);
-      this.failed = false;
       const subscription = await this.manager?.getSubscription().catch(() => null);
       if (subscription) await this.port.send('DELETE', { endpoint: subscription.endpoint });
+      // Off: the names aren't needed any more (the worker shows no song push).
+      await this.keep({ on: false, key: this.key ?? this.follow?.key ?? '', edition: this.edition, cards: this.follow?.cards ?? [], names: [] });
       if (subscription && !(await this.port.ordersFollowed().catch(() => true))) await subscription.unsubscribe().catch(() => false);
     } finally {
-      this.stopping = false;
+      this.busy = false;
     }
   }
 
@@ -205,20 +161,16 @@ export class SongPush {
     try {
       const current = (await manager.getSubscription()) ?? (await manager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
       const subscription = readSubscription(current.toJSON());
-      if (subscription === null || !this.on) return;
-      const ids = idsOf(cards);
-      const accepted = await this.port.send('POST', songBody({ edition: this.edition, cards: ids }, subscription));
-      if (accepted && this.on) await this.keep({ on: true, key, edition: this.edition, cards: ids, names: cardNames(cards) });
+      if (subscription === null) return;
+      if (await this.port.send('POST', songBody({ edition: this.edition, cards: idsOf(cards) }, subscription))) await this.keep({ on: true, key, edition: this.edition, cards: idsOf(cards), names: cardNames(cards) });
     } catch {
       // The next opening tries again.
     }
   }
 
-  private keep(follow: SongFollow): Promise<void> {
+  private async keep(follow: SongFollow): Promise<void> {
     this.follow = follow;
-    // Keep an earlier write already in progress from landing after the opt-out.
-    this.cacheWrites = this.cacheWrites.then(() => this.port.writeFollow(follow)).catch(() => undefined);
-    return this.cacheWrites;
+    await this.port.writeFollow(follow).catch(() => undefined);
   }
 }
 

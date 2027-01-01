@@ -157,18 +157,6 @@ test('stored cards are cleaned: bad ids and duplicates dropped, a missing colour
   assert.equal(data.sounds, false);
 });
 
-test('the song alert suggestion stays dismissed after a reload and resets with the next Game', () => {
-  const backing = new MemoryStorage();
-  const storage = new PlayerStorage(backing, 'k');
-  const old = noteGame(add(emptyData('26'), 123), 'game-a');
-  assert.equal(old.songNoticeSeen, false);
-  storage.save({ ...old, songNoticeSeen: true });
-  const restored = new PlayerStorage(backing, 'k').load('26').data;
-  assert.equal(noteGame(restored, 'game-a').songNoticeSeen, true);
-  assert.equal(noteGame(restored, 'game-b').songNoticeSeen, false);
-  assert.equal(noteEdition(restored, '27').data.songNoticeSeen, false);
-});
-
 test('a new gameId is noted and keeps the cards; a new edition wipes everything', () => {
   const data = noteGame(add(emptyData('26'), 5), 'game-a');
   assert.equal(data.gameId, 'game-a');

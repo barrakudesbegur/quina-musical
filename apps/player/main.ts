@@ -188,11 +188,9 @@ async function main(): Promise<void> {
   // link's ?install= stands in for the browser in development and demos.
   const install = new InstallState({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints, forced: import.meta.env.DEV || choice.kind === 'demo' ? hints.install : null });
   install.watch(window);
-  // Even a demo at the site root must never renew a real subscription with its sample cards.
-  // An explicit review hint simulates the switch. Without one, demos have no song push key.
-  const songs = choice.kind === 'demo' || (import.meta.env.DEV && hints.avisos)
-    ? new SongPush(edition, (await import('./device/song-push-demo.ts')).demoSongPort(hints.avisos))
-    : new SongPush(edition);
+  // Ajustos › Notificacions: a review link's ?avisos= stands in for the browser in development and demos.
+  const demoAvisos = (import.meta.env.DEV || choice.kind === 'demo') && hints.avisos ? hints.avisos : null;
+  const songs = demoAvisos ? new SongPush(edition, (await import('./device/song-push-demo.ts')).demoSongPort(demoAvisos)) : new SongPush(edition);
   const app = new PlayerApp({
     feed,
     songs,
